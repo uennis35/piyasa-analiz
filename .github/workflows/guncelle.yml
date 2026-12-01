@@ -3,18 +3,27 @@ name: Analizi guncelle ve siteyi yayinla
 on:
   schedule:
     - cron: "17 * * * *" # her saat
-  workflow_dispatch:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      ekle:
+        description: "Eklenecek sembol (Yahoo Finance): AAPL, TSLA, NVDA, THYAO.IS, SOL-USD, ^GSPC"
+        required: false
+        default: ""
+      sil:
+        description: "Listeden çıkarılacak sembol (isteğe bağlı)"
+        required: false
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -27,7 +36,22 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
-      - run: python run.py
+      - name: Analiz et
+        env:
+          EKLE: ${{ github.event.inputs.ekle }}
+          SIL: ${{ github.event.inputs.sil }}
+        run: python run.py --add "$EKLE" --remove "$SIL"
+      - name: Izleme listesini kaydet
+        env:
+          EKLE: ${{ github.event.inputs.ekle }}
+          SIL: ${{ github.event.inputs.sil }}
+        run: |
+          if ! git diff --quiet -- watchlist.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Izleme listesi: +${EKLE} -${SIL}" -- watchlist.json
+            git push
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
