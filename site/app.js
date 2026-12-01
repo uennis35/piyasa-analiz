@@ -516,7 +516,7 @@ function sourcesPanel(a) {
     list(t("src_news"), (feeds.length ? feeds : NEWS.feeds || []).map((f) => [link(f.name, f.url)]));
     list(t("src_ai"), [NEWS.method === "keyword" ? t("src_kw") : NEWS.method_name]);
   }
-  list(t("src_sent"), [[link("alternative.me", "https://alternative.me/crypto/fear-and-greed-index/"), " · ", link("CNN", "https://edition.cnn.com/markets/fear-and-greed"), " — ", t("src_fg")]]);
+  list(t("src_sent"), [[link("CoinMarketCap", "https://coinmarketcap.com/charts/fear-and-greed-index/"), " · ", link("Fear & Greed Meter", "https://feargreedmeter.com/"), " · ", link("alternative.me", "https://alternative.me/crypto/fear-and-greed-index/"), " — ", t("src_fg")]]);
   return p;
 }
 
