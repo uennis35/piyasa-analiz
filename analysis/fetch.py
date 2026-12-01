@@ -10,10 +10,16 @@ COLS = ["Open", "High", "Low", "Close"]
 def fetch(symbol: str, period: str, interval: str) -> pd.DataFrame:
     import yfinance as yf
 
-    df = yf.Ticker(symbol).history(period=period, interval=interval, auto_adjust=True)
+    t = yf.Ticker(symbol)
+    df = t.history(period=period, interval=interval, auto_adjust=True)
     if df is None or df.empty:
         raise RuntimeError(f"{symbol} için veri gelmedi ({interval})")
-    return df[COLS].dropna()
+    out = df[COLS].dropna()
+    try:  # isim ve tür (hisse/kripto/endeks) için; bulunamazsa sorun değil
+        out.attrs["meta"] = dict(t.history_metadata or {})
+    except Exception:
+        out.attrs["meta"] = {}
+    return out
 
 
 def demo(symbol: str, period: str, interval: str) -> pd.DataFrame:

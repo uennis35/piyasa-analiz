@@ -43,6 +43,7 @@ def analyze(df: pd.DataFrame) -> dict:
     lo, mid, up = (x.iloc[-1] for x in ind.bollinger(c))
     a = float(ind.atr(h, l, c).iloc[-1])
     reasons, parts = [], {}
+    nd = 2 if price >= 1 else 8  # küçük fiyatlı coinler (ör. PEPE) 0,00 görünmesin
 
     # Trend
     t = [np.sign(price - e50), np.sign(e20 - e50)]
@@ -95,11 +96,11 @@ def analyze(df: pd.DataFrame) -> dict:
         "indicators": {
             "rsi": _num(r, 1),
             "macd_hist": _num(hn, 4),
-            "ema20": _num(e20),
-            "ema50": _num(e50),
-            "ema200": _num(e200),
+            "ema20": _num(e20, nd),
+            "ema50": _num(e50, nd),
+            "ema200": _num(e200, nd),
             "atr_pct": _num(100 * atr_pct),
             "roc20_pct": _num(100 * roc),
         },
-        "levels": {"support": _num(l.iloc[-20:].min()), "resistance": _num(h.iloc[-20:].max())},
+        "levels": {"support": _num(l.iloc[-20:].min(), nd), "resistance": _num(h.iloc[-20:].max(), nd)},
     }
