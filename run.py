@@ -1,55 +1,143 @@
-"""Veriyi çeker, analiz eder, site/data/latest.json dosyasını yazar.
+"""Fiyat verisini çeker, analiz eder ve sitenin veri dosyalarını yazar.
 
     python run.py                 # gerçek veri (Yahoo Finance)
     python run.py --demo          # internet gerektirmeyen sahte veriyle deneme
     python run.py --add AAPL      # izleme listesine sembol ekle (önce analiz edilebildiği kontrol edilir)
     python run.py --remove AAPL   # izleme listesinden çıkar
+
+Yazılan dosyalar (site/data/):
+    latest.json          bölüm özetleri, ana ekran sıralaması (5 alım / 5 satım), döviz çapraz kurları, geçmiş başarı
+    assets/<sembol>.json  varlık sayfası: vade analizleri, backtest, grafik, birleşik skor ve sinyal
+    sentiment.json       korku & açgözlülük endeksleri
+    news.json            (news.run yazar) burada haber anındaki fiyat tepkisi eklenir
+Önce `python -m news.run` çalışırsa haber skoru teknik skorla birleştirilir; çalışmazsa yalnızca teknik skor kullanılır.
 """
 import argparse
 import json
+import re
 import sys
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from analysis import fetch, indicators as ind
-from analysis.signals import analyze
-from config import ASSETS, HORIZONS
+import pandas as pd
+
+from analysis import backtest, events, fetch, indicators as ind
+from analysis.signals import analyze, label_for, score_series
+from config import COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
 ROOT = Path(__file__).parent
-OUT = ROOT / "site" / "data" / "latest.json"
+DATA = ROOT / "site" / "data"
 WATCHLIST = ROOT / "watchlist.json"
 CHART_BARS = 250
 MAX_WATCHLIST = 30
-GROUPS = {"CRYPTOCURRENCY": "Kripto", "EQUITY": "Hisse", "ETF": "ETF", "INDEX": "Endeks", "FUTURE": "Vadeli", "CURRENCY": "Döviz"}
+TOP_N = 5
+SIGNAL_TH = 15
+# Birleşik skor = teknik·w + haber·(1-w). Uzun vadede haberin payı küçük: haber etkisi zamanla söner.
+TECH_WEIGHT = {"kisa": 0.7, "orta": 0.75, "uzun": 0.9}
+GROUPS = {"CRYPTOCURRENCY": "crypto", "EQUITY": "stock", "ETF": "etf", "INDEX": "index", "FUTURE": "commodity",
+          "CURRENCY": "fx"}
+OLD_GROUPS = {"Kripto": "crypto", "Hisse": "stock", "ETF": "etf", "Endeks": "index", "Vadeli": "commodity", "Döviz": "fx"}
+FX_CCY = ("USD", "EUR", "GBP", "TRY", "JPY", "CHF")
+# 1 birim para kaç USD eder: (sembol, ters mi)
+FX_USD = {"EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False), "TRY": ("TRY=X", True), "JPY": ("JPY=X", True),
+          "CHF": ("CHF=X", True)}
 
 
-def build_asset(asset: dict, get) -> dict:
-    horizons, daily = {}, None
+def safe(symbol: str) -> str:
+    return re.sub(r"[^A-Za-z0-9-]", "_", symbol)
+
+
+def nd_for(price: float) -> int:
+    return 2 if price >= 1 else 8
+
+
+def news_target(symbol: str, section: str | None) -> str | None:
+    if symbol in COMMODITY_TARGET:
+        return COMMODITY_TARGET[symbol]
+    if section:
+        return SECTION_NEWS_TARGET.get(section)
+    if symbol.endswith("-USD"):
+        return "crypto"
+    if symbol.endswith(".IS"):
+        return "bist"
+    if symbol.endswith("=X"):
+        return None
+    if symbol.endswith("=F"):
+        return None
+    return "us"
+
+
+def combine(tech: int, news: int | None, horizon: str) -> int:
+    if news is None:
+        return tech
+    w = TECH_WEIGHT[horizon]
+    return int(round(w * tech + (1 - w) * news))
+
+
+def signal_for(score: float) -> str:
+    return "long" if score >= SIGNAL_TH else "short" if score <= -SIGNAL_TH else "wait"
+
+
+# ---------------------------------------------------------------- varlık
+def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backtest: bool = True) -> dict:
+    """frames: vade -> DataFrame (günlük zorunlu). Dönen sözlük varlık sayfasının tamamıdır."""
+    daily = frames.get("orta")
+    if daily is None or len(daily) < 2:
+        raise ValueError("no daily data")
+    target = news_target(asset["symbol"], asset.get("section"))
+    ns = (news_scores or {}).get(target) if target else None
+    horizons = {}
     for key, h in HORIZONS.items():
-        base = {"name": h["label"], "desc": h["desc"]}
+        df = frames.get(key)
+        if df is None:
+            horizons[key] = {"error": "no_data"}
+            continue
         try:
-            df = get(asset["symbol"], h["period"], h["interval"])
-            if h["interval"] == "1d":
-                daily = df
-            horizons[key] = {**base, **analyze(df)}
+            a = analyze(df)
         except Exception as e:  # tek vade bozulursa diğerleri gösterilsin
-            if h["interval"] == "1d":
-                raise
-            horizons[key] = {**base, "error": str(e)}
+            horizons[key] = {"error": str(e)}
+            continue
+        news = ns[key]["score"] if ns and ns[key]["count"] else None
+        comb = combine(a["score"], news, key)
+        a.update({"news": news, "combined": comb, "combined_label": label_for(comb), "signal": signal_for(comb),
+                  "bars": len(df), "interval": h["interval"], "last_bar": df.index[-1].isoformat()})
+        if with_backtest:
+            try:
+                summ = backtest.summarize(backtest.samples(df, h["fwd"]))
+            except Exception:
+                summ = None
+            a["backtest"] = summ and {**summ, "fwd": h["fwd"], "interval": h["interval"]}
+            a["evidence"] = backtest.evidence(summ, a["score"])
+        horizons[key] = a
+    ok = {k: v for k, v in horizons.items() if "score" in v}
+    if not ok:
+        raise ValueError("no horizon could be analysed")
+    wsum = sum(RANK_WEIGHTS[k] for k in ok)
+    composite = int(round(sum(RANK_WEIGHTS[k] * v["combined"] for k, v in ok.items()) / wsum))
+
     c = daily["Close"]
-    nd = 2 if float(c.iloc[-1]) >= 1 else 8
+    price = float(c.iloc[-1])
+    nd = nd_for(price)
     tail = slice(-CHART_BARS, None)
 
     def series(s):
         return [None if v != v else round(float(v), nd) for v in s.iloc[tail]]
 
     meta = daily.attrs.get("meta", {})
+    group = asset.get("group") or GROUPS.get(meta.get("instrumentType"), "stock")
     return {
-        **asset,
+        "symbol": asset["symbol"],
         "name": asset.get("name") or meta.get("shortName") or meta.get("longName") or asset["symbol"],
-        "group": asset.get("group") or GROUPS.get(meta.get("instrumentType"), "Hisse"),
-        "price": round(float(c.iloc[-1]), nd),
-        "change_pct": round(100 * (float(c.iloc[-1]) / float(c.iloc[-2]) - 1), 2),
+        "section": asset.get("section"),
+        "group": OLD_GROUPS.get(group, group),
+        "user": bool(asset.get("user")),
+        "news_target": target,
+        "price": round(price, nd),
+        "change_pct": round(100 * (price / float(c.iloc[-2]) - 1), 2),
+        "composite": composite,
+        "composite_label": label_for(composite),
+        "signal": signal_for(composite),
         "horizons": horizons,
         "chart": {
             "dates": [d.strftime("%Y-%m-%d") for d in c.index[tail]],
@@ -60,12 +148,129 @@ def build_asset(asset: dict, get) -> dict:
     }
 
 
+def summary(a: dict) -> dict:
+    """latest.json'daki kısa özet."""
+    return {
+        **{k: a[k] for k in ("symbol", "name", "section", "group", "user", "price", "change_pct", "composite",
+                             "composite_label", "signal", "news_target")},
+        "file": safe(a["symbol"]),
+        "h": {k: ({"t": v["score"], "c": v["combined"]} if "score" in v else None) for k, v in a["horizons"].items()},
+    }
+
+
+def rank(assets: list[dict], universe: list[str]) -> dict:
+    pool = [a for a in assets if a["symbol"] in set(universe)]
+    pool.sort(key=lambda a: a["composite"], reverse=True)
+    buy = [summary(a) for a in pool[:TOP_N] if a["composite"] > 0]
+    sell = [summary(a) for a in reversed(pool[-TOP_N:]) if a["composite"] < 0]
+    return {"buy": buy, "sell": sell, "scanned": len(pool)}
+
+
+def fx_matrix(daily: dict) -> dict | None:
+    usd = {"USD": (1.0, 1.0)}
+    for ccy, (sym, inv) in FX_USD.items():
+        df = daily.get(sym)
+        if df is None or len(df) < 2:
+            continue
+        now, prev = float(df["Close"].iloc[-1]), float(df["Close"].iloc[-2])
+        usd[ccy] = (1 / now, 1 / prev) if inv else (now, prev)
+    ccys = [c for c in FX_CCY if c in usd]
+    if len(ccys) < 2:
+        return None
+    rates = {a: {b: round(usd[a][0] / usd[b][0], 6) for b in ccys if b != a} for a in ccys}
+    chg = {a: {b: round(100 * ((usd[a][0] / usd[b][0]) / (usd[a][1] / usd[b][1]) - 1), 2) for b in ccys if b != a} for a in ccys}
+    return {"ccys": ccys, "rates": rates, "change_pct": chg}
+
+
+def performance(assets: list[dict]) -> dict:
+    """Tüm varlıklar üzerinde vade başına geçmiş başarı (ağırlıksız ortalamalar)."""
+    out = {}
+    for k in HORIZONS:
+        bts = [a["horizons"][k].get("backtest") for a in assets if "score" in a["horizons"].get(k, {})]
+        bts = [b for b in bts if b]
+        hits = [b["hit"] for b in bts if b["hit"] is not None]
+        if not bts:
+            continue
+        buckets = {}
+        for b in bts:
+            for lab, v in b["buckets"].items():
+                x = buckets.setdefault(lab, {"n": 0, "sum": 0.0, "up": 0.0})
+                x["n"] += v["n"]
+                x["sum"] += v["mean"] * v["n"]
+                x["up"] += v["up"] * v["n"]
+        out[k] = {
+            "assets": len(bts),
+            "samples": sum(b["n"] for b in bts),
+            "hit": round(sum(hits) / len(hits), 1) if hits else None,
+            "ic": round(sum(b["ic"] for b in bts) / len(bts), 3),
+            "beat_base": sum(1 for b in bts if b["hit"] is not None and b["hit"] > max(b["base"]["up"], 100 - b["base"]["up"])),
+            "buckets": {lab: {"n": v["n"], "mean": round(v["sum"] / v["n"], 3), "up": round(v["up"] / v["n"], 1)}
+                        for lab, v in buckets.items()},
+            "fwd": HORIZONS[k]["fwd"],
+            "interval": HORIZONS[k]["interval"],
+        }
+    return out
+
+
+# ---------------------------------------------------------------- haber ve duyarlılık
+def load_json(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def attach_events(news: dict, hourly: dict) -> dict:
+    closes = {s: df["Close"] for s, df in hourly.items()}
+    scores = {}
+    for it in news.get("items", []):
+        sym = events.pick_symbol(it, closes)
+        if sym and sym not in scores:
+            scores[sym] = score_series(hourly[sym])
+        try:
+            ev = events.event_for(it, closes, scores)
+        except Exception:
+            ev = None
+        it["event"] = ev
+    news["reactions"] = events.reaction_stats(news.get("items", []))
+    return news
+
+
+def _get_json(url: str, timeout: int = 15):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (piyasa-analiz)", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def sentiment(now: datetime) -> dict:
+    out = {"generated_at": now.isoformat(timespec="seconds")}
+    try:
+        d = _get_json("https://api.alternative.me/fng/?limit=2")["data"]
+        out["crypto"] = {"value": int(d[0]["value"]), "label": d[0]["value_classification"],
+                         "prev": int(d[1]["value"]) if len(d) > 1 else None, "source": "alternative.me"}
+    except Exception as e:
+        out["crypto_error"] = f"{type(e).__name__}"
+    try:
+        d = _get_json("https://production.dataviz.cnn.io/index/fearandgreed/graphdata")["fear_and_greed"]
+        out["stocks"] = {"value": int(round(float(d["score"]))), "label": str(d["rating"]).title(),
+                         "prev": int(round(float(d["previous_close"]))) if d.get("previous_close") is not None else None,
+                         "source": "CNN"}
+    except Exception as e:
+        out["stocks_error"] = f"{type(e).__name__}"
+    return out
+
+
+# ---------------------------------------------------------------- izleme listesi
 def norm(symbol: str) -> str:
     return symbol.strip().upper()
 
 
 def load_watchlist() -> list:
     return json.loads(WATCHLIST.read_text(encoding="utf-8")) if WATCHLIST.exists() else []
+
+
+def section_symbols() -> set:
+    return {s for items in SECTIONS.values() for s, _ in items}
 
 
 def update_watchlist(watch: list, add: str | None, remove: str | None, get) -> list:
@@ -76,19 +281,40 @@ def update_watchlist(watch: list, add: str | None, remove: str | None, get) -> l
         watch = [w for w in watch if w["symbol"] != r]
     if add:
         s = norm(add)
-        if any(a["symbol"] == s for a in ASSETS + watch):
+        if s in section_symbols() or any(w["symbol"] == s for w in watch):
             return watch
         if len(watch) >= MAX_WATCHLIST:
-            raise ValueError(f"İzleme listesi dolu (en fazla {MAX_WATCHLIST}). Önce birini çıkar.")
+            raise ValueError(f"Watchlist is full (max {MAX_WATCHLIST}). Remove one first.")
         try:
-            built = build_asset({"symbol": s, "name": None, "group": None}, get)
+            frames = {k: get(s, h["period"], h["interval"]) for k, h in HORIZONS.items() if k == "orta"}
+            built = build_asset({"symbol": s}, frames, None, with_backtest=False)
         except Exception as e:
             raise ValueError(
-                f"'{s}' için veri bulunamadı ({e}). Yahoo Finance sembolünü kullan: "
-                "AAPL, TSLA, NVDA · BIST için THYAO.IS · coin için SOL-USD"
+                f"No data for '{s}' ({e}). Use the Yahoo Finance symbol: AAPL, TSLA, NVDA · THYAO.IS for BIST · SOL-USD for coins"
             ) from e
         watch.append({"symbol": s, "name": built["name"], "group": built["group"]})
     return watch
+
+
+# ---------------------------------------------------------------- ana akış
+def all_assets(watch: list) -> list[dict]:
+    seen, out = set(), []
+    for sec, items in SECTIONS.items():
+        for sym, name in items:
+            out.append({"symbol": sym, "name": name, "section": sec, "group": {"crypto": "crypto", "us": "index",
+                        "bist": "stock", "commodities": "commodity", "fx": "fx"}[sec]})
+            seen.add(sym)
+    for w in watch:
+        if w["symbol"] not in seen:
+            out.append({**w, "section": None, "user": True})
+            seen.add(w["symbol"])
+    for kind, items in RANK_UNIVERSE.items():
+        for sym, name in items:
+            if sym not in seen:
+                out.append({"symbol": sym, "name": name, "section": None,
+                            "group": "crypto" if kind == "coins" else "stock", "rank_only": True})
+                seen.add(sym)
+    return out
 
 
 def main() -> int:
@@ -97,38 +323,74 @@ def main() -> int:
     ap.add_argument("--add", default="")
     ap.add_argument("--remove", default="")
     args = ap.parse_args()
-    get = fetch.demo if args.demo else fetch.fetch
+    now = datetime.now(timezone.utc)
 
     watch = load_watchlist()
     if args.add.strip() or args.remove.strip():
         try:
-            watch = update_watchlist(watch, args.add.strip() or None, args.remove.strip() or None, get)
+            watch = update_watchlist(watch, args.add.strip() or None, args.remove.strip() or None,
+                                     fetch.demo if args.demo else fetch.fetch)
         except ValueError as e:
             print(f"HATA: {e}")
             return 2
         WATCHLIST.write_text(json.dumps(watch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"izleme listesi: {[w['symbol'] for w in watch]}")
 
+    specs = all_assets(watch)
+    symbols = [a["symbol"] for a in specs]
+    many = fetch.demo_many if args.demo else fetch.fetch_many
+    data = {k: many(symbols, h["period"], h["interval"]) for k, h in HORIZONS.items()}
+    print("indirilen:", {k: len(v) for k, v in data.items()}, "/", len(symbols))
+
+    news = load_json(DATA / "news.json")
+    news_scores = news.get("scores") if news else None
+
     assets, errors = [], []
-    for a in ASSETS + [{**w, "user": True} for w in watch]:
+    (DATA / "assets").mkdir(parents=True, exist_ok=True)
+    for spec in specs:
+        sym = spec["symbol"]
         try:
-            assets.append(build_asset(a, get))
-            print(f"ok   {a['symbol']}")
+            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores)
         except Exception as e:  # bir sembol bozulursa diğerleri devam etsin
-            errors.append(f"{a['symbol']}: {e}")
-            print(f"HATA {a['symbol']}: {e}")
+            errors.append(f"{sym}: {e}")
+            print(f"HATA {sym}: {e}")
+            continue
+        a["generated_at"] = now.isoformat(timespec="seconds")
+        a["demo"] = args.demo
+        (DATA / "assets" / f"{safe(sym)}.json").write_text(json.dumps(a, ensure_ascii=False), encoding="utf-8")
+        assets.append(a)
     if not assets:
         print("Hiç veri alınamadı; site güncellenmedi.")
         return 1
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(
-        json.dumps(
-            {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "demo": args.demo, "errors": errors, "assets": assets},
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    print(f"yazıldı: {OUT} ({len(assets)} varlık)")
+
+    by_sym = {a["symbol"]: a for a in assets}
+    sections = {sec: [summary(by_sym[s]) for s, _ in items if s in by_sym] for sec, items in SECTIONS.items()}
+    sections["watch"] = [summary(by_sym[w["symbol"]]) for w in watch if w["symbol"] in by_sym]
+    latest = {
+        "generated_at": now.isoformat(timespec="seconds"),
+        "demo": args.demo,
+        "errors": errors,
+        "sections": sections,
+        "rank": {
+            "coins": rank(assets, [s for s, _ in RANK_UNIVERSE["coins"]]),
+            "stocks": rank(assets, [s for s, _ in RANK_UNIVERSE["stocks"]]),
+        },
+        "fx": fx_matrix(data["orta"]),
+        "performance": performance(assets),
+        "news_used": bool(news_scores),
+        "settings": {"tech_weight": TECH_WEIGHT, "rank_weights": RANK_WEIGHTS, "signal_threshold": SIGNAL_TH,
+                     "horizons": {k: {"interval": h["interval"], "period": h["period"], "fwd": h["fwd"]} for k, h in HORIZONS.items()}},
+    }
+    (DATA / "latest.json").write_text(json.dumps(latest, ensure_ascii=False), encoding="utf-8")
+
+    if news:
+        try:
+            (DATA / "news.json").write_text(json.dumps(attach_events(news, data["kisa"]), ensure_ascii=False), encoding="utf-8")
+        except Exception as e:
+            print("uyarı: haber tepkisi hesaplanamadı:", e)
+    if not args.demo:
+        (DATA / "sentiment.json").write_text(json.dumps(sentiment(now), ensure_ascii=False), encoding="utf-8")
+    print(f"yazıldı: {len(assets)} varlık, {len(errors)} hata")
     return 0
 
 

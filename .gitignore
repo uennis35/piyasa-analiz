@@ -3,3 +3,5 @@ __pycache__/
 site/data/latest.json
 site/data/news.json
 .cache/
+site/data/assets/
+site/data/sentiment.json
