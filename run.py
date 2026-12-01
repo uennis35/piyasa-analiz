@@ -236,27 +236,64 @@ def attach_events(news: dict, hourly: dict) -> dict:
     return news
 
 
-def _get_json(url: str, timeout: int = 15):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (piyasa-analiz)", "Accept": "application/json"})
+UA = "piyasa-analiz/1.0 (+https://github.com/uennis35/piyasa-analiz)"
+
+
+def _get(url: str, timeout: int = 15, accept: str = "application/json") -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+        return r.read().decode("utf-8")
 
 
-def sentiment(now: datetime) -> dict:
+def fg_label(v: float) -> str:
+    """Korku & açgözlülük bandı (CNN/alternative.me ile aynı eşikler)."""
+    return "Extreme Fear" if v < 25 else "Fear" if v < 45 else "Neutral" if v <= 55 else "Greed" if v <= 75 else "Extreme Greed"
+
+
+def parse_feargreedmeter(html: str) -> dict:
+    """feargreedmeter.com ana sayfasındaki Next.js verisinden hisse endeksi; olmazsa meta açıklamasından."""
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    if m:
+        try:
+            latest = json.loads(m.group(1))["props"]["pageProps"]["data"]["fgi"]["latest"]
+            v = int(round(float(latest["now"])))
+            prev = latest.get("previous_close")
+            return {"value": v, "label": fg_label(v), "prev": int(round(float(prev))) if prev is not None else None,
+                    "week": latest.get("one_week_ago"), "month": latest.get("one_month_ago"), "source": "feargreedmeter.com"}
+        except (KeyError, TypeError, ValueError):
+            pass
+    m = re.search(r"currently at (\d+)", html)
+    if not m:
+        raise ValueError("feargreedmeter: value not found")
+    v = int(m.group(1))
+    return {"value": v, "label": fg_label(v), "prev": None, "source": "feargreedmeter.com"}
+
+
+def sentiment(now: datetime, get=_get) -> dict:
+    """Kripto: CoinMarketCap anahtarsız açık API (yedek alternative.me). Hisse: feargreedmeter.com."""
     out = {"generated_at": now.isoformat(timespec="seconds")}
     try:
-        d = _get_json("https://api.alternative.me/fng/?limit=2")["data"]
-        out["crypto"] = {"value": int(d[0]["value"]), "label": d[0]["value_classification"],
-                         "prev": int(d[1]["value"]) if len(d) > 1 else None, "source": "alternative.me"}
+        d = json.loads(get("https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest"))["data"]
+        v = int(round(float(d["value"])))
+        out["crypto"] = {"value": v, "label": str(d.get("value_classification") or fg_label(v)), "prev": None, "source": "CoinMarketCap"}
+        try:
+            h = json.loads(get("https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/historical?limit=2"))["data"]
+            if len(h) > 1:
+                out["crypto"]["prev"] = int(round(float(h[1]["value"])))
+        except Exception:
+            pass
     except Exception as e:
-        out["crypto_error"] = f"{type(e).__name__}"
+        out["crypto_error"] = f"CoinMarketCap: {type(e).__name__}"
+        try:
+            d = json.loads(get("https://api.alternative.me/fng/?limit=2"))["data"]
+            out["crypto"] = {"value": int(d[0]["value"]), "label": d[0]["value_classification"],
+                             "prev": int(d[1]["value"]) if len(d) > 1 else None, "source": "alternative.me"}
+        except Exception as e2:
+            out["crypto_error"] += f"; alternative.me: {type(e2).__name__}"
     try:
-        d = _get_json("https://production.dataviz.cnn.io/index/fearandgreed/graphdata")["fear_and_greed"]
-        out["stocks"] = {"value": int(round(float(d["score"]))), "label": str(d["rating"]).title(),
-                         "prev": int(round(float(d["previous_close"]))) if d.get("previous_close") is not None else None,
-                         "source": "CNN"}
+        out["stocks"] = parse_feargreedmeter(get("https://feargreedmeter.com/", accept="text/html"))
     except Exception as e:
-        out["stocks_error"] = f"{type(e).__name__}"
+        out["stocks_error"] = f"feargreedmeter: {type(e).__name__}"
     return out
 
 
