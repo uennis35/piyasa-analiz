@@ -189,3 +189,14 @@ def test_select_items_keeps_per_target_window():
     got = R.select_items(rel)
     assert len(got) == R.PER_TARGET + 1 and got[-1]["title"] == "Oil story"
     assert got[0]["title"] == "Bitcoin story 0"
+
+
+def test_parse_llm_ignores_trailing_data_and_bad_batch_does_not_stop_others():
+    text = '{"items":[{"i":1,"impacts":[{"target":"us","direction":1,"horizon":"kisa"}],"themes":["rally"],"confidence":0.6,"why":"x"}]}\n{"extra": 1}'
+    assert S.parse_llm(text, 1, "gemini")[1]["impacts"] == [{"target": "us", "direction": 1, "horizon": "kisa"}]
+
+    items = [item(f"Headline number {k} about Fed rate cuts") for k in range(25)]
+    answers = iter(["not json at all", json.dumps({"items": [{"i": k, "impacts": [{"target": "us", "direction": 1, "horizon": "kisa"}], "confidence": 0.9, "why": "t"} for k in range(1, 6)]})])
+    cache = {}
+    scored, errors = S.score_items(items, cache, "gemini", lambda p: next(answers))
+    assert len(errors) == 1 and len(cache) == 5  # ilk grup bozuk, ikinci grup yine yapay zekayla puanlandı
