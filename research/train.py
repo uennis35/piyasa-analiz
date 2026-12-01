@@ -1,0 +1,93 @@
+"""Yön modelini fiyat arşivinden eğitir ve model/weights.json dosyasını yazar.
+
+    python -m research.train DATA_DIR [OUT]
+
+Her vade (kısa=1h/24 mum, orta=1d/20 mum, uzun=1wk/12 mum) ve varlık grubu için:
+  1) ileriye doğru yürüyen test: her blok yalnızca önceki verilerle eğitilen modelle tahmin edilir,
+     sinyallerin isabeti ve aynı dönemde "hep o yön" kuralının isabeti kaydedilir;
+  2) son model tüm verilerle eğitilir.
+Bir yöndeki sinyal, testte %52'yi geçtiyse ve "hep o yön" kuralından en fazla 1 puan gerideyse kullanılır (ok=True).
+Sitede isabet her zaman "hep o yön" oranıyla yan yana gösterilir; böylece sinyalin piyasanın genel eğiliminden
+ne kadarını aştığı (ya da aşamadığı) görülür.
+"""
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from analysis import model as M
+from config import HORIZONS
+from research.evaluate import SETUP, dataset, load
+
+THRESHOLD = {"kisa": 0.05, "orta": 0.08, "uzun": 0.08}
+MIN_N = 300
+TOLERANCE = 1.0
+MIN_ROWS = 3000
+GROUPS = ("crypto", "stock", "index", "commodity", "fx", "all")
+
+
+def walk_forward(d: pd.DataFrame, interval: str, feats: list[str]) -> pd.DataFrame:
+    fwd, freq, _ = SETUP[interval]
+    d = d.dropna(subset=feats)
+    blocks = pd.date_range(d.index.min().normalize(), d.index.max(), freq=freq, tz="UTC")
+    out = []
+    for b0, b1 in zip(blocks[2:-1], blocks[3:]):
+        train = d[d.index < b0]
+        train = train.iloc[: max(0, len(train) - fwd * train["symbol"].nunique())]  # hedefi henüz bilinmeyenler hariç
+        test = d[(d.index >= b0) & (d.index < b1)]
+        if len(train) < 2000 or test.empty:
+            continue
+        params = M.fit(train[feats].values, (train["ret"] > 0).astype(int).values)
+        t = test[["symbol", "ret"]].copy()
+        t["p"] = M.predict_series(params, test[feats].values)
+        out.append(t)
+    return pd.concat(out) if out else pd.DataFrame(columns=["symbol", "ret", "p"])
+
+
+def side_stats(res: pd.DataFrame, t: float) -> dict:
+    up = res["ret"] > 0
+    out = {}
+    for side, mask, correct in (("long", res["p"] >= 0.5 + t, up), ("short", res["p"] <= 0.5 - t, ~up)):
+        n = int(mask.sum())
+        hit = round(100 * float(correct[mask].mean()), 1) if n else None
+        base = round(100 * float(correct.mean()), 1) if len(res) else None  # o yönü hep söyleseydi
+        ok = bool(n >= MIN_N and hit is not None and hit >= 52 and hit >= base - TOLERANCE)
+        out[side] = {"n": n, "hit": hit, "base": base, "ok": ok}
+    out["cover"] = round(100 * float(((res["p"] >= 0.5 + t) | (res["p"] <= 0.5 - t)).mean()), 1) if len(res) else 0
+    out["acc_all"] = round(100 * float(((res["p"] > 0.5) == up).mean()), 1) if len(res) else None
+    out["samples"] = int(len(res))
+    return out
+
+
+def train_horizon(data_dir: str, horizon: str) -> dict:
+    interval = HORIZONS[horizon]["interval"]
+    data = dataset(load(data_dir, interval), interval)
+    feats = M.feature_names(interval)
+    t = THRESHOLD[horizon]
+    groups = {}
+    for g in GROUPS:
+        d = data if g == "all" else data[data["group"] == g]
+        d = d.dropna(subset=feats)
+        if len(d) < MIN_ROWS:
+            continue
+        res = walk_forward(d, interval, feats)
+        params = M.fit(d[feats].values, (d["ret"] > 0).astype(int).values)
+        groups[g] = {"params": params, "stats": side_stats(res, t), "assets": int(d["symbol"].nunique())}
+        print(horizon, g, groups[g]["stats"])
+    return {"interval": interval, "fwd": SETUP[interval][0], "t": t, "feats": feats, "groups": groups}
+
+
+def main(data_dir: str, out: str = str(M.WEIGHTS_FILE)) -> int:
+    weights = {"trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "clip": M.CLIP,
+               "horizons": {h: train_horizon(data_dir, h) for h in HORIZONS}}
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(weights, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("yazıldı:", out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:]))
