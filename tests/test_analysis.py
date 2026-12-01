@@ -37,8 +37,8 @@ def test_uptrend_bullish_downtrend_bearish():
     wiggle = 1 + 0.01 * np.sin(t / 3)
     up = analyze(frame(100 * 1.004**t * wiggle))
     down = analyze(frame(100 * 0.996**t * wiggle))
-    assert up["score"] >= 15 and "Yükseliş" in up["label"]
-    assert down["score"] <= -15 and "Düşüş" in down["label"]
+    assert up["score"] >= 15 and up["label"].endswith("up")
+    assert down["score"] <= -15 and down["label"].endswith("down")
 
 
 def test_score_bounds_and_short_data():
@@ -49,7 +49,7 @@ def test_score_bounds_and_short_data():
 
 
 def test_labels():
-    assert [label_for(s) for s in (80, 20, 0, -20, -80)] == ["Güçlü Yükseliş", "Yükseliş", "Nötr", "Düşüş", "Güçlü Düşüş"]
+    assert [label_for(s) for s in (80, 20, 0, -20, -80)] == ["strong_up", "up", "neutral", "down", "strong_down"]
 
 
 def test_watchlist_add_remove_and_reject(tmp_path, monkeypatch):
@@ -57,27 +57,74 @@ def test_watchlist_add_remove_and_reject(tmp_path, monkeypatch):
 
     monkeypatch.setattr(run, "WATCHLIST", tmp_path / "w.json")
     w = run.update_watchlist([], " aapl ", None, demo)
-    assert w[0]["symbol"] == "AAPL" and w[0]["group"] == "Hisse"
+    assert w[0]["symbol"] == "AAPL" and w[0]["group"] == "stock"
     assert run.update_watchlist(w, "AAPL", None, demo) == w  # tekrar eklenmez
-    assert run.update_watchlist(w, "BTC-USD", None, demo) == w  # varsayılan listede zaten var
+    assert run.update_watchlist(w, "BTC-USD", None, demo) == w  # bölümlerde zaten var
     assert run.update_watchlist(w, None, "aapl", demo) == []
 
     def broken(*a):
         raise RuntimeError("veri yok")
 
-    with pytest.raises(ValueError, match="bulunamadı"):
+    with pytest.raises(ValueError, match="No data"):
         run.update_watchlist([], "YOKBOYLE", None, broken)
+
+
+def frames_for(symbol, cut_weekly=None):
+    import config
+
+    f = {k: demo(symbol, h["period"], h["interval"]) for k, h in config.HORIZONS.items()}
+    if cut_weekly:
+        f["uzun"] = f["uzun"].iloc[-cut_weekly:]
+    return f
 
 
 def test_horizon_error_does_not_drop_asset():
     import run
 
-    def short_weekly(symbol, period, interval):
-        df = demo(symbol, period, interval)
-        return df.iloc[-30:] if interval == "1wk" else df
-
-    a = run.build_asset({"symbol": "NEW", "name": "Yeni", "group": "Kripto"}, short_weekly)
+    a = run.build_asset({"symbol": "NEW-USD", "name": "Yeni"}, frames_for("NEW-USD", cut_weekly=30), None)
     assert "error" in a["horizons"]["uzun"] and "score" in a["horizons"]["orta"]
+    assert a["news_target"] == "crypto" and a["signal"] in ("long", "short", "wait")
+
+
+def test_combined_score_and_signal():
+    import run
+
+    news = {"crypto": {h: {"score": 80, "count": 3} for h in ("kisa", "orta", "uzun")}}
+    a = run.build_asset({"symbol": "BTC-USD", "section": "crypto"}, frames_for("BTC-USD"), news)
+    for k, w in run.TECH_WEIGHT.items():
+        h = a["horizons"][k]
+        assert h["news"] == 80 and h["combined"] == round(w * h["score"] + (1 - w) * 80)
+    assert run.combine(10, None, "kisa") == 10  # haber yoksa yalnızca teknik
+    assert [run.signal_for(x) for x in (15, 14, -15)] == ["long", "wait", "short"]
+    fx = run.build_asset({"symbol": "TRY=X", "section": "fx"}, frames_for("TRY=X"), news)
+    assert fx["news_target"] is None and fx["horizons"]["orta"]["news"] is None
+
+
+def test_news_target_mapping():
+    import run
+
+    assert run.news_target("GC=F", "commodities") == "metals" and run.news_target("BZ=F", None) == "energy"
+    assert run.news_target("THYAO.IS", None) == "bist" and run.news_target("NVDA", None) == "us"
+    assert run.news_target("EURUSD=X", "fx") is None and run.safe("^NDX") == "_NDX" and run.safe("GC=F") == "GC_F"
+
+
+def test_rank_and_fx_matrix():
+    import run
+
+    assets = [{"symbol": s, "composite": c, "name": s, "section": None, "group": "crypto", "user": False, "price": 1,
+               "change_pct": 0, "composite_label": "x", "signal": "x", "news_target": None, "horizons": {}}
+              for s, c in [("A", 60), ("B", 30), ("C", -5), ("D", -40), ("E", 0)]]
+    r = run.rank(assets, ["A", "B", "C", "D", "E", "Z"])
+    assert [x["symbol"] for x in r["buy"]] == ["A", "B"] and [x["symbol"] for x in r["sell"]] == ["D", "C"]
+    assert r["scanned"] == 5
+
+    def const(v):
+        return pd.DataFrame({"Close": [v * 0.99, v]})
+
+    m = run.fx_matrix({"TRY=X": const(40.0), "EURUSD=X": const(1.1)})
+    assert m["ccys"] == ["USD", "EUR", "TRY"]
+    assert m["rates"]["USD"]["TRY"] == 40.0 and m["rates"]["EUR"]["TRY"] == pytest.approx(44.0)
+    assert m["rates"]["TRY"]["EUR"] == pytest.approx(1 / 44, rel=1e-4)
 
 
 def test_small_price_keeps_precision():
@@ -102,5 +149,84 @@ def test_fetch_ignores_table_metadata(monkeypatch):
             return demo("AAPL", period, interval)
 
     monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=FakeTicker))
-    a = run.build_asset({"symbol": "AAPL", "name": None, "group": None}, fetch.fetch)
-    assert a["name"] == "Apple Inc." and a["group"] == "Hisse" and "score" in a["horizons"]["orta"]
+    a = run.build_asset({"symbol": "AAPL"}, {"orta": fetch.fetch("AAPL", "2y", "1d")}, None)
+    assert a["name"] == "Apple Inc." and a["group"] == "stock" and "score" in a["horizons"]["orta"]
+
+
+# ---------------------------------------------------------------- backtest
+@pytest.mark.parametrize("symbol,iv", [("BTC-USD", "1h"), ("^NDX", "1d"), ("ETH-USD", "1wk"), ("Y", "1d")])
+def test_score_series_matches_analyze_at_every_cut(symbol, iv):
+    from analysis.signals import score_series
+
+    df = demo(symbol, "", iv)
+    if symbol == "Y":
+        df = df.iloc[-150:]  # EMA200'ün henüz oluşmadığı bölge
+    s = score_series(df)
+    for end in sorted({e for e in (60, 61, 100, 199, 200, 201, len(df) - 7, len(df)) if e <= len(df)}):
+        assert s.iloc[end - 1] == analyze(df.iloc[:end])["score"], end
+    assert s.iloc[:59].isna().all()
+
+
+def test_backtest_has_no_look_ahead():
+    """Gelecekteki fiyatları değiştirmek geçmiş skorları değiştirmemeli."""
+    from analysis.signals import score_series
+
+    df = demo("BTC-USD", "", "1d")
+    changed = df.copy()
+    changed.iloc[400:, :] *= 3
+    a, b = score_series(df), score_series(changed)
+    pd.testing.assert_series_equal(a.iloc[:400], b.iloc[:400])
+
+
+def test_backtest_summary_and_evidence():
+    from analysis import backtest
+
+    t = np.arange(600)
+    df = frame(100 * 1.003**t * (1 + 0.02 * np.sin(t / 7)))
+    sm = backtest.samples(df, 10)
+    assert len(sm) == 600 - 59 - 10 and sm["ret"].iloc[0] == pytest.approx(df["Close"].iloc[69] / df["Close"].iloc[59] - 1)
+    s = backtest.summarize(sm)
+    assert s["n"] == len(sm) and sum(b["n"] for b in s["buckets"].values()) == s["n"]
+    assert -1 <= s["ic"] <= 1 and 0 <= s["hit"] <= 100
+    ev = backtest.evidence(s, 70)
+    assert ev is None or ev["label"] == "strong_up"
+    assert backtest.summarize(sm.iloc[:10]) is None
+
+
+# ---------------------------------------------------------------- haber anı analizi
+def test_event_reaction():
+    from datetime import datetime, timezone
+
+    from analysis import events
+    from analysis.signals import score_series
+
+    idx = pd.date_range("2026-11-01", periods=200, freq="h", tz="UTC")
+    c = pd.Series(100 + np.arange(200, dtype=float), index=idx)
+    news = {"title": "Bitcoin jumps after ETF approval", "published": datetime(2026, 11, 3, 0, 30, tzinfo=timezone.utc).isoformat(),
+            "impacts": [{"target": "crypto", "direction": 2, "horizon": "orta"}]}
+    ev = events.event_for(news, {"BTC-USD": c}, {"BTC-USD": score_series(frame(c.values)).set_axis(idx)})
+    assert ev["symbol"] == "BTC-USD" and ev["p0"] == 148.0  # haberden önceki son mum (00:00)
+    assert ev["after"]["1"] == pytest.approx(100 * (149 / 148 - 1), abs=0.01) and ev["matched"] is True
+    assert ev["pre_pct"] == pytest.approx(100 * (148 / 124 - 1), abs=0.01)
+    gold = dict(news, title="Gold rallies", impacts=[{"target": "metals", "direction": -1, "horizon": "kisa"}])
+    assert events.pick_symbol(gold, {"GC=F": c, "BTC-USD": c}) == "GC=F"
+    assert events.event_for(gold, {"BTC-USD": c}, {}) is None  # sembolün verisi yok
+    st = events.reaction_stats([dict(news, event=ev), dict(news, event=dict(ev, matched=False))])
+    assert st["crypto"] == {"n": 2, "matched": 1, "pct": 50.0}
+
+
+def test_demo_run_writes_all_files(tmp_path, monkeypatch):
+    import json
+
+    import run
+
+    monkeypatch.setattr(run, "DATA", tmp_path)
+    monkeypatch.setattr(run, "WATCHLIST", tmp_path / "w.json")
+    monkeypatch.setattr(__import__("sys"), "argv", ["run.py", "--demo"])
+    assert run.main() == 0
+    latest = json.loads((tmp_path / "latest.json").read_text())
+    assert set(latest["sections"]) >= {"crypto", "us", "bist", "commodities", "fx", "watch"}
+    assert len(latest["rank"]["coins"]["buy"]) <= 5 and latest["fx"]["rates"]["USD"]["TRY"] > 0
+    for sec in latest["sections"].values():
+        for a in sec:
+            assert (tmp_path / "assets" / f"{a['file']}.json").exists()

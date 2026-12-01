@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from analysis.fetch import demo
-from analysis.signals import analyze
+from analysis import backtest
+from analysis.signals import analyze, score_series
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,6 +29,17 @@ def test_js_matches_python():
             assert (v is None and j["indicators"][k] is None) or j["indicators"][k] == pytest.approx(v, rel=1e-6, abs=1e-9), k
         for k, v in p["levels"].items():
             assert j["levels"][k] == pytest.approx(v, rel=1e-9)
+        ps = [None if np.isnan(v) else int(v) for v in score_series(f)]
+        assert j["series"] == ps
+        pb = backtest.summarize(backtest.samples(f, 20))
+        if pb is None:
+            assert j["backtest"] is None
+        else:
+            assert j["backtest"]["n"] == pb["n"] and j["backtest"]["hit"] == pb["hit"] and j["backtest"]["base"] == pb["base"]
+            assert j["backtest"]["ic"] == pytest.approx(pb["ic"], abs=1e-3)
+            for lab, b in pb["buckets"].items():
+                assert j["backtest"]["buckets"][lab]["n"] == b["n"]
+                assert j["backtest"]["buckets"][lab]["mean"] == pytest.approx(b["mean"], abs=1e-3)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node kurulu değil")
@@ -61,3 +73,29 @@ def test_js_yahoo_parsing_matches_yfinance_adjustment():
     assert j["analysis"]["score"] == p["score"] and j["analysis"]["reasons"] == p["reasons"]
     for k, v in p["levels"].items():
         assert j["analysis"]["levels"][k] == pytest.approx(v, rel=1e-9)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node kurulu değil")
+def test_translations_complete_and_codes_covered():
+    """Her dilde aynı anahtarlar olmalı; Python'un ürettiği tüm gerekçe, tema ve etiket kodlarının metni bulunmalı."""
+    from analysis.signals import LABELS
+    from news.score import THEMES
+
+    js = "const I=require(process.argv[1]);console.log(JSON.stringify(Object.fromEntries(Object.keys(I.LANGS).map(l=>[l,I.keys(l)]))))"
+    out = subprocess.run(["node", "-e", js, str(ROOT / "site" / "i18n.js")], capture_output=True, text=True, check=True)
+    keys = json.loads(out.stdout)
+    en = set(keys["en"])
+    for lang, k in keys.items():
+        assert set(k) == en, lang
+    sig = (ROOT / "analysis" / "signals.py").read_text()
+    import re
+    codes = set(re.findall(r'"k": "(\w+)"', sig)) | {f"macd_{a}_{b}" for a in ("pos", "neg") for b in ("up", "down")}
+    codes |= {m for m in re.findall(r'"(rsi_\w+|p_\w+|ema20_\w+|bb_\w+)"', sig)}
+    for c in codes:
+        assert "r_" + c in en, c
+    for th in THEMES:
+        assert "th_" + th in en, th
+    for lab in LABELS:
+        assert "lab_" + lab in en
+    for n in ("strong_pos", "pos", "neutral", "neg", "strong_neg"):
+        assert "nlab_" + n in en
