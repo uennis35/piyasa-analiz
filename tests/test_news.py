@@ -54,6 +54,8 @@ def item(title, topic="makro", hours_ago=1):
     ("SEC approves spot Solana ETF", "kripto", {("kripto", "orta"): 2}),
     ("Nasdaq hits record high as tech rallies", "abd", {("abd", "kisa"): 1}),
     ("Apple unveils new colors for iPhone case", "abd", {}),
+    ("US bond yields rise on Fed rate hike bets", "makro", {("abd", "orta"): -1, ("kripto", "orta"): -1}),
+    ("The Fed Shouldn't Raise Interest Rates?", "makro", {("abd", "orta"): -1, ("kripto", "orta"): -1}),
 ])
 def test_keyword_rules(title, topic, expect):
     r = S.score_keywords(item(title, topic))
@@ -120,3 +122,20 @@ def test_run_build_without_network(tmp_path, monkeypatch):
     assert data["scores"]["kripto"]["kisa"]["score"] < 0  # hack
     json.dumps(data)  # site için serileştirilebilir olmalı
     assert all(isinstance(i["published"], str) for i in data["items"])
+
+
+def test_near_duplicate_titles_merged():
+    rss = b"""<?xml version="1.0"?><rss version="2.0"><channel>
+<item><title>Federal Reserve: Rate hike outlook complicated by AI risks - BNY</title><pubDate>Tue, 01 Dec 2026 15:00:00 GMT</pubDate></item>
+<item><title>Federal Reserve: AI risks complicate rate hike outlook - BNY</title><pubDate>Tue, 01 Dec 2026 14:00:00 GMT</pubDate></item>
+<item><title>Fed cuts rates as inflation cools</title><pubDate>Tue, 01 Dec 2026 13:00:00 GMT</pubDate></item>
+</channel></rss>"""
+    items, _ = C.collect([FEED_M], now=NOW, fetcher=lambda u: rss)
+    assert [i["title"] for i in items] == ["Federal Reserve: Rate hike outlook complicated by AI risks - BNY", "Fed cuts rates as inflation cools"]
+
+
+def test_hedged_headline_has_lower_confidence():
+    hard = S.score_keywords(item("Fed raises interest rates by 50 basis points"))
+    soft = S.score_keywords(item("Fed could raise interest rates next month"))
+    assert hard["impacts"][0]["direction"] == -2 and hard["confidence"] == 0.4
+    assert soft["impacts"][0]["direction"] == -1 and soft["confidence"] == 0.25
