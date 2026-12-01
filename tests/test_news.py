@@ -139,3 +139,20 @@ def test_hedged_headline_has_lower_confidence():
     soft = S.score_keywords(item("Fed could raise interest rates next month"))
     assert hard["impacts"][0]["direction"] == -2 and hard["confidence"] == 0.4
     assert soft["impacts"][0]["direction"] == -1 and soft["confidence"] == 0.25
+
+
+def test_old_keyword_cache_is_recomputed_and_not_stored():
+    it = item("Fed could raise interest rates next month")
+    stale = {"impacts": [{"target": "abd", "direction": -2, "horizon": "orta"}], "confidence": 0.4, "why": "eski", "method": "anahtar-kelime"}
+    cache = {it["id"]: stale}
+    scored, _ = S.score_items([it], cache)
+    assert scored[0]["impacts"][0]["direction"] == -1  # yeni kural uygulandı
+    assert cache == {}  # anahtar kelime sonucu önbellekte tutulmaz
+
+
+def test_old_keyword_cache_goes_to_ai_when_key_added():
+    it = item("Fed could raise interest rates next month")
+    cache = {it["id"]: {"impacts": [], "confidence": 0, "why": "", "method": "anahtar-kelime"}}
+    asked = []
+    S.score_items([it], cache, "gemini", lambda p: asked.append(p) or '{"items":[{"i":1,"impacts":[],"confidence":0.5,"why":"x"}]}')
+    assert len(asked) == 1 and cache[it["id"]]["method"] == "gemini"
