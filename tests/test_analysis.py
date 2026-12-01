@@ -230,3 +230,37 @@ def test_demo_run_writes_all_files(tmp_path, monkeypatch):
     for sec in latest["sections"].values():
         for a in sec:
             assert (tmp_path / "assets" / f"{a['file']}.json").exists()
+
+
+def test_sentiment_sources_and_fallback():
+    import json as _json
+    from datetime import datetime, timezone
+
+    import run
+
+    html = ('<html><meta name="description" content="Stock Market Fear and Greed Index is currently at 35 (Fear)">'
+            '<script id="__NEXT_DATA__" type="application/json">'
+            + _json.dumps({"props": {"pageProps": {"data": {"fgi": {"latest": {"now": 35, "previous_close": 29,
+                                                                               "one_week_ago": 11, "one_month_ago": 26}}}}}})
+            + "</script></html>")
+    pages = {
+        "https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest": '{"data":{"value":10,"value_classification":"Extreme fear"}}',
+        "https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/historical?limit=2": '{"data":[{"value":10},{"value":9}]}',
+        "https://feargreedmeter.com/": html,
+    }
+
+    def get(url, accept="application/json"):
+        if url not in pages:
+            raise OSError("blocked")
+        return pages[url]
+
+    now = datetime(2026, 12, 2, tzinfo=timezone.utc)
+    s = run.sentiment(now, get)
+    assert s["crypto"] == {"value": 10, "label": "Extreme fear", "prev": 9, "source": "CoinMarketCap"}
+    assert s["stocks"]["value"] == 35 and s["stocks"]["prev"] == 29 and s["stocks"]["label"] == "Fear"
+    # meta açıklamasına düşüş ve kripto yedeği
+    assert run.parse_feargreedmeter('<meta content="Index is currently at 61 (Greed)">')["label"] == "Greed"
+    del pages["https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest"]
+    pages["https://api.alternative.me/fng/?limit=2"] = '{"data":[{"value":"12","value_classification":"Extreme Fear"},{"value":"19"}]}'
+    s = run.sentiment(now, get)
+    assert s["crypto"]["source"] == "alternative.me" and s["crypto"]["prev"] == 19 and "crypto_error" in s
