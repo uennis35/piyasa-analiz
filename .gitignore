@@ -1,3 +1,5 @@
 __pycache__/
 .pytest_cache/
 site/data/latest.json
+site/data/news.json
+.cache/

@@ -32,6 +32,25 @@ Bir sembolün listede kalıcı olması ve her saat güncellenmesi için: Actions
 Cloudflare → Workers & Pages → `piyasa-kopru` → **Edit code** → `worker/yahoo-kopru.mjs` içeriğini yapıştır → **Deploy**.
 Köprü yalnızca `https://uennis35.github.io` adresinden gelen istekleri kabul eder ve Yahoo yanıtlarını birkaç dakika önbellekte tutar.
 
+## Haber etkisi (Faz 2)
+
+Her saat şu kaynaklardaki son 72 saatin haberleri toplanır: Federal Reserve basın bültenleri, CoinDesk, Cointelegraph
+(genel ve regülasyon) ve Google News aramaları (Fed ve faiz, enflasyon, tarifeler, Nasdaq, kripto regülasyonu).
+
+Her başlık için: hangi piyasayı (ABD hisseleri / kripto), hangi yönde (−2..+2), hangi vadede etkiler ve neden.
+Bu puanlar vade başına −100..+100 bir haber skoruna çevrilir; yeni ve emin haberler daha ağır basar, tek bir haber
+skoru ±25'ten fazla oynatamaz.
+
+**Yorumlayan:**
+- `GEMINI_API_KEY` secret'ı varsa Gemini (ücretsiz katman), yoksa `GROQ_API_KEY` varsa Groq,
+- ikisi de yoksa basit anahtar kelime kuralları (`news/score.py` → `RULES`). Bunlar kaba sonuç verir.
+
+Secret eklemek: repo → **Settings → Secrets and variables → Actions → New repository secret** →
+ad `GEMINI_API_KEY`, değer aistudio.google.com'dan aldığın anahtar. Anahtarı koda ya da dosyalara yazma.
+
+Puanlar `.cache/` önbelleğinde tutulur (GitHub Actions cache), her haber yapay zekaya bir kez sorulur.
+Ücretsiz Gemini katmanında gönderilen başlıklar Google'ın ürün geliştirmesinde kullanılabilir; başlıklar zaten herkese açık.
+
 ## Bilgisayarında çalıştırma
 
 ```bash
@@ -53,6 +72,7 @@ python -m pytest -q
 | `site/index.html` | Panel (statik, sunucu gerektirmez) |
 | `site/analiz.js` | Tarayıcıdaki analiz motoru (Python'la birebir aynı, `tests/test_js_parity.py` doğrular) |
 | `watchlist.json` | İstek üzerine eklenen semboller |
+| `news/` | Haber toplama (`collect.py`), kaynaklar (`sources.py`), puanlama (`score.py`), çalıştırma (`run.py`) |
 | `worker/yahoo-kopru.mjs` | Tarayıcının Yahoo'ya erişmesi için Cloudflare köprüsü |
 
 ## Skor nasıl hesaplanır
@@ -65,6 +85,6 @@ trend %35 (EMA20/50/200), MACD %25, RSI %15, momentum %15, Bollinger %10.
 
 - [x] Faz 1: teknik analiz + panel
 - [x] İstek üzerine sembol analizi (coin ve hisse anında)
-- [ ] Faz 2: politik/makro haber toplama ve yorumlama
+- [x] Faz 2: politik/makro haber toplama ve yorumlama
 - [ ] Faz 3: teknik + haber birleşik skor, backtest
 - [ ] Faz 4: PWA (telefona kurulabilir uygulama)
