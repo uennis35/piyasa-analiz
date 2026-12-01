@@ -601,4 +601,11 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
     renderChromeText();
     route();
   });
+  // CoinMarketCap sunucudan (GitHub Actions) gelen istekleri reddedebiliyor; tarayıcıdan doğrudan denenir.
+  get("https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest").then((r) => {
+    const d = r && r.data;
+    if (!d || d.value == null) return;
+    SENT = { ...(SENT || {}), crypto: { value: Math.round(d.value), label: d.value_classification, prev: null, source: "CoinMarketCap" } };
+    renderChromeText();
+  });
 })();
