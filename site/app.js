@@ -1,0 +1,604 @@
+/* Piyasa Analiz — site mantığı: ana ekran, varlık sayfası, canlı analiz, dil ve tema. */
+"use strict";
+const { t } = I18N;
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* gizli mod */ } } };
+
+const HZ = ["kisa", "orta", "uzun"];
+const DEFAULTS = { tech_weight: { kisa: 0.7, orta: 0.75, uzun: 0.9 }, rank_weights: { kisa: 0.5, orta: 0.3, uzun: 0.2 }, signal_threshold: 15,
+  horizons: { kisa: { interval: "1h", fwd: 24 }, orta: { interval: "1d", fwd: 20 }, uzun: { interval: "1wk", fwd: 12 } } };
+const SECTIONS = ["crypto", "us", "bist", "commodities", "fx", "watch"];
+const COMMODITY = { "GC=F": "metals", "SI=F": "metals", "PL=F": "metals", "PA=F": "metals", "HG=F": "metals", "BZ=F": "energy", "CL=F": "energy", "NG=F": "energy" };
+const SERIES = [["close", "close", "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
+const REPO = location.hostname.endsWith("github.io") ? `https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}` : "https://github.com";
+const REQ = REPO + "/actions/workflows/guncelle.yml";
+
+let LATEST = null, NEWS = null, SENT = null, LIVE = [], CURRENT = null;
+const settings = () => (LATEST && LATEST.settings) || DEFAULTS;
+
+// ---------------------------------------------------------------- biçimlendirme
+const nf = (v, d = 2) => v == null || Number.isNaN(v) ? "–" : Number(v).toLocaleString(I18N.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtP = (v) => v == null ? "–" : Math.abs(v) >= 1 ? nf(v) : Number(v).toLocaleString(I18N.locale, { maximumSignificantDigits: 4 });
+const pct = (v) => v == null ? "–" : (v > 0 ? "+" : "") + nf(v) + "%";
+const sgn = (v) => (v > 0 ? "+" : "") + v;
+const dir = (s) => s >= 15 ? "up" : s <= -15 ? "down" : "flat";
+const ICON = { up: "▲", down: "▼", flat: "■" };
+const time = (iso) => new Date(iso).toLocaleString(I18N.locale, { dateStyle: "medium", timeStyle: "short" });
+function ago(iso) {
+  const m = Math.max(1, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 60 ? t("ago_m", { n: m }) : m < 48 * 60 ? t("ago_h", { n: Math.round(m / 60) }) : t("ago_d", { n: Math.round(m / 1440) });
+}
+const labelFor = (s) => s >= 50 ? "strong_up" : s >= 15 ? "up" : s > -15 ? "neutral" : s > -50 ? "down" : "strong_down";
+const signalFor = (s) => s >= settings().signal_threshold ? "long" : s <= -settings().signal_threshold ? "short" : "wait";
+const fwdText = (h) => { const x = settings().horizons[h]; return t("fwd_" + x.interval, { n: x.fwd }); };
+function sigSpan(score, lab) {
+  const s = el("span", "sig " + dir(score));
+  s.append(el("i", "", ICON[dir(score)]), t("lab_" + (lab || labelFor(score))) + " (" + sgn(score) + ")");
+  return s;
+}
+function newsSpan(ns) {
+  const s = el("span", "sig " + dir(ns.score));
+  s.append(el("i", "", ICON[dir(ns.score)]), t("nlab_" + ns.label) + " (" + sgn(ns.score) + ")");
+  return s;
+}
+const pill = (sig) => el("span", "pill " + sig, t("sig_" + sig));
+function link(text, href) { const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+// "{link}" gibi yer tutucuları DOM düğümüyle doldurur
+function rich(key, vars, nodes) {
+  const out = [], s = t(key, vars);
+  let last = 0;
+  s.replace(/\{(\w+)\}/g, (m, k, i) => { if (nodes[k]) { out.push(s.slice(last, i), nodes[k]); last = i + m.length; } return m; });
+  out.push(s.slice(last));
+  return out;
+}
+
+// ---------------------------------------------------------------- birleşik skor (canlı analiz ve aranan varlıklar için)
+function newsTarget(sym, section) {
+  if (COMMODITY[sym]) return COMMODITY[sym];
+  if (section === "fx" || /=X$/.test(sym)) return null;
+  if (section === "crypto" || /-USD$|USDT$/.test(sym)) return "crypto";
+  if (/\.IS$/.test(sym)) return "bist";
+  if (/=F$/.test(sym)) return null;
+  return "us";
+}
+function enrich(a) {
+  const st = settings(), target = a.news_target !== undefined ? a.news_target : newsTarget(a.symbol, a.section);
+  a.news_target = target;
+  const ns = NEWS && target && NEWS.scores[target];
+  let num = 0, den = 0;
+  for (const k of HZ) {
+    const h = a.horizons[k];
+    if (!h || h.score == null) continue;
+    const n = ns && ns[k] && ns[k].count ? ns[k].score : null;
+    const w = st.tech_weight[k];
+    h.news = n;
+    h.combined = n == null ? h.score : Math.round(w * h.score + (1 - w) * n);
+    h.signal = signalFor(h.combined);
+    if (h.backtest) h.evidence = evidence(h.backtest, h.score);
+    num += st.rank_weights[k] * h.combined; den += st.rank_weights[k];
+  }
+  if (den) { a.composite = Math.round(num / den); a.signal = signalFor(a.composite); }
+  return a;
+}
+function evidence(bt, score) {
+  const lab = labelFor(score), b = bt && bt.buckets[lab];
+  return b ? { label: lab, ...b, base: bt.base, ic: bt.ic } : null;
+}
+
+// ---------------------------------------------------------------- üst çubuk: dil, tema, korku & açgözlülük
+function setupChrome() {
+  const sel = $("lang");
+  sel.replaceChildren(...Object.entries(I18N.LANGS).map(([k, [name]]) => { const o = el("option", "", name); o.value = k; return o; }));
+  sel.value = I18N.lang;
+  sel.onchange = () => { I18N.set(sel.value); store.set("lang", sel.value); renderAll(); };
+  $("theme").onclick = () => {
+    const dark = document.documentElement.dataset.theme !== "dark";
+    if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+    store.set("theme", dark ? "dark" : "light");
+    renderChromeText();
+  };
+}
+function renderChromeText() {
+  document.documentElement.lang = I18N.lang;
+  $("t_title").textContent = t("title");
+  $("t_subtitle").textContent = t("subtitle");
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("theme").textContent = dark ? "☀ " + t("theme_light") : "☾ " + t("theme_dark");
+  $("theme").setAttribute("aria-pressed", dark);
+  $("lang").setAttribute("aria-label", t("language"));
+  $("q").placeholder = t("search_ph");
+  $("go").textContent = t("analyze");
+  $("hint").replaceChildren(...rich("hint", {}, { link: link(t("add_github"), REQ) }));
+  $("disclaimer").textContent = t("disclaimer");
+  $("updated").textContent = LATEST ? t("updated", { time: time(LATEST.generated_at) }) : "";
+  const fg = $("fg"); fg.replaceChildren();
+  fg.title = t("fg_title");
+  if (SENT) for (const [k, key] of [["crypto", "fg_crypto"], ["stocks", "fg_stocks"]]) {
+    const v = SENT[k];
+    if (!v) continue;
+    const c = el("span", "fgchip"), bar = el("span", "fgbar"), mark = el("i");
+    mark.style.left = v.value + "%"; bar.append(mark);
+    const lab = t("fg_" + String(v.label).toLowerCase());
+    c.append(el("span", "muted", t(key)), el("b", "", v.value), bar, el("span", "", lab));
+    c.title = t("fg_title") + " · " + v.source + (v.prev != null ? " · " + v.prev : "");
+    fg.append(c);
+  }
+  const b = $("banner"); b.replaceChildren();
+  if (LATEST && LATEST.demo) b.append(el("div", "banner", t("demo")));
+  if (LATEST && LATEST.errors && LATEST.errors.length) {
+    const d = el("details", "banner"); d.append(el("summary", "", t("errors", { list: LATEST.errors.length })), el("div", "muted", LATEST.errors.join(" · ")));
+    b.append(d);
+  }
+}
+
+// ---------------------------------------------------------------- ana ekran
+function renderHome() {
+  const v = $("view"); v.replaceChildren();
+  if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
+  // en güçlü 5 alım / 5 satım
+  const p = el("section", "panel"), head = el("div", "panel-head");
+  head.append(el("h2", "", t("picks_title")), el("span", "muted", t("picks_note", { n: LATEST.rank.coins.scanned, m: LATEST.rank.stocks.scanned })));
+  const grid = el("div", "picks");
+  for (const [kind, side] of [["coins", "buy"], ["coins", "sell"], ["stocks", "buy"], ["stocks", "sell"]]) {
+    const box = el("div"); box.append(el("h3", "", t(`picks_${kind}_${side}`)));
+    const list = LATEST.rank[kind][side], ul = el("ul", "plist");
+    if (!list.length) ul.append(el("li", "muted", t("picks_none")));
+    for (const a of list) {
+      const li = el("li"), aa = el("a"); aa.href = "#/a/" + a.file;
+      const nm = el("span", "nm", a.name); nm.append(el("small", "", a.symbol.replace(/-USD$/, "")));
+      aa.append(nm, el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)), sigWithPill(a.composite, a.signal));
+      li.append(aa); ul.append(li);
+    }
+    box.append(ul); grid.append(box);
+  }
+  p.append(head, grid); v.append(p);
+
+  for (const sec of SECTIONS) {
+    const list = LATEST.sections[sec] || [];
+    if (!list.length) continue;
+    const h = el("div", "sec"); h.append(el("h2", "", t("sec_" + sec)));
+    v.append(h);
+    if (sec === "fx" && LATEST.fx) v.append(fxPanel(LATEST.fx));
+    const cards = el("div", "cards");
+    list.forEach((a) => cards.append(card(a)));
+    v.append(cards);
+  }
+  v.append(perfPanel());
+}
+function sigWithPill(score, sig) { const s = el("span"); s.append(pill(sig), el("span", "muted num", " " + sgn(score))); return s; }
+function card(a) {
+  const c = el("a", "card"); c.href = "#/a/" + a.file;
+  const top = el("div", "top"), nm = el("strong", "", a.name);
+  if (a.user) nm.append(el("span", "badge", "★"));
+  top.append(nm, pill(a.signal));
+  const price = el("div", "price num", fmtP(a.price) + " ");
+  const chg = el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)); chg.style.fontSize = "13px";
+  price.append(chg);
+  const minis = el("div", "minis");
+  for (const k of HZ) {
+    const r = el("div"); r.append(el("span", "muted", t("h_" + k)));
+    const h = a.h[k];
+    r.append(h ? sigSpan(h.c) : el("span", "muted", "–"));
+    minis.append(r);
+  }
+  c.append(top, el("div", "muted", a.symbol + " · " + t("g_" + a.group)), price, minis);
+  return c;
+}
+function fxPanel(fx) {
+  const p = el("section", "panel"), head = el("div", "panel-head");
+  head.append(el("h3", "", t("fx_matrix")), el("span", "muted", t("fx_note")));
+  const tb = el("table"), hr = el("tr"); hr.append(el("th", "", ""));
+  fx.ccys.forEach((c) => hr.append(el("th", "", c))); tb.append(hr);
+  for (const a of fx.ccys) {
+    const tr = el("tr"); tr.append(el("th", "", a));
+    for (const b of fx.ccys) {
+      const td = el("td", "num");
+      if (a === b) td.textContent = "–";
+      else {
+        const r = fx.rates[a][b], c = fx.change_pct[a][b];
+        td.append(document.createTextNode(r >= 100 ? nf(r, 2) : r >= 1 ? nf(r, 4) : Number(r).toLocaleString(I18N.locale, { maximumSignificantDigits: 4 })));
+        td.append(el("small", c > 0 ? "up" : c < 0 ? "down" : "muted", pct(c)));
+      }
+      tr.append(td);
+    }
+    tb.append(tr);
+  }
+  const s = el("div", "scroll"); s.append(tb);
+  p.append(head, s);
+  return p;
+}
+function perfPanel() {
+  const p = el("section", "panel"), head = el("div", "panel-head");
+  head.append(el("h2", "", t("perf_title")));
+  p.append(head, el("p", "muted", t("perf_note")));
+  const g = el("div", "perf");
+  for (const k of HZ) {
+    const x = LATEST.performance && LATEST.performance[k];
+    if (!x) continue;
+    const b = el("div");
+    b.append(el("h3", "", t("h_" + k) + " · " + t("hd_" + k)));
+    const row = el("div", "perf");
+    const s1 = el("div", "stat"); s1.append(el("span", "muted", t("perf_hit")), el("b", "num", x.hit == null ? "–" : nf(x.hit, 1) + "%"));
+    const s2 = el("div", "stat"); s2.append(el("span", "muted", t("perf_ic")), el("b", "num", nf(x.ic, 3)));
+    row.append(s1, s2);
+    b.append(row, el("div", "muted", t("perf_assets", { a: x.assets, n: x.samples.toLocaleString(I18N.locale), fwd: fwdText(k) })),
+      el("div", "muted", t("perf_beat", { k: x.beat_base, a: x.assets })));
+    b.append(bucketChart(x.buckets));
+    g.append(b);
+  }
+  p.append(g, el("p", "muted", t("perf_read")));
+  return p;
+}
+
+// Skor bölgesine göre ortalama ileri getiri: yatay çubuklar, sıfır çizgisi ortada, değerler etiketli.
+function bucketChart(buckets) {
+  const labs = ["strong_up", "up", "neutral", "down", "strong_down"].filter((l) => buckets[l]);
+  const W = 340, rowH = 22, H = labs.length * rowH + 6, L = 96, R = 104;
+  const mx = Math.max(...labs.map((l) => Math.abs(buckets[l].mean)), 0.01);
+  const mid = L + (W - L - R) / 2, half = (W - L - R) / 2;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("bt_note", { fwd: "" }) });
+  svg.append(svgEl("line", { x1: mid, x2: mid, y1: 0, y2: H, stroke: "var(--line)" }));
+  labs.forEach((l, i) => {
+    const b = buckets[l], y = 3 + i * rowH, w = Math.max(1, (Math.abs(b.mean) / mx) * half);
+    const x = b.mean >= 0 ? mid : mid - w;
+    const name = svgEl("text", { x: 0, y: y + 14, class: "lbl" }); name.textContent = t("lab_" + l); svg.append(name);
+    const rect = svgEl("rect", { x, y: y + 4, width: w, height: 12, rx: 3, fill: b.mean >= 0 ? "var(--up)" : "var(--down)" });
+    const tt = svgEl("title", {}); tt.textContent = `${t("lab_" + l)}: ${t("bt_avg")} ${pct(b.mean)} · ${t("bt_rose")} ${nf(b.up, 1)}% · n=${b.n}`;
+    rect.append(tt); svg.append(rect);
+    const val = svgEl("text", { x: W, y: y + 14, "text-anchor": "end" }); val.textContent = pct(b.mean) + " · " + nf(b.up, 0) + "%↑"; svg.append(val);
+  });
+  return svg;
+}
+
+// ---------------------------------------------------------------- varlık sayfası
+async function openAsset(file) {
+  const v = $("view"); v.replaceChildren(el("p", "muted", t("loading")));
+  try {
+    const r = await fetch("data/assets/" + encodeURIComponent(file) + ".json", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    CURRENT = await r.json();
+    CURRENT.file = file;
+  } catch (e) { v.replaceChildren(el("div", "banner", t("not_found"))); return; }
+  renderAsset(CURRENT);
+}
+
+function renderAsset(a) {
+  const v = $("view"); v.replaceChildren();
+  const back = el("a", "back", t("back")); back.href = "#/"; v.append(back);
+  const head = el("div", "ahead"), left = el("div");
+  const h = el("h2", "", a.name); h.style.fontSize = "22px";
+  if (a.live) h.append(el("span", "badge", t("live")));
+  left.append(h, el("div", "muted", a.symbol + (a.group ? " · " + t("g_" + a.group) : "")));
+  const right = el("div"), price = el("span", "price num", fmtP(a.price) + " ");
+  price.append(el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)));
+  right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
+    : a.generated_at ? t("updated", { time: time(a.generated_at) }) : ""));
+  head.append(left, right); v.append(head);
+  v.append(signalPanel(a), chartPanel(a), horizonsGrid(a), newsPanel(a), sourcesPanel(a));
+  requestAnimationFrame(() => drawChart(a));
+}
+
+function meter(score, label) {
+  const m = el("div", "meter"); m.setAttribute("role", "img"); m.setAttribute("aria-label", label + " " + sgn(score) + " (−100 … +100)");
+  const dot = el("div", "dot"); dot.style.left = (50 + score / 2) + "%";
+  m.append(el("div", "track"), el("div", "zone"), el("div", "mid"), dot);
+  return m;
+}
+
+function signalPanel(a) {
+  const p = el("section", "panel signal");
+  const l = el("div");
+  l.append(el("h3", "", t("sig_title")), el("div", "bigsig " + a.signal, t("sig_" + a.signal)));
+  l.append(el("div", "muted", t("overall") + ": " + t("lab_" + labelFor(a.composite)) + " (" + sgn(a.composite) + ")"), meter(a.composite, t("overall")));
+  const btn = el("button", "btn primary", t("analyze_now")); btn.type = "button";
+  const live = el("div", "live muted");
+  btn.onclick = () => analyzeNow(a, btn, live);
+  l.append(btn, live);
+  const r = el("div");
+  r.append(el("p", "", t("sig_" + a.signal + "_x")));
+  const ul = el("ul", "ev");
+  for (const k of HZ) {
+    const h = a.horizons[k];
+    if (!h || h.score == null) continue;
+    const li = el("li");
+    li.append(el("b", "", t("h_" + k) + ": "), pill(h.signal), " " + t("tech") + " " + sgn(h.score) + (h.news != null ? " · " + t("news") + " " + sgn(h.news) : "") + " → " + t("combined") + " " + sgn(h.combined));
+    ul.append(li);
+    const e = h.evidence;
+    if (e) ul.append(el("li", "muted", t("evidence", { h: t("h_" + k), lab: t("lab_" + e.label), mean: pct(e.mean), fwd: fwdText(k), up: nf(e.up, 1), bmean: pct(e.base.mean), bup: nf(e.base.up, 1) })));
+  }
+  r.append(ul, el("p", "muted", t("sig_disclaimer")));
+  p.append(l, r);
+  return p;
+}
+
+async function analyzeNow(a, btn, out) {
+  btn.disabled = true; out.textContent = t("analyzing");
+  const sym = a.symbol;
+  const isCoin = a.news_target === "crypto" || /-USD$|USDT$/.test(sym);
+  try {
+    let fresh = null, err = null;
+    if (isCoin) { try { fresh = await Analiz.analyzeCrypto(sym); } catch (e) { err = e; } }
+    if (!fresh && Analiz.hasBridge()) { try { fresh = await Analiz.analyzeStock(sym); } catch (e) { err = e; } }
+    if (!fresh) throw err || new Error("no_bridge");
+    const merged = enrich({ ...a, ...fresh, symbol: sym, name: a.name, group: a.group, section: a.section, news_target: a.news_target,
+      generated_at: a.generated_at, live_at: new Date().toISOString(), file: a.file });
+    CURRENT = merged;
+    renderAsset(merged);
+  } catch (e) {
+    btn.disabled = false;
+    out.textContent = t("live_failed", { err: e.message || e });
+  }
+}
+
+function chartPanel(a) {
+  const p = el("section", "panel"), head = el("div", "panel-head");
+  head.append(el("h2", "", t("chart_title", { name: a.name })));
+  const lg = el("div", "legend");
+  SERIES.forEach(([, name, c]) => { const s = el("span", "", name === "close" ? t("close") : name); s.style.setProperty("--c", `var(${c})`); lg.append(s); });
+  head.append(lg);
+  const wrap = el("div", "chart-wrap"); wrap.id = "chartWrap";
+  const det = el("details"); det.append(el("summary", "", t("table_30")));
+  const ch = a.chart, n = ch.dates.length, tb = el("table"), hr = el("tr");
+  [t("date"), t("close"), "EMA50", "EMA200"].forEach((x) => hr.append(el("th", "", x))); tb.append(hr);
+  for (let i = n - 1; i >= Math.max(0, n - 30); i--) {
+    const tr = el("tr"); tr.append(el("td", "", ch.dates[i]));
+    SERIES.forEach(([k]) => tr.append(el("td", "num", fmtP(ch[k][i])))); tb.append(tr);
+  }
+  det.append(tb);
+  p.append(head, wrap, det);
+  return p;
+}
+
+function drawChart(a) {
+  const wrap = $("chartWrap");
+  if (!wrap) return;
+  const ch = a.chart, n = ch.dates.length;
+  if (n < 2) return;
+  const W = Math.max(320, wrap.clientWidth || 1000), H = W < 600 ? 250 : 330, L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
+  const all = SERIES.flatMap(([k]) => ch[k]).filter((v) => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const x = (i) => L + (i / (n - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("chart_title", { name: a.name }) });
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + ((hi - lo) * i) / 4, yy = y(v);
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)" }));
+    const tx = svgEl("text", { x: W - R + 6, y: yy + 4 }); tx.textContent = v >= 1000 ? nf(v, 0) : fmtP(v); svg.append(tx);
+  }
+  for (let i = 0; i <= NT; i++) {
+    const idx = Math.round((i * (n - 1)) / NT), tx = svgEl("text", { x: x(idx), y: H - 8, "text-anchor": i === 0 ? "start" : i === NT ? "end" : "middle" });
+    tx.textContent = ch.dates[idx]; svg.append(tx);
+  }
+  [...SERIES].reverse().forEach(([k, , c]) => {
+    let d = "", pen = false;
+    ch[k].forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+    svg.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": k === "close" ? 2 : 1.5, "stroke-linejoin": "round" }));
+  });
+  const hair = svgEl("line", { y1: T, y2: H - B, stroke: "var(--text-3)", "stroke-dasharray": "3 3", visibility: "hidden" });
+  const dots = SERIES.map(([, , c]) => svgEl("circle", { r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }));
+  svg.append(hair, ...dots);
+  const tip = el("div", "tip"); tip.hidden = true;
+  wrap.replaceChildren(svg, tip);
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1))));
+    hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("div", "muted", ch.dates[i]));
+    SERIES.forEach(([k, name, c], j) => {
+      const v = ch[k][i];
+      dots[j].setAttribute("visibility", v == null ? "hidden" : "visible");
+      if (v == null) return;
+      dots[j].setAttribute("cx", x(i)); dots[j].setAttribute("cy", y(v));
+      const row = el("div", "row"), lab = el("span", "", name === "close" ? t("close") : name); lab.style.setProperty("--c", `var(${c})`);
+      row.append(lab, el("b", "num", fmtP(v))); tip.append(row);
+    });
+    tip.hidden = false;
+    const left = (x(i) / W) * r.width;
+    tip.style.left = (left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12) + "px";
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); });
+}
+
+function horizonsGrid(a) {
+  const box = el("div", "horizons");
+  for (const k of HZ) {
+    const h = a.horizons[k] || { error: "no_data" }, p = el("section", "panel h");
+    p.append(el("h2", "", t("h_" + k)), el("div", "muted", t("hd_" + k)));
+    if (h.score == null) { p.append(el("p", "muted", t("insufficient"))); box.append(p); continue; }
+    const v = el("div", "verdict"); v.append(sigSpan(h.combined)); p.append(v);
+    const parts = el("div", "parts");
+    parts.append(el("span", "", t("tech")), sigSpan(h.score));
+    const ns = NEWS && a.news_target && NEWS.scores[a.news_target] && NEWS.scores[a.news_target][k];
+    if (ns && ns.count) { const s = el("span"); s.append(newsSpan(ns), el("span", "muted", " · " + ns.count)); parts.append(el("span", "", t("news")), s); }
+    p.append(parts, meter(h.combined, t("combined")));
+    const ul = el("ul");
+    h.reasons.forEach((r) => ul.append(el("li", "", t("r_" + r.k, r.v))));
+    p.append(ul);
+    const dl = el("dl"), x = h.indicators;
+    [["ind_rsi", nf(x.rsi, 1)], ["ind_roc", pct(x.roc20_pct)], ["ind_atr", nf(x.atr_pct) + "%"],
+      ["ind_support", fmtP(h.levels.support)], ["ind_resistance", fmtP(h.levels.resistance)]]
+      .forEach(([key, d]) => dl.append(el("dt", "", t(key)), el("dd", "num", d)));
+    p.append(dl);
+    const bt = el("div", "bt");
+    bt.append(el("h3", "", t("bt_title")));
+    if (h.backtest) {
+      bt.append(el("div", "muted", t("bt_note", { fwd: fwdText(k) })), bucketChart(h.backtest.buckets),
+        el("div", "muted", t("bt_stats", { hit: h.backtest.hit == null ? "–" : nf(h.backtest.hit, 1), ic: nf(h.backtest.ic, 3), n: h.backtest.n.toLocaleString(I18N.locale) })));
+    } else bt.append(el("div", "muted", t("bt_none")));
+    p.append(bt);
+    box.append(p);
+  }
+  return box;
+}
+
+// ---------------------------------------------------------------- haberler
+function newsSummary(target) {
+  const box = el("div", "summary");
+  const sc = NEWS.scores[target], th = (NEWS.themes || {})[target] || [], re = (NEWS.reactions || {})[target];
+  const parts = HZ.map((k) => sc[k].count
+    ? t("news_sum_h", { h: t("h_" + k) + ":", lab: t("nlab_" + sc[k].label).toLowerCase(), score: sgn(sc[k].score), n: sc[k].count })
+    : t("news_sum_quiet", { h: t("h_" + k) + ":" }));
+  box.append(el("p", "", t("news_sum_intro", { market: t("mk_" + target) }) + " " + parts.join(" · ")));
+  if (th.length) {
+    box.append(el("p", "", t("news_drivers") + " " + th.map((x) => t("theme_item", { theme: t("th_" + x.theme), dir: t(x.dir > 0 ? "dir_pos" : "dir_neg"), n: x.n })).join(", ")));
+  }
+  if (re && re.n >= 3) box.append(el("p", "", t("news_react", { pct: nf(re.pct, 0), n: re.n })));
+  box.append(el("p", "muted", t("news_method", { method: NEWS.method === "keyword" ? t("src_kw") : NEWS.method_name }) + " · " + ago(NEWS.generated_at)));
+  return box;
+}
+
+function newsItem(it, target) {
+  const li = el("li"), chips = el("div");
+  for (const m of it.impacts) {
+    if (m.target !== target) continue;
+    const d = m.direction > 0 ? "up" : "down";
+    chips.append(el("span", "chip " + d, ICON[d] + " " + t("h_" + m.horizon) + (Math.abs(m.direction) > 1 ? " · " + t("strong") : "")));
+  }
+  (it.themes || []).forEach((x) => chips.append(el("span", "chip", t("th_" + x))));
+  const a = el("a", "", it.title);
+  if (/^https?:\/\//.test(it.link || "")) { a.href = it.link; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  li.append(chips, a, el("div", "meta", it.source + " · " + ago(it.published)));
+  if (it.why && it.method !== "keyword") li.append(el("div", "why", it.why));
+  const ev = it.event;
+  if (ev) {
+    const e = el("div", "event");
+    e.append(el("div", "", t("ev_at", { sym: ev.symbol, p: fmtP(ev.p0), pre: pct(ev.pre_pct), ts: ev.trend_score == null ? "–" : sgn(ev.trend_score) })));
+    const af = ev.after || {};
+    const line = el("div", "", t("ev_after", { a1: pct(af["1"]), a4: pct(af["4"]), a24: pct(af["24"]), now: pct(ev.now_pct) }) + " · ");
+    line.append(el("b", ev.matched === true ? "up" : ev.matched === false ? "down" : "muted",
+      t(ev.matched === true ? "ev_match" : ev.matched === false ? "ev_nomatch" : "ev_pending")));
+    e.append(line);
+    li.append(e);
+  }
+  return li;
+}
+
+function newsPanel(a) {
+  const p = el("section", "panel");
+  const head = el("div", "panel-head"); head.append(el("h2", "", t("news_sum_title"))); p.append(head);
+  if (!NEWS || !a.news_target || !NEWS.scores[a.news_target]) { p.append(el("p", "muted", t("news_no_target"))); return p; }
+  p.append(newsSummary(a.news_target));
+  const h2 = el("h2", "", t("news_title")); h2.style.margin = "14px 0 4px"; p.append(h2);
+  const items = NEWS.items.filter((i) => i.impacts.some((m) => m.target === a.news_target));
+  const ul = el("ul", "nlist");
+  if (!items.length) ul.append(el("li", "muted", t("news_empty")));
+  items.slice(0, 10).forEach((i) => ul.append(newsItem(i, a.news_target)));
+  p.append(ul);
+  const older = items.slice(10, 20);
+  if (older.length) {
+    const ul2 = el("ul", "nlist"); ul2.hidden = true;
+    older.forEach((i) => ul2.append(newsItem(i, a.news_target)));
+    const b = el("button", "btn", t("news_older")); b.type = "button";
+    b.onclick = () => { ul2.hidden = !ul2.hidden; b.textContent = t(ul2.hidden ? "news_older" : "news_hide"); };
+    p.append(b, ul2);
+  }
+  return p;
+}
+
+// ---------------------------------------------------------------- kaynakça
+function sourcesPanel(a) {
+  const p = el("section", "panel sources");
+  p.append(el("h2", "", t("src_title")));
+  const list = (title, items) => { p.append(el("h3", "", title)); const ul = el("ul"); items.forEach((x) => { const li = el("li"); li.append(...[].concat(x)); ul.append(li); }); p.append(ul); };
+  list(t("src_prices"), [[link("Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(a.symbol)), " · ", t("src_yahoo")],
+    [link("Binance", "https://www.binance.com/en/markets"), " · ", t("src_binance")], t("src_bridge")]);
+  const st = settings(), w = { trend: 35, macd: 25, rsi: 15, momentum: 15, bollinger: 10 };
+  list(t("src_ind"), [
+    t("ind_ema") + " · " + t("weight", { w: w.trend }), t("ind_macd") + " · " + t("weight", { w: w.macd }),
+    t("ind_rsi_l") + " · " + t("weight", { w: w.rsi }), t("ind_mom") + " · " + t("weight", { w: w.momentum }),
+    t("ind_bb") + " · " + t("weight", { w: w.bollinger }),
+    t("src_combine", { k: Math.round(100 * st.tech_weight.kisa), o: Math.round(100 * st.tech_weight.orta), u: Math.round(100 * st.tech_weight.uzun) }),
+  ]);
+  if (NEWS) {
+    const feeds = (NEWS.feeds || []).filter((f) => !a.news_target || ({ macro: ["us", "crypto", "metals"], us: ["us"], crypto: ["crypto"], metals: ["metals"], energy: ["energy"], bist: ["bist"] }[f.topic] || []).includes(a.news_target));
+    list(t("src_news"), (feeds.length ? feeds : NEWS.feeds || []).map((f) => [link(f.name, f.url)]));
+    list(t("src_ai"), [NEWS.method === "keyword" ? t("src_kw") : NEWS.method_name]);
+  }
+  list(t("src_sent"), [[link("alternative.me", "https://alternative.me/crypto/fear-and-greed-index/"), " · ", link("CNN", "https://edition.cnn.com/markets/fear-and-greed"), " — ", t("src_fg")]]);
+  return p;
+}
+
+// ---------------------------------------------------------------- arama (anında analiz)
+function say(...parts) { $("searchMsg").replaceChildren(...parts); }
+const keep = (sym) => rich("s_keep", { sym }, { link: link(t("add_github"), REQ) });
+function showLive(a, ...msg) {
+  enrich(a);
+  LIVE.push(a);
+  say(...msg);
+  location.hash = "#/live/" + (LIVE.length - 1);
+}
+function findKnown(Q) {
+  if (!LATEST) return null;
+  const all = Object.values(LATEST.sections).flat().concat(LATEST.rank.coins.buy, LATEST.rank.coins.sell, LATEST.rank.stocks.buy, LATEST.rank.stocks.sell);
+  return all.find((a) => { const s = a.symbol.toUpperCase(); return s === Q || s === Q + "-USD" || a.name.toUpperCase() === Q; });
+}
+$("search").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  const Q = q.toUpperCase();
+  const known = findKnown(Q);
+  if (known) { say(); location.hash = "#/a/" + known.file; return; }
+  $("go").disabled = true;
+  say(t("s_analyzing", { q: Q }));
+  try { await lookup(q); } finally { $("go").disabled = false; }
+});
+// Hem coin (Binance) hem hisse (Yahoo) olarak dener. "THYAO.IS", "^GSPC", "GC=F" doğrudan hisse/vadeli sayılır.
+async function lookup(q) {
+  const Q = q.trim().toUpperCase(), stockOnly = /[.^=]/.test(Q), bridge = Analiz.hasBridge();
+  const [coin, stock] = await Promise.all([
+    stockOnly ? Promise.resolve({ error: { notFound: true } }) : Analiz.analyzeCrypto(q).then((a) => ({ a }), (error) => ({ error })),
+    bridge ? Analiz.analyzeStock(Q).then((a) => ({ a }), (error) => ({ error })) : Promise.resolve({ error: new Error("no_bridge") }),
+  ]);
+  if (coin.a) {
+    const extra = [];
+    if (stock.a) {
+      const b = el("button", "linkbtn", t("s_show_as", { name: stock.a.name })); b.type = "button";
+      b.onclick = () => showLive(stock.a, t("s_stock", { name: stock.a.name }), " ", ...keep(stock.a.symbol));
+      extra.push(" " + t("s_also_stock") + " ", b, ".");
+    }
+    showLive(coin.a, t("s_coin", { name: coin.a.name }), ...extra, " ", ...keep(coin.a.name.split(" ")[0] + "-USD"));
+    return;
+  }
+  if (stock.a) { showLive(stock.a, t("s_stock", { name: stock.a.name }), " ", ...keep(stock.a.symbol)); return; }
+  if (bridge && !stockOnly && stock.error && stock.error.notFound) {  // BIST kodlarında ".IS" unutulmuş olabilir
+    try { const a = await Analiz.analyzeStock(Q + ".IS"); showLive(a, t("s_bist", { name: a.name, sym: Q + ".IS" }), " ", ...keep(Q + ".IS")); return; } catch (e) { /* aşağı düş */ }
+  }
+  const allNotFound = coin.error && coin.error.notFound && (!bridge || (stock.error && stock.error.notFound));
+  if (allNotFound) say(t("s_notfound", { q: Q }));
+  else say(...rich("s_fail", { err: (stock.error || coin.error).message }, { link: link(t("add_github"), REQ) }));
+}
+
+// ---------------------------------------------------------------- yönlendirme
+function route() {
+  const h = location.hash;
+  let m;
+  if ((m = h.match(/^#\/a\/(.+)$/))) {
+    const file = decodeURIComponent(m[1]);
+    if (CURRENT && CURRENT.file === file) renderAsset(CURRENT); else openAsset(file);
+  } else if ((m = h.match(/^#\/live\/(\d+)$/)) && LIVE[+m[1]]) { CURRENT = LIVE[+m[1]]; renderAsset(CURRENT); }
+  else { CURRENT = null; renderHome(); }
+  window.scrollTo(0, 0);
+}
+function renderAll() {
+  renderChromeText();
+  if (CURRENT) { if (CURRENT.live && !CURRENT.generated_at) enrich(CURRENT); renderAsset(CURRENT); } else renderHome();
+}
+addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; route(); });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => CURRENT && drawChart(CURRENT), 150); });
+
+// ---------------------------------------------------------------- açılış
+(function init() {
+  const saved = store.get("lang");
+  I18N.set(saved || "en");  // varsayılan dil İngilizce
+  setupChrome();
+  renderChromeText();
+  const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  Promise.all([get("data/latest.json"), get("data/news.json"), get("data/sentiment.json")]).then(([l, n, s]) => {
+    LATEST = l; NEWS = n && n.scores ? n : null; SENT = s;
+    renderChromeText();
+    route();
+  });
+})();

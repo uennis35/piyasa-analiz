@@ -72,18 +72,19 @@
   const WEIGHTS = { trend: 0.35, macd: 0.25, rsi: 0.15, momentum: 0.15, bollinger: 0.1 };
   const MIN_BARS = 60;
 
+  const LABELS = ["strong_down", "down", "neutral", "up", "strong_up"];
   function labelFor(score) {
-    if (score >= 50) return "Güçlü Yükseliş";
-    if (score >= 15) return "Yükseliş";
-    if (score > -15) return "Nötr";
-    if (score > -50) return "Düşüş";
-    return "Güçlü Düşüş";
+    if (score >= 50) return "strong_up";
+    if (score >= 15) return "up";
+    if (score > -15) return "neutral";
+    if (score > -50) return "down";
+    return "strong_down";
   }
 
   // bars: { high: [], low: [], close: [] } eskiden yeniye
   function analyze(bars) {
     const c = bars.close, h = bars.high, l = bars.low;
-    if (c.length < MIN_BARS) throw new Error(`yetersiz veri: ${c.length} mum (en az ${MIN_BARS})`);
+    if (c.length < MIN_BARS) throw new Error(`insufficient:${c.length}`);
     const price = last(c);
     const e20 = last(ema(c, 20)), e50 = last(ema(c, 50)), e200 = last(ema(c, 200));
     const r = last(rsi(c));
@@ -97,18 +98,19 @@
     const t = [Math.sign(price - e50), Math.sign(e20 - e50)];
     if (isNum(e200)) t.push(Math.sign(price - e200));
     parts.trend = t.reduce((s, v) => s + v, 0) / t.length;
-    reasons.push("Fiyat EMA50'nin " + (price > e50 ? "üzerinde" : "altında"));
-    reasons.push("EMA20, EMA50'nin " + (e20 > e50 ? "üzerinde (yukarı eğilim)" : "altında (aşağı eğilim)"));
-    if (isNum(e200)) reasons.push("Fiyat EMA200'ün " + (price > e200 ? "üzerinde" : "altında"));
+    reasons.push({ k: price > e50 ? "p_above_ema50" : "p_below_ema50" });
+    reasons.push({ k: e20 > e50 ? "ema20_above_ema50" : "ema20_below_ema50" });
+    if (isNum(e200)) reasons.push({ k: price > e200 ? "p_above_ema200" : "p_below_ema200" });
 
     const hn = last(hist), hp = last(hist, 4);
     parts.macd = (hn > 0 ? 0.6 : -0.6) + (hn > hp ? 0.4 : -0.4);
-    reasons.push("MACD histogramı " + (hn > 0 ? "pozitif" : "negatif") + (hn > hp ? ", güçleniyor" : ", zayıflıyor"));
+    reasons.push({ k: (hn > 0 ? "macd_pos_" : "macd_neg_") + (hn > hp ? "up" : "down") });
 
     let s = (r - 50) / 25;
-    if (r >= 75) { s -= 0.6; reasons.push(`RSI ${r.toFixed(0)}: aşırı alım bölgesi, geri çekilme riski`); }
-    else if (r <= 25) { s += 0.6; reasons.push(`RSI ${r.toFixed(0)}: aşırı satım bölgesi, tepki ihtimali`); }
-    else reasons.push(`RSI ${r.toFixed(0)}: ` + (r > 55 ? "momentum alıcılarda" : r < 45 ? "momentum satıcılarda" : "dengede"));
+    const rv = { rsi: pyRound(r) };
+    if (r >= 75) { s -= 0.6; reasons.push({ k: "rsi_overbought", v: rv }); }
+    else if (r <= 25) { s += 0.6; reasons.push({ k: "rsi_oversold", v: rv }); }
+    else reasons.push({ k: r > 55 ? "rsi_bull" : r < 45 ? "rsi_bear" : "rsi_neutral", v: rv });
     parts.rsi = clip(s);
 
     const roc = price / last(c, 21) - 1;
@@ -117,8 +119,8 @@
 
     const pctB = up > lo ? (price - lo) / (up - lo) : 0.5;
     parts.bollinger = pctB > 1 ? -1 : pctB < 0 ? 1 : 0;
-    if (pctB > 1) reasons.push("Fiyat üst Bollinger bandının dışında (aşırı uzama)");
-    else if (pctB < 0) reasons.push("Fiyat alt Bollinger bandının dışında (aşırı satış)");
+    if (pctB > 1) reasons.push({ k: "bb_above" });
+    else if (pctB < 0) reasons.push({ k: "bb_below" });
 
     const score = pyRound(100 * Object.keys(WEIGHTS).reduce((acc, k) => acc + WEIGHTS[k] * parts[k], 0));
     const comps = {};
@@ -133,15 +135,74 @@
     };
   }
 
+  // Her mumun skoru (analysis/signals.py score_series ile aynı). İlk MIN_BARS-1 mum NaN.
+  function scoreSeries(bars) {
+    const c = bars.close, h = bars.high, l = bars.low, n = c.length;
+    const e20 = ema(c, 20), e50 = ema(c, 50), e200 = ema(c, 200), r = rsi(c), hist = macd(c).hist;
+    const bb = bollinger(c), a = atr(h, l, c);
+    const out = new Array(n).fill(NaN);
+    for (let i = MIN_BARS - 1; i < n; i++) {
+      const t = [Math.sign(c[i] - e50[i]), Math.sign(e20[i] - e50[i])];
+      if (isNum(e200[i])) t.push(Math.sign(c[i] - e200[i]));
+      const trend = t.reduce((x, y) => x + y, 0) / t.length;
+      const hp = hist[i - 3];
+      const m = (hist[i] > 0 ? 0.6 : -0.6) + (hist[i] > hp ? 0.4 : -0.4);
+      const rs = clip((r[i] - 50) / 25 - (r[i] >= 75 ? 0.6 : 0) + (r[i] <= 25 ? 0.6 : 0));
+      const ap = a[i] / c[i];
+      const mom = ap > 0 ? clip((c[i] / c[i - 20] - 1) / (4 * ap)) : 0;
+      const pb = bb.up[i] > bb.lo[i] ? (c[i] - bb.lo[i]) / (bb.up[i] - bb.lo[i]) : 0.5;
+      const bo = pb > 1 ? -1 : pb < 0 ? 1 : 0;
+      const raw = 100 * (WEIGHTS.trend * trend + WEIGHTS.macd * m + WEIGHTS.rsi * rs + WEIGHTS.momentum * mom + WEIGHTS.bollinger * bo);
+      out[i] = pyRound(raw);
+    }
+    return out;
+  }
+
+  const r1 = (x, nd) => Number(x.toFixed(nd));
+  // analysis/backtest.py summarize() ile aynı özet
+  function backtest(bars, fwd) {
+    const s = scoreSeries(bars), c = bars.close, sm = [];
+    for (let i = 0; i + fwd < c.length; i++) if (isNum(s[i])) sm.push([s[i], c[i + fwd] / c[i] - 1]);
+    if (sm.length < 30) return null;
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const rets = sm.map((x) => x[1]);
+    const buckets = {};
+    for (const lab of LABELS) {
+      const g = sm.filter((x) => labelFor(x[0]) === lab).map((x) => x[1]);
+      if (g.length) buckets[lab] = { n: g.length, mean: r1(100 * mean(g), 3), up: r1(100 * g.filter((v) => v > 0).length / g.length, 1) };
+    }
+    const sig = sm.filter((x) => Math.abs(x[0]) >= 15);
+    const hit = sig.length ? sig.filter((x) => Math.sign(x[0]) === Math.sign(x[1])).length / sig.length : null;
+    return {
+      n: sm.length, base: { mean: r1(100 * mean(rets), 3), up: r1(100 * rets.filter((v) => v > 0).length / rets.length, 1) },
+      buckets, hit: hit === null ? null : r1(100 * hit, 1), ic: r1(spearman(sm.map((x) => x[0]), rets), 3),
+    };
+  }
+
+  function ranks(a) {  // ortalama sıra (pandas rank)
+    const idx = a.map((v, i) => i).sort((x, y) => a[x] - a[y]);
+    const out = new Array(a.length);
+    for (let i = 0; i < idx.length;) {
+      let j = i;
+      while (j + 1 < idx.length && a[idx[j + 1]] === a[idx[i]]) j++;
+      for (let k = i; k <= j; k++) out[idx[k]] = (i + j) / 2 + 1;
+      i = j + 1;
+    }
+    return out;
+  }
+  function spearman(x, y) {
+    const rx = ranks(x), ry = ranks(y), n = x.length;
+    const mx = rx.reduce((a, b) => a + b, 0) / n, my = ry.reduce((a, b) => a + b, 0) / n;
+    let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < n; i++) { sxy += (rx[i] - mx) * (ry[i] - my); sxx += (rx[i] - mx) ** 2; syy += (ry[i] - my) ** 2; }
+    return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0;
+  }
+
   // ---- Canlı veri: coin için Binance, hisse/endeks için Yahoo (Cloudflare köprüsü üzerinden) ----
-  // [anahtar, ad, açıklama, Binance aralığı, Yahoo aralığı]
-  const HORIZONS = [
-    ["kisa", "Kısa vade", "günler · 1 saatlik mumlar", "1h", "1h"],
-    ["orta", "Orta vade", "haftalar · günlük mumlar", "1d", "1d"],
-    ["uzun", "Uzun vade", "aylar · haftalık mumlar", "1w", "1wk"],
-  ];
-  const GROUPS = { CRYPTOCURRENCY: "Kripto", EQUITY: "Hisse", ETF: "ETF", INDEX: "Endeks", FUTURE: "Vadeli", CURRENCY: "Döviz", MUTUALFUND: "Fon" };
-  const notFound = (msg = "bulunamadı") => Object.assign(new Error(msg), { notFound: true });
+  // [anahtar, Binance aralığı, Yahoo aralığı, backtest ileri bakış (mum)] — config.py HORIZONS ile aynı
+  const HORIZONS = [["kisa", "1h", "1h", 24], ["orta", "1d", "1d", 20], ["uzun", "1w", "1wk", 12]];
+  const GROUPS = { CRYPTOCURRENCY: "crypto", EQUITY: "stock", ETF: "etf", INDEX: "index", FUTURE: "commodity", CURRENCY: "fx", MUTUALFUND: "fund" };
+  const notFound = (msg = "not_found") => Object.assign(new Error(msg), { notFound: true });
   const HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
 
   async function klines(pair, interval) {
@@ -149,12 +210,13 @@
     for (const host of HOSTS) {
       try {
         const r = await fetch(`${host}/api/v3/klines?symbol=${pair}&interval=${interval}&limit=1000`);
-        if (r.status === 400) throw Object.assign(new Error("bulunamadı"), { notFound: true });
+        if (r.status === 400) throw notFound();
         if (!r.ok) throw new Error("HTTP " + r.status);
         const rows = await r.json();
         // Son mum henüz kapanmamış olabilir; Yahoo da açık mumu döndürdüğü için aynen tutuyoruz.
         return {
           dates: rows.map((k) => new Date(k[0]).toISOString().slice(0, 10)),
+          times: rows.map((k) => k[0]),
           high: rows.map((k) => +k[2]), low: rows.map((k) => +k[3]), close: rows.map((k) => +k[4]),
         };
       } catch (e) {
@@ -178,21 +240,26 @@
     const daily = results[1];
     if (daily.error) throw daily.error;
     const horizons = {};
-    HORIZONS.forEach(([key, name, desc], i) => {
+    HORIZONS.forEach(([key, , , fwd], i) => {
       const r = results[i];
       try {
         if (r.error) throw r.error;
-        horizons[key] = { name, desc, ...analyze(r.bars) };
-      } catch (e) { horizons[key] = { name, desc, error: e.message }; }
+        const a = analyze(r.bars);
+        a.backtest = backtest(r.bars, fwd);
+        a.bars = r.bars.close.length;
+        horizons[key] = a;
+      } catch (e) { horizons[key] = { error: e.message }; }
     });
     const d = daily.bars, c = d.close, n = 250, nd = last(c) >= 1 ? 2 : 8;
     const e50 = ema(c, 50), e200 = ema(c, 200);
     const cut = (a) => a.slice(-n).map((v) => num(v, nd));
+    const hourly = results[0].bars || null;
     return {
       ...base, live: true,
       price: num(last(c), nd),
       change_pct: num(100 * (last(c) / last(c, 2) - 1)),
       horizons,
+      hourly: hourly && hourly.times ? { times: hourly.times, close: hourly.close } : null,
       chart: { dates: d.dates.slice(-n), close: cut(c), ema50: cut(e50), ema200: cut(e200) },
     };
   }
@@ -201,9 +268,9 @@
 
   async function analyzeCrypto(input) {
     const p = cryptoPair(input);
-    if (!p) throw notFound("geçersiz sembol");
-    const results = await Promise.all(HORIZONS.map(([, , , iv]) => settle(klines(p.pair, iv))));
-    return buildAsset({ symbol: p.pair, name: p.base + " / USDT", group: "Kripto" }, results);
+    if (!p) throw notFound("invalid_symbol");
+    const results = await Promise.all(HORIZONS.map(([, iv]) => settle(klines(p.pair, iv))));
+    return buildAsset({ symbol: p.pair, name: p.base + " / USDT", group: "crypto", source: "binance" }, results);
   }
 
   // Yahoo chart yanıtını mum verisine çevirir. yfinance'in auto_adjust=True davranışıyla aynı:
@@ -214,7 +281,7 @@
     const q = res.indicators.quote[0];
     const adj = res.indicators.adjclose && res.indicators.adjclose[0] && res.indicators.adjclose[0].adjclose;
     const off = (res.meta && res.meta.gmtoffset) || 0;
-    const out = { dates: [], high: [], low: [], close: [], meta: res.meta || {} };
+    const out = { dates: [], times: [], high: [], low: [], close: [], meta: res.meta || {} };
     res.timestamp.forEach((t, i) => {
       let h = q.high[i], l = q.low[i], c = q.close[i];
       const o = q.open[i];
@@ -225,6 +292,7 @@
         h *= ratio; l *= ratio; c = adj[i];
       }
       out.dates.push(new Date((t + off) * 1000).toISOString().slice(0, 10));
+      out.times.push(t * 1000);
       out.high.push(h); out.low.push(l); out.close.push(c);
     });
     return out;
@@ -237,23 +305,23 @@
   async function yahooBars(symbol, interval) {
     const r = await fetch(`${bridge}/chart?symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
     if (r.status === 404 || r.status === 400) throw notFound();
-    if (!r.ok) throw new Error("köprü hatası " + r.status);
+    if (!r.ok) throw new Error("bridge_error " + r.status);
     return parseYahoo(await r.json());
   }
 
   async function analyzeStock(input) {
-    if (!bridge) throw new Error("köprü ayarlı değil");
+    if (!bridge) throw new Error("no_bridge");
     const symbol = String(input).trim().toUpperCase();
-    const results = await Promise.all(HORIZONS.map(([, , , , iv]) => settle(yahooBars(symbol, iv))));
+    const results = await Promise.all(HORIZONS.map(([, , iv]) => settle(yahooBars(symbol, iv))));
     const daily = results[1];
     const meta = (daily.bars && daily.bars.meta) || {};
     return buildAsset(
-      { symbol, name: meta.shortName || meta.longName || symbol, group: GROUPS[meta.instrumentType] || "Hisse", currency: meta.currency || "" },
+      { symbol, name: meta.shortName || meta.longName || symbol, group: GROUPS[meta.instrumentType] || "stock", currency: meta.currency || "", source: "yahoo" },
       results,
     );
   }
 
-  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, labelFor, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge };
+  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
