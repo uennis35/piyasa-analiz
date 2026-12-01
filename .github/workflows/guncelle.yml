@@ -52,6 +52,25 @@ jobs:
             git commit -m "Izleme listesi: +${EKLE} -${SIL}" -- watchlist.json
             git push
           fi
+      - name: Haber onbellegini geri yukle
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: haber-${{ github.run_id }}
+          restore-keys: haber-
+      - name: Haberleri topla ve yorumla
+        continue-on-error: true # haber adımı bozulsa da fiyat analizi yayınlansın
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python -m news.run
+      - name: Haber onbellegini kaydet
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .cache
+          key: haber-${{ github.run_id }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
