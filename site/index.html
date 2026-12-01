@@ -79,6 +79,7 @@ a { color: var(--s1); }
 #searchMsg:empty { display: none; }
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--text-2); margin-left: 6px; vertical-align: middle; }
 .err { color: var(--text-3); font-size: 14px; margin-top: 8px; }
+.linkbtn { font: inherit; color: var(--s1); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -91,7 +92,7 @@ a { color: var(--s1); }
     <input id="q" placeholder="Sembol yaz: SOL, PEPE, AVAX, AAPL, THYAO.IS…" autocomplete="off" autocapitalize="characters" aria-label="Analiz edilecek sembol">
     <button id="go">Analiz et</button>
   </form>
-  <p class="muted hint">Coinler anında analiz edilir (Binance verisi). Hisse, endeks ve BIST için <a id="reqLink" target="_blank" rel="noopener">GitHub'dan iste</a>, 1-2 dakikada listeye eklenir ve her saat güncellenir.</p>
+  <p class="muted hint">Coin, hisse, endeks ve BIST anında analiz edilir (coin: Binance, diğerleri: Yahoo). Listede kalıcı olsun istediklerini <a id="reqLink" target="_blank" rel="noopener">GitHub'dan ekle</a>, her saat güncellenir.</p>
   <div id="searchMsg" class="banner" aria-live="polite"></div>
   <div id="banner"></div>
   <div class="cards" id="cards"></div>
@@ -108,9 +109,10 @@ a { color: var(--s1); }
   <div class="horizons" id="horizons"></div>
   <footer>
     Yatırım tavsiyesi değildir. Skorlar yalnızca geçmiş fiyat verisinden hesaplanan teknik göstergelere dayanır;
-    gelecekteki fiyatı garanti etmez. Veri: Yahoo Finance (gecikmeli olabilir). Skor −100 (güçlü düşüş) ile +100 (güçlü yükseliş) arasındadır.
+    gelecekteki fiyatı garanti etmez. Veri: Yahoo Finance (gecikmeli olabilir) ve Binance. Skor −100 (güçlü düşüş) ile +100 (güçlü yükseliş) arasındadır.
   </footer>
 </main>
+<script>window.PIYASA_KOPRU = "https://piyasa-kopru.utkuemen36.workers.dev";</script>
 <script src="analiz.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -254,20 +256,53 @@ $("search").addEventListener("submit", async (e) => {
   $("go").disabled = true;
   say(Q + " analiz ediliyor…");
   try {
-    const a = await Analiz.analyzeCrypto(q);
-    DATA.assets.unshift(a); selected = 0; render();
-    say(a.name + " Binance'in canlı verisiyle analiz edildi. Bu coin listede kalıcı olsun istersen GitHub'dan ", link("iste", REQ), " (ekle alanına " + a.name.split(" ")[0] + "-USD yaz).");
-  } catch (err) {
-    if (err.notFound) {
-      say("‘" + Q + "’ Binance'te coin olarak yok. Hisse, endeks veya BIST ise: ", link("GitHub'da bu sayfayı aç", REQ),
-        ", Run workflow'a tıkla, ekle alanına " + Q + " yaz (BIST için " + Q + ".IS) ve çalıştır. 1-2 dakika sonra bu sayfayı yenile.");
-    } else {
-      say("Veri alınamadı (" + err.message + "). İnternet bağlantını kontrol edip tekrar dene.");
-    }
+    await lookup(q);
   } finally {
     $("go").disabled = false;
   }
 });
+
+function show(a) { DATA.assets.unshift(a); selected = 0; render(); }
+const kalici = (sym) => [" Listede kalıcı olsun istersen ", link("GitHub'dan ekle", REQ), " (ekle alanına " + sym + " yaz)."];
+
+// Hem coin (Binance) hem hisse (Yahoo) olarak dener. "THYAO.IS", "^GSPC" gibi semboller doğrudan hisse sayılır.
+async function lookup(q) {
+  const Q = q.trim().toUpperCase();
+  const stockOnly = /[.^=]/.test(Q);
+  const bridge = Analiz.hasBridge();
+  const [coin, stock] = await Promise.all([
+    stockOnly ? Promise.resolve({ error: { notFound: true } }) : Analiz.analyzeCrypto(q).then((a) => ({ a }), (error) => ({ error })),
+    bridge ? Analiz.analyzeStock(Q).then((a) => ({ a }), (error) => ({ error })) : Promise.resolve({ error: new Error("köprü yok") }),
+  ]);
+  if (coin.a) {
+    show(coin.a);
+    const extra = [];
+    if (stock.a) {
+      const b = el("button", "linkbtn", stock.a.name + " (" + stock.a.group.toLowerCase() + ") olarak göster");
+      b.type = "button"; b.onclick = () => { show(stock.a); say(stock.a.name + " Yahoo verisiyle analiz edildi.", ...kalici(stock.a.symbol)); };
+      extra.push(" Aynı sembolde bir hisse de var: ", b, ".");
+    }
+    say(coin.a.name + " Binance'in canlı verisiyle analiz edildi.", ...extra, ...kalici(coin.a.name.split(" ")[0] + "-USD"));
+    return;
+  }
+  if (stock.a) { show(stock.a); say(stock.a.name + " Yahoo verisiyle analiz edildi (hisse verisi ~15 dk gecikmeli olabilir).", ...kalici(stock.a.symbol)); return; }
+
+  // Borsa İstanbul kodları için ".IS" eki unutulmuş olabilir.
+  if (bridge && !stockOnly && stock.error && stock.error.notFound) {
+    try {
+      const a = await Analiz.analyzeStock(Q + ".IS");
+      show(a); say(a.name + " (" + Q + ".IS) Borsa İstanbul verisiyle analiz edildi.", ...kalici(Q + ".IS"));
+      return;
+    } catch (e) { /* aşağıdaki mesaja düş */ }
+  }
+  const allNotFound = coin.error && coin.error.notFound && (!bridge || (stock.error && stock.error.notFound));
+  if (allNotFound) {
+    say("‘" + Q + "’ bulunamadı. Hisse için Yahoo sembolünü dene: AAPL, TSLA, THYAO.IS, ^GSPC. Coin için kısa adını yaz: SOL, AVAX.");
+  } else {
+    say("Şu an veri alınamadı (" + ((stock.error || coin.error).message) + "). Biraz sonra tekrar dene ya da ", link("GitHub'dan ekle", REQ),
+      " (ekle alanına " + Q + " yaz), 1-2 dakikada listeye girer.");
+  }
+}
 
 function link(text, href) { const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
 

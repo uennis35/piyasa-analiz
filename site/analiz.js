@@ -133,12 +133,15 @@
     };
   }
 
-  // ---- Binance'ten canlı coin verisi ----
+  // ---- Canlı veri: coin için Binance, hisse/endeks için Yahoo (Cloudflare köprüsü üzerinden) ----
+  // [anahtar, ad, açıklama, Binance aralığı, Yahoo aralığı]
   const HORIZONS = [
-    ["kisa", "Kısa vade", "günler · 1 saatlik mumlar", "1h"],
-    ["orta", "Orta vade", "haftalar · günlük mumlar", "1d"],
-    ["uzun", "Uzun vade", "aylar · haftalık mumlar", "1w"],
+    ["kisa", "Kısa vade", "günler · 1 saatlik mumlar", "1h", "1h"],
+    ["orta", "Orta vade", "haftalar · günlük mumlar", "1d", "1d"],
+    ["uzun", "Uzun vade", "aylar · haftalık mumlar", "1w", "1wk"],
   ];
+  const GROUPS = { CRYPTOCURRENCY: "Kripto", EQUITY: "Hisse", ETF: "ETF", INDEX: "Endeks", FUTURE: "Vadeli", CURRENCY: "Döviz", MUTUALFUND: "Fon" };
+  const notFound = (msg = "bulunamadı") => Object.assign(new Error(msg), { notFound: true });
   const HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
 
   async function klines(pair, interval) {
@@ -170,20 +173,23 @@
     return { base, pair: base + "USDT" };
   }
 
-  async function analyzeCrypto(input) {
-    const p = cryptoPair(input);
-    if (!p) throw Object.assign(new Error("geçersiz sembol"), { notFound: true });
-    const data = await Promise.all(HORIZONS.map(([, , , iv]) => klines(p.pair, iv)));
+  // results: her vade için {bars} veya {error}. Günlük veri şart (fiyat ve grafik ondan).
+  function buildAsset(base, results) {
+    const daily = results[1];
+    if (daily.error) throw daily.error;
     const horizons = {};
     HORIZONS.forEach(([key, name, desc], i) => {
-      try { horizons[key] = { name, desc, ...analyze(data[i]) }; }
-      catch (e) { horizons[key] = { name, desc, error: e.message }; }
+      const r = results[i];
+      try {
+        if (r.error) throw r.error;
+        horizons[key] = { name, desc, ...analyze(r.bars) };
+      } catch (e) { horizons[key] = { name, desc, error: e.message }; }
     });
-    const d = data[1], c = d.close, n = 250, nd = last(c) >= 1 ? 2 : 8;
+    const d = daily.bars, c = d.close, n = 250, nd = last(c) >= 1 ? 2 : 8;
     const e50 = ema(c, 50), e200 = ema(c, 200);
     const cut = (a) => a.slice(-n).map((v) => num(v, nd));
     return {
-      symbol: p.pair, name: p.base + " / USDT", group: "Kripto", live: true,
+      ...base, live: true,
       price: num(last(c), nd),
       change_pct: num(100 * (last(c) / last(c, 2) - 1)),
       horizons,
@@ -191,7 +197,63 @@
     };
   }
 
-  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, labelFor, pyRound, cryptoPair, analyzeCrypto };
+  const settle = (p) => p.then((bars) => ({ bars }), (error) => ({ error }));
+
+  async function analyzeCrypto(input) {
+    const p = cryptoPair(input);
+    if (!p) throw notFound("geçersiz sembol");
+    const results = await Promise.all(HORIZONS.map(([, , , iv]) => settle(klines(p.pair, iv))));
+    return buildAsset({ symbol: p.pair, name: p.base + " / USDT", group: "Kripto" }, results);
+  }
+
+  // Yahoo chart yanıtını mum verisine çevirir. yfinance'in auto_adjust=True davranışıyla aynı:
+  // O/Y/D değerleri (düzeltilmiş kapanış / kapanış) oranıyla çarpılır, eksik satırlar atılır.
+  function parseYahoo(json) {
+    const res = json && json.chart && json.chart.result && json.chart.result[0];
+    if (!res || !res.timestamp) throw notFound();
+    const q = res.indicators.quote[0];
+    const adj = res.indicators.adjclose && res.indicators.adjclose[0] && res.indicators.adjclose[0].adjclose;
+    const off = (res.meta && res.meta.gmtoffset) || 0;
+    const out = { dates: [], high: [], low: [], close: [], meta: res.meta || {} };
+    res.timestamp.forEach((t, i) => {
+      let h = q.high[i], l = q.low[i], c = q.close[i];
+      const o = q.open[i];
+      // Boş (null) değerler çarpımda 0'a dönüşmesin diye ham değerler önce kontrol edilir.
+      if (![o, h, l, c].every(isNum) || (adj && !isNum(adj[i]))) return;
+      if (adj) {
+        const ratio = adj[i] / c;
+        h *= ratio; l *= ratio; c = adj[i];
+      }
+      out.dates.push(new Date((t + off) * 1000).toISOString().slice(0, 10));
+      out.high.push(h); out.low.push(l); out.close.push(c);
+    });
+    return out;
+  }
+
+  let bridge = (root && root.PIYASA_KOPRU) || "";
+  const setBridge = (url) => { bridge = String(url || "").replace(/\/$/, ""); };
+  const hasBridge = () => !!bridge;
+
+  async function yahooBars(symbol, interval) {
+    const r = await fetch(`${bridge}/chart?symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
+    if (r.status === 404 || r.status === 400) throw notFound();
+    if (!r.ok) throw new Error("köprü hatası " + r.status);
+    return parseYahoo(await r.json());
+  }
+
+  async function analyzeStock(input) {
+    if (!bridge) throw new Error("köprü ayarlı değil");
+    const symbol = String(input).trim().toUpperCase();
+    const results = await Promise.all(HORIZONS.map(([, , , , iv]) => settle(yahooBars(symbol, iv))));
+    const daily = results[1];
+    const meta = (daily.bars && daily.bars.meta) || {};
+    return buildAsset(
+      { symbol, name: meta.shortName || meta.longName || symbol, group: GROUPS[meta.instrumentType] || "Hisse", currency: meta.currency || "" },
+      results,
+    );
+  }
+
+  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, labelFor, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
