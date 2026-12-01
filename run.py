@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis import backtest, events, fetch, indicators as ind
+from analysis import backtest, events, fetch, indicators as ind, model
 from analysis.signals import analyze, label_for, score_series
 from config import COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
@@ -80,8 +80,26 @@ def signal_for(score: float) -> str:
 
 
 # ---------------------------------------------------------------- varlık
-def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backtest: bool = True) -> dict:
-    """frames: vade -> DataFrame (günlük zorunlu). Dönen sözlük varlık sayfasının tamamıdır."""
+def overall_signal(horizons: dict) -> tuple[str, float | None]:
+    """Model sinyallerinden genel yön: en az bir vadede güvenilir sinyal olmalı, vadeler çelişmemeli.
+    edge: vade ağırlıklı (olasılık − 0,5), yüzde puan."""
+    ms = {k: v["model"] for k, v in horizons.items() if v.get("model") and v["model"].get("p") is not None}
+    if not ms:
+        return "wait", None
+    wsum = sum(RANK_WEIGHTS[k] for k in ms)
+    edge = round(100 * sum(RANK_WEIGHTS[k] * (m["p"] - 0.5) for k, m in ms.items()) / wsum, 1)
+    sigs = {m["signal"] for m in ms.values()}
+    if "long" in sigs and "short" not in sigs and edge > 0:
+        return "long", edge
+    if "short" in sigs and "long" not in sigs and edge < 0:
+        return "short", edge
+    return "wait", edge
+
+
+def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backtest: bool = True,
+                weights: dict | None = None) -> dict:
+    """frames: vade -> DataFrame (günlük zorunlu). Dönen sözlük varlık sayfasının tamamıdır.
+    weights verilirse (model/weights.json) sinyal öğrenen modelden gelir; yoksa eski skor eşiği kullanılır."""
     daily = frames.get("orta")
     if daily is None or len(daily) < 2:
         raise ValueError("no daily data")
@@ -102,6 +120,13 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
         comb = combine(a["score"], news, key)
         a.update({"news": news, "combined": comb, "combined_label": label_for(comb), "signal": signal_for(comb),
                   "bars": len(df), "interval": h["interval"], "last_bar": df.index[-1].isoformat()})
+        try:
+            m = model.apply(weights, key, asset["symbol"], df)
+        except Exception:
+            m = None
+        if m:
+            a["model"] = m
+            a["signal"] = m["signal"]
         if with_backtest:
             try:
                 summ = backtest.summarize(backtest.samples(df, h["fwd"]))
@@ -115,6 +140,10 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
         raise ValueError("no horizon could be analysed")
     wsum = sum(RANK_WEIGHTS[k] for k in ok)
     composite = int(round(sum(RANK_WEIGHTS[k] * v["combined"] for k, v in ok.items()) / wsum))
+    if weights:
+        signal, edge = overall_signal(ok)
+    else:
+        signal, edge = signal_for(composite), None
 
     c = daily["Close"]
     price = float(c.iloc[-1])
@@ -137,7 +166,9 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
         "change_pct": round(100 * (price / float(c.iloc[-2]) - 1), 2),
         "composite": composite,
         "composite_label": label_for(composite),
-        "signal": signal_for(composite),
+        "signal": signal,
+        "edge": edge,
+        "model_group": model.group_of(asset["symbol"]),
         "horizons": horizons,
         "chart": {
             "dates": [d.strftime("%Y-%m-%d") for d in c.index[tail]],
@@ -153,17 +184,26 @@ def summary(a: dict) -> dict:
     return {
         **{k: a[k] for k in ("symbol", "name", "section", "group", "user", "price", "change_pct", "composite",
                              "composite_label", "signal", "news_target")},
+        "edge": a.get("edge"),
         "file": safe(a["symbol"]),
-        "h": {k: ({"t": v["score"], "c": v["combined"]} if "score" in v else None) for k, v in a["horizons"].items()},
+        "h": {k: ({"t": v["score"], "c": v["combined"], "s": v["signal"],
+                   "p": (v.get("model") or {}).get("p")} if "score" in v else None) for k, v in a["horizons"].items()},
     }
 
 
 def rank(assets: list[dict], universe: list[str]) -> dict:
+    """Model varsa: güvenilir Long sinyali olanlar model avantajına (edge) göre, Short olanlar tersine.
+    Model yoksa eski birleşik skor sıralaması."""
     pool = [a for a in assets if a["symbol"] in set(universe)]
+    if any(a.get("edge") is not None for a in pool):
+        longs = sorted((a for a in pool if a["signal"] == "long"), key=lambda a: a["edge"], reverse=True)
+        shorts = sorted((a for a in pool if a["signal"] == "short"), key=lambda a: a["edge"])
+        return {"buy": [summary(a) for a in longs[:TOP_N]], "sell": [summary(a) for a in shorts[:TOP_N]],
+                "scanned": len(pool), "by": "model"}
     pool.sort(key=lambda a: a["composite"], reverse=True)
     buy = [summary(a) for a in pool[:TOP_N] if a["composite"] > 0]
     sell = [summary(a) for a in reversed(pool[-TOP_N:]) if a["composite"] < 0]
-    return {"buy": buy, "sell": sell, "scanned": len(pool)}
+    return {"buy": buy, "sell": sell, "scanned": len(pool), "by": "score"}
 
 
 def fx_matrix(daily: dict) -> dict | None:
@@ -210,6 +250,16 @@ def performance(assets: list[dict]) -> dict:
             "interval": HORIZONS[k]["interval"],
         }
     return out
+
+
+def model_summary(weights: dict | None) -> dict | None:
+    """Ana sayfadaki "model ne kadar isabetli" tablosu: vade ve grup başına ileriye dönük test sonuçları."""
+    if not weights:
+        return None
+    return {"trained_at": weights["trained_at"],
+            "horizons": {k: {"interval": h["interval"], "fwd": h["fwd"], "t": h["t"],
+                             "groups": {g: {**v["stats"], "assets": v["assets"]} for g, v in h["groups"].items()}}
+                         for k, h in weights["horizons"].items()}}
 
 
 # ---------------------------------------------------------------- haber ve duyarlılık
@@ -381,13 +431,15 @@ def main() -> int:
 
     news = load_json(DATA / "news.json")
     news_scores = news.get("scores") if news else None
+    weights = model.load_weights()
+    print("model:", weights["trained_at"] if weights else "yok (eski skor eşiği kullanılıyor)")
 
     assets, errors = [], []
     (DATA / "assets").mkdir(parents=True, exist_ok=True)
     for spec in specs:
         sym = spec["symbol"]
         try:
-            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores)
+            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores, weights=weights)
         except Exception as e:  # bir sembol bozulursa diğerleri devam etsin
             errors.append(f"{sym}: {e}")
             print(f"HATA {sym}: {e}")
@@ -414,11 +466,14 @@ def main() -> int:
         },
         "fx": fx_matrix(data["orta"]),
         "performance": performance(assets),
+        "model": model_summary(weights),
         "news_used": bool(news_scores),
         "settings": {"tech_weight": TECH_WEIGHT, "rank_weights": RANK_WEIGHTS, "signal_threshold": SIGNAL_TH,
                      "horizons": {k: {"interval": h["interval"], "period": h["period"], "fwd": h["fwd"]} for k, h in HORIZONS.items()}},
     }
     (DATA / "latest.json").write_text(json.dumps(latest, ensure_ascii=False), encoding="utf-8")
+    if weights:  # sitedeki canlı analiz aynı modeli kullanır
+        (DATA / "model.json").write_text(json.dumps(weights, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     if news:
         try:
