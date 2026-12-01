@@ -79,6 +79,23 @@ a { color: var(--s1); }
 #searchMsg:empty { display: none; }
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--text-2); margin-left: 6px; vertical-align: middle; }
 .err { color: var(--text-3); font-size: 14px; margin-top: 8px; }
+.newsline { font-size: 13px; color: var(--text-2); margin: -4px 0 10px; }
+.newsline .sig { font-weight: 600; }
+.ntable { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 14px; }
+.ntable th, .ntable td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: left; }
+.ntable td small { color: var(--text-3); margin-left: 4px; }
+.filters { display: flex; gap: 6px; margin: 4px 0 8px; }
+.filters button { font: inherit; font-size: 13px; color: var(--text-2); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+.filters button[aria-pressed="true"] { color: var(--surface); background: var(--text); border-color: var(--text); }
+.nlist { list-style: none; margin: 0; padding: 0; }
+.nlist li { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.nlist li:last-child { border-bottom: 0; }
+.nlist a { color: var(--text); text-decoration: none; font-weight: 550; }
+.nlist a:hover { text-decoration: underline; }
+.nlist .meta { font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
+.nlist .why { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.chip { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); margin: 0 4px 3px 0; white-space: nowrap; }
+.chip.up { color: var(--up); } .chip.down { color: var(--down); }
 .linkbtn { font: inherit; color: var(--s1); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 </style>
 </head>
@@ -107,9 +124,15 @@ a { color: var(--s1); }
     <details><summary>Son 30 günü tablo olarak göster</summary><div id="tableWrap"></div></details>
   </section>
   <div class="horizons" id="horizons"></div>
+  <section class="panel" id="newsPanel" hidden>
+    <div class="panel-head"><h2>Haber etkisi</h2><span class="muted" id="newsMeta"></span></div>
+    <table class="ntable" id="newsScores"></table>
+    <div class="filters" id="newsFilters" role="group" aria-label="Haber filtresi"></div>
+    <ul class="nlist" id="newsList"></ul>
+  </section>
   <footer>
     Yatırım tavsiyesi değildir. Skorlar yalnızca geçmiş fiyat verisinden hesaplanan teknik göstergelere dayanır;
-    gelecekteki fiyatı garanti etmez. Veri: Yahoo Finance (gecikmeli olabilir) ve Binance. Skor −100 (güçlü düşüş) ile +100 (güçlü yükseliş) arasındadır.
+    gelecekteki fiyatı garanti etmez. Haber etkisi, başlıkların otomatik yorumudur ve hatalı olabilir. Veri: Yahoo Finance (gecikmeli olabilir) ve Binance. Skor −100 (güçlü düşüş) ile +100 (güçlü yükseliş) arasındadır.
   </footer>
 </main>
 <script>window.PIYASA_KOPRU = "https://piyasa-kopru.utkuemen36.workers.dev";</script>
@@ -161,6 +184,13 @@ function renderHorizons(a) {
     p.append(el("h2", "", h.name), el("div", "muted", h.desc));
     if (h.error) { p.append(el("p", "err", "Bu vade için yeterli geçmiş veri yok (" + h.error + ").")); box.append(p); continue; }
     const v = el("div", "verdict"); v.append(signal(h)); p.append(v);
+    const nt = newsTarget(a), ns = NEWS && nt && NEWS.scores[nt] && NEWS.scores[nt][hKey(h)];
+    if (ns) {
+      const line = el("div", "newsline", "Haber etkisi (" + NEWS.targets[nt] + "): ");
+      if (ns.count) { const sg = el("span", "sig " + dir(ns.score)); sg.append(el("i", "", ICON[dir(ns.score)]), ns.label + " (" + (ns.score > 0 ? "+" : "") + ns.score + ") · " + ns.count + " haber"); line.append(sg); }
+      else line.append("bu vadede ilgili haber yok");
+      p.append(line);
+    }
     const m = el("div", "meter"); m.setAttribute("role", "img"); m.setAttribute("aria-label", "Skor " + h.score + " (−100 ile +100 arası)");
     const dot = el("div", "dot"); dot.style.left = (50 + h.score / 2) + "%";
     m.append(el("div", "track"), el("div", "mid"), dot); p.append(m);
@@ -232,6 +262,64 @@ function renderChart(a) {
 }
 
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => DATA && renderChart(DATA.assets[selected]), 150); });
+// ---- Haberler ----
+let NEWS = null, newsFilter = "hepsi";
+const HZ = { kisa: "Kısa vade", orta: "Orta vade", uzun: "Uzun vade" };
+const hKey = (h) => Object.keys(HZ).find((k) => HZ[k] === h.name) || "orta";
+// Haber kapsamı: kripto ve ABD piyasaları. BIST, döviz vb. için haber skoru gösterilmez.
+function newsTarget(a) {
+  if (a.group === "Kripto") return "kripto";
+  if (/[.=]/.test(a.symbol)) return null;
+  return "abd";
+}
+function ago(iso) {
+  const m = Math.max(1, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 60 ? m + " dk önce" : m < 48 * 60 ? Math.round(m / 60) + " sa önce" : Math.round(m / 1440) + " gün önce";
+}
+function renderNews() {
+  if (!NEWS) return;
+  $("newsPanel").hidden = false;
+  $("newsMeta").textContent = "Yorum: " + NEWS.method_name + " · " + NEWS.counts.relevant + "/" + NEWS.counts.total + " haber piyasayla ilgili · " + ago(NEWS.generated_at);
+  const t = $("newsScores"); t.replaceChildren();
+  const hr = el("tr"); hr.append(el("th", "", "")); Object.values(HZ).forEach((n) => hr.append(el("th", "", n))); t.append(hr);
+  for (const [key, name] of Object.entries(NEWS.targets)) {
+    const tr = el("tr"); tr.append(el("th", "", name));
+    for (const h of Object.keys(HZ)) {
+      const v = NEWS.scores[key][h], td = el("td");
+      if (v.count) { const sg = el("span", "sig " + dir(v.score)); sg.append(el("i", "", ICON[dir(v.score)]), v.label + " (" + (v.score > 0 ? "+" : "") + v.score + ")"); td.append(sg, el("small", "", v.count + " haber")); }
+      else td.append(el("span", "muted", "haber yok"));
+      tr.append(td);
+    }
+    t.append(tr);
+  }
+  const f = $("newsFilters"); f.replaceChildren();
+  [["hepsi", "Tümü"], ...Object.entries(NEWS.targets)].forEach(([k, n]) => {
+    const b = el("button", "", n); b.type = "button"; b.setAttribute("aria-pressed", k === newsFilter);
+    b.onclick = () => { newsFilter = k; renderNews(); }; f.append(b);
+  });
+  const ul = $("newsList"); ul.replaceChildren();
+  const list = NEWS.items.filter((i) => newsFilter === "hepsi" || i.impacts.some((m) => m.target === newsFilter));
+  if (!list.length) ul.append(el("li", "muted", "Bu filtrede piyasayı etkileyebilecek haber yok."));
+  for (const it of list.slice(0, 25)) {
+    const li = el("li"), chips = el("div");
+    for (const m of it.impacts) {
+      if (newsFilter !== "hepsi" && m.target !== newsFilter) continue;
+      const d = m.direction > 0 ? "up" : "down";
+      chips.append(el("span", "chip " + d, (d === "up" ? "▲ " : "▼ ") + NEWS.targets[m.target] + " · " + HZ[m.horizon].split(" ")[0].toLowerCase() + (Math.abs(m.direction) > 1 ? " · güçlü" : "")));
+    }
+    const a = el("a", "", it.title);
+    if (/^https?:\/\//.test(it.link)) { a.href = it.link; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+    li.append(chips, a, el("div", "meta", it.source + " · " + ago(it.published)));
+    if (it.why) li.append(el("div", "why", it.why));
+    ul.append(li);
+  }
+}
+
+fetch("data/news.json", { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => { if (d && d.scores) { NEWS = d; renderNews(); if (DATA.assets.length) render(); } })
+  .catch(() => {});
+
 function render() {
   renderCards();
   const a = DATA.assets[selected];
