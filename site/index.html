@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piyasa Analiz — Nasdaq ve Kripto</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f3ef; --surface: #fcfcfb; --line: #e2e0d8; --grid: #ebe9e2;
+  --text: #0b0b0b; --text-2: #52514e; --text-3: #8a887f;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  --up: #0a7d3c; --down: #c8322f; --flat: #8a887f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111110; --surface: #1a1a19; --line: #2e2d2a; --grid: #262523;
+    --text: #f0efec; --text-2: #c3c2b7; --text-3: #8a887f;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+    --up: #3fbf74; --down: #e66767; --flat: #8a887f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 16px; margin: 0; }
+.muted { color: var(--text-3); font-size: 13px; }
+.num { font-variant-numeric: tabular-nums; }
+.banner { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--s2); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.card { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; cursor: pointer; }
+.card:hover { border-color: var(--text-3); }
+.card[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.card .top { display: flex; justify-content: space-between; gap: 8px; }
+.card .price { font-size: 22px; font-weight: 650; margin: 2px 0 10px; }
+.minis { display: grid; gap: 4px; font-size: 13px; }
+.minis div { display: flex; justify-content: space-between; gap: 8px; }
+.sig { white-space: nowrap; font-weight: 600; }
+.sig i { font-style: normal; margin-right: 4px; }
+.up i, .chg.up { color: var(--up); } .down i, .chg.down { color: var(--down); } .flat i { color: var(--flat); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-2); }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; background: var(--c); }
+.chart-wrap { position: relative; }
+svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+svg text { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; top: 8px; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; min-width: 150px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.tip .row { display: flex; justify-content: space-between; gap: 12px; }
+.tip .row span::before { content: ""; display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 5px; background: var(--c); }
+.tip b { font-weight: 650; }
+.horizons { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.h .verdict { font-size: 20px; font-weight: 650; margin: 6px 0 2px; }
+.meter { position: relative; height: 22px; margin: 6px 0 12px; }
+.meter .track { position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: var(--line); }
+.meter .mid { position: absolute; left: 50%; top: 5px; width: 1px; height: 12px; background: var(--text-3); }
+.meter .dot { position: absolute; top: 5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); border: 2px solid var(--surface); }
+.h ul { margin: 0 0 12px; padding-left: 18px; color: var(--text-2); font-size: 14px; }
+.h dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font-size: 13px; }
+.h dt { color: var(--text-3); } .h dd { margin: 0; text-align: right; }
+details { margin-top: 10px; font-size: 13px; }
+summary { cursor: pointer; color: var(--text-2); }
+table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-3); font-weight: 500; }
+footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Piyasa Analiz <span class="muted">Nasdaq ve Kripto</span></h1>
+    <span class="muted" id="updated">Yükleniyor…</span>
+  </header>
+  <div id="banner"></div>
+  <div class="cards" id="cards"></div>
+  <section class="panel" id="chartPanel" hidden>
+    <div class="panel-head">
+      <h2 id="chartTitle"></h2>
+      <div class="legend">
+        <span style="--c:var(--s1)">Kapanış</span><span style="--c:var(--s2)">EMA50</span><span style="--c:var(--s3)">EMA200</span>
+      </div>
+    </div>
+    <div class="chart-wrap" id="chartWrap"></div>
+    <details><summary>Son 30 günü tablo olarak göster</summary><div id="tableWrap"></div></details>
+  </section>
+  <div class="horizons" id="horizons"></div>
+  <footer>
+    Yatırım tavsiyesi değildir. Skorlar yalnızca geçmiş fiyat verisinden hesaplanan teknik göstergelere dayanır;
+    gelecekteki fiyatı garanti etmez. Veri: Yahoo Finance (gecikmeli olabilir). Skor −100 (güçlü düşüş) ile +100 (güçlü yükseliş) arasındadır.
+  </footer>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v) => (v > 0 ? "+" : "") + fmt(v) + "%";
+const dir = (s) => s >= 15 ? "up" : s <= -15 ? "down" : "flat";
+const ICON = { up: "▲", down: "▼", flat: "■" };
+const SERIES = [["close", "Kapanış", "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
+let DATA, selected = 0;
+
+function signal(h) {
+  const s = el("span", "sig " + dir(h.score));
+  s.append(el("i", "", ICON[dir(h.score)]), h.label + " (" + (h.score > 0 ? "+" : "") + h.score + ")");
+  return s;
+}
+
+function renderCards() {
+  const box = $("cards"); box.replaceChildren();
+  DATA.assets.forEach((a, i) => {
+    const c = el("button", "card"); c.type = "button"; c.setAttribute("aria-pressed", i === selected);
+    const top = el("div", "top");
+    top.append(el("strong", "", a.name), el("span", "muted", a.group));
+    const price = el("div", "price num", fmt(a.price) + " ");
+    const chg = el("span", "chg num muted " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : ""), pct(a.change_pct));
+    chg.style.fontSize = "13px"; price.append(chg);
+    const minis = el("div", "minis");
+    for (const h of Object.values(a.horizons)) { const r = el("div"); r.append(el("span", "muted", h.name), signal(h)); minis.append(r); }
+    c.append(top, price, minis);
+    c.onclick = () => { selected = i; render(); };
+    box.append(c);
+  });
+}
+
+function renderHorizons(a) {
+  const box = $("horizons"); box.replaceChildren();
+  for (const h of Object.values(a.horizons)) {
+    const p = el("section", "panel h");
+    p.append(el("h2", "", h.name), el("div", "muted", h.desc));
+    const v = el("div", "verdict"); v.append(signal(h)); p.append(v);
+    const m = el("div", "meter"); m.setAttribute("role", "img"); m.setAttribute("aria-label", "Skor " + h.score + " (−100 ile +100 arası)");
+    const dot = el("div", "dot"); dot.style.left = (50 + h.score / 2) + "%";
+    m.append(el("div", "track"), el("div", "mid"), dot); p.append(m);
+    const ul = el("ul"); h.reasons.forEach((r) => ul.append(el("li", "", r))); p.append(ul);
+    const dl = el("dl"), k = h.indicators;
+    [["RSI (14)", fmt(k.rsi, 1)], ["20 mumluk değişim", pct(k.roc20_pct)], ["Oynaklık (ATR)", fmt(k.atr_pct) + "%"],
+     ["Destek (20 mum dip)", fmt(h.levels.support)], ["Direnç (20 mum tepe)", fmt(h.levels.resistance)]]
+      .forEach(([t, d]) => dl.append(el("dt", "", t), el("dd", "num", d)));
+    p.append(dl); box.append(p);
+  }
+}
+
+function renderChart(a) {
+  $("chartPanel").hidden = false;
+  $("chartTitle").textContent = a.name + " · günlük";
+  const ch = a.chart, n = ch.dates.length, W = Math.max(320, $("chartWrap").clientWidth || 1000), H = W < 600 ? 260 : 340, L = 8, R = 60, T = 12, B = 26, NT = W < 600 ? 2 : 4;
+  const all = SERIES.flatMap(([k]) => ch[k]).filter((v) => v != null);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const x = (i) => L + (i / (n - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const NS = "http://www.w3.org/2000/svg";
+  const s = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": a.name + " günlük kapanış, EMA50 ve EMA200 grafiği" });
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + ((hi - lo) * i) / 4, yy = y(v);
+    svg.append(s("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)" }));
+    const t = s("text", { x: W - R + 6, y: yy + 4 }); t.textContent = fmt(v, v > 1000 ? 0 : 2); svg.append(t);
+  }
+  for (let i = 0; i <= NT; i++) {
+    const idx = Math.round((i * (n - 1)) / NT), t = s("text", { x: x(idx), y: H - 8, "text-anchor": i === 0 ? "start" : i === NT ? "end" : "middle" });
+    t.textContent = ch.dates[idx]; svg.append(t);
+  }
+  [...SERIES].reverse().forEach(([k, , c]) => {
+    let d = "", pen = false;
+    ch[k].forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+    svg.append(s("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": k === "close" ? 2 : 1.5, "stroke-linejoin": "round" }));
+  });
+  const hair = s("line", { y1: T, y2: H - B, stroke: "var(--text-3)", "stroke-dasharray": "3 3", visibility: "hidden" });
+  const dots = SERIES.map(([, , c]) => s("circle", { r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }));
+  svg.append(hair, ...dots);
+  const wrap = $("chartWrap"), tip = el("div", "tip"); tip.hidden = true;
+  wrap.replaceChildren(svg, tip);
+  const hide = () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); };
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1))));
+    hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("div", "muted", ch.dates[i]));
+    SERIES.forEach(([k, name, c], j) => {
+      const v = ch[k][i];
+      dots[j].setAttribute("visibility", v == null ? "hidden" : "visible");
+      if (v == null) return;
+      dots[j].setAttribute("cx", x(i)); dots[j].setAttribute("cy", y(v));
+      const row = el("div", "row"), lab = el("span", "", name); lab.style.setProperty("--c", `var(${c})`);
+      row.append(lab, el("b", "num", fmt(v))); tip.append(row);
+    });
+    tip.hidden = false;
+    const left = (x(i) / W) * r.width;
+    tip.style.left = (left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12) + "px";
+  });
+  svg.addEventListener("pointerleave", hide);
+
+  const tb = el("table"), hr = el("tr");
+  ["Tarih", "Kapanış", "EMA50", "EMA200"].forEach((t) => hr.append(el("th", "", t))); tb.append(hr);
+  for (let i = n - 1; i >= Math.max(0, n - 30); i--) {
+    const tr = el("tr"); tr.append(el("td", "", ch.dates[i]));
+    SERIES.forEach(([k]) => tr.append(el("td", "num", fmt(ch[k][i])))); tb.append(tr);
+  }
+  $("tableWrap").replaceChildren(tb);
+}
+
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => DATA && renderChart(DATA.assets[selected]), 150); });
+function render() { const a = DATA.assets[selected]; renderCards(); renderChart(a); renderHorizons(a); }
+
+fetch("data/latest.json", { cache: "no-store" })
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then((d) => {
+    DATA = d;
+    $("updated").textContent = "Son güncelleme: " + new Date(d.generated_at).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" });
+    const notes = [];
+    if (d.demo) notes.push("DEMO: Bu sayfadaki fiyatlar rastgele üretilmiş deneme verisidir, gerçek piyasa verisi değildir.");
+    if (d.errors && d.errors.length) notes.push("Veri alınamayan semboller: " + d.errors.join("; "));
+    notes.forEach((t) => $("banner").append(el("div", "banner", t)));
+    render();
+  })
+  .catch(() => { $("updated").textContent = ""; $("banner").append(el("div", "banner", "Veri yüklenemedi. Önce analiz çalıştırılmalı (python run.py).")); });
+</script>
+</body>
+</html>
