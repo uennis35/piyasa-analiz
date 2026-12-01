@@ -17,13 +17,20 @@ zamanlanmış işleri durdurur; Actions sekmesinden tek tıkla yeniden açılır
 
 ## İstediğin sembolü analiz etmek
 
-- **Coin (anında):** sitedeki kutuya `SOL`, `PEPE`, `AVAX` gibi yaz. Veri Binance'ten tarayıcıda çekilir, analiz aynı formülle tarayıcıda yapılır.
-- **Hisse, endeks, BIST (1-2 dk):** Actions → "Analizi guncelle ve siteyi yayinla" → **Run workflow** → `ekle` alanına
-  Yahoo sembolünü yaz: `AAPL`, `TSLA`, `NVDA`, `THYAO.IS`, `^GSPC`. Sembol `watchlist.json` dosyasına eklenir ve her saat güncellenir.
-  Çıkarmak için `sil` alanını kullan.
+Sitedeki kutuya sembolü yaz, anında analiz edilir:
 
-Neden iki yol: Hisse verisi sağlayan ücretsiz kaynaklar (Yahoo vb.) tarayıcıdan doğrudan çağrılmaya izin vermiyor,
-Binance veriyor. Hisse analizini de anında yapmak istersen ücretsiz bir Cloudflare Worker ile Yahoo'ya köprü kurulabilir.
+- **Coin:** `SOL`, `PEPE`, `AVAX`. Veri Binance'ten gelir.
+- **Hisse, endeks, BIST:** `AAPL`, `TSLA`, `^GSPC`, `THYAO` (`.IS` eki unutulursa kendisi dener). Veri Yahoo'dan,
+  `worker/yahoo-kopru.mjs` köprüsü üzerinden gelir (Cloudflare Workers ücretsiz planı, günde 100.000 istek).
+- Aynı sembol hem coin hem hisse ise (ör. `COIN`) önce coin gösterilir, hisse için bir buton çıkar.
+
+Bir sembolün listede kalıcı olması ve her saat güncellenmesi için: Actions → "Analizi guncelle ve siteyi yayinla" →
+**Run workflow** → `ekle` alanına Yahoo sembolünü yaz. Çıkarmak için `sil`.
+
+### Köprüyü güncellemek
+
+Cloudflare → Workers & Pages → `piyasa-kopru` → **Edit code** → `worker/yahoo-kopru.mjs` içeriğini yapıştır → **Deploy**.
+Köprü yalnızca `https://uennis35.github.io` adresinden gelen istekleri kabul eder ve Yahoo yanıtlarını birkaç dakika önbellekte tutar.
 
 ## Bilgisayarında çalıştırma
 
@@ -46,6 +53,7 @@ python -m pytest -q
 | `site/index.html` | Panel (statik, sunucu gerektirmez) |
 | `site/analiz.js` | Tarayıcıdaki analiz motoru (Python'la birebir aynı, `tests/test_js_parity.py` doğrular) |
 | `watchlist.json` | İstek üzerine eklenen semboller |
+| `worker/yahoo-kopru.mjs` | Tarayıcının Yahoo'ya erişmesi için Cloudflare köprüsü |
 
 ## Skor nasıl hesaplanır
 
@@ -56,7 +64,7 @@ trend %35 (EMA20/50/200), MACD %25, RSI %15, momentum %15, Bollinger %10.
 ## Yol haritası
 
 - [x] Faz 1: teknik analiz + panel
-- [x] İstek üzerine sembol analizi (coin anında, hisse GitHub üzerinden)
+- [x] İstek üzerine sembol analizi (coin ve hisse anında)
 - [ ] Faz 2: politik/makro haber toplama ve yorumlama
 - [ ] Faz 3: teknik + haber birleşik skor, backtest
 - [ ] Faz 4: PWA (telefona kurulabilir uygulama)
