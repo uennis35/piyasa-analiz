@@ -22,7 +22,7 @@ HORIZONS = ("kisa", "orta", "uzun")
 # Vadeye göre haberin etkisinin yarılanma süresi (saat): kısa vadede eski haber çabuk önemini yitirir.
 HALF_LIFE_H = {"kisa": 12, "orta": 48, "uzun": 168}
 SHRINK = 3.0  # az haber varken skoru sıfıra çeker: tek haber en fazla ~±25, ~10 tutarlı haber ~±75
-BATCH = 20
+BATCH = 15  # uzun yanıtlar yarıda kesilmesin diye küçük gruplar
 MAX_NEW_PER_RUN = 80
 THEMES = ("rate_cut", "rate_hike", "rate_hold", "inflation_down", "inflation_up", "trade_easing", "trade_tension",
           "recession", "rally", "selloff", "etf_inflows", "etf_outflows", "hack", "enforcement", "regulation_positive",
@@ -142,7 +142,7 @@ def ask_gemini(prompt: str, key: str) -> str:
             res = _post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}},
+                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": 8192}},
                 {"x-goog-api-key": key},
             )
             return "".join(p.get("text", "") for p in res["candidates"][0]["content"]["parts"])
