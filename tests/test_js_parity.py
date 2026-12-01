@@ -28,3 +28,36 @@ def test_js_matches_python():
             assert (v is None and j["indicators"][k] is None) or j["indicators"][k] == pytest.approx(v, rel=1e-6, abs=1e-9), k
         for k, v in p["levels"].items():
             assert j["levels"][k] == pytest.approx(v, rel=1e-9)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node kurulu değil")
+def test_js_yahoo_parsing_matches_yfinance_adjustment():
+    """Tarayıcı Yahoo yanıtını yfinance(auto_adjust=True) ile aynı şekilde düzeltmeli ve boş satırları atmalı."""
+    from yfinance.utils import auto_adjust
+
+    df = demo("AAPL", "", "1d").copy()
+    n = len(df)
+    adj = df["Close"] * np.linspace(0.8, 1.0, n)  # temettü/bölünme düzeltmesi gibi
+    raw = df.assign(**{"Adj Close": adj})
+    raw.loc[raw.index[[50, 120]], "High"] = np.nan  # Yahoo'nun boş döndürdüğü satırlar
+    raw.loc[raw.index[200], "Adj Close"] = np.nan
+    ts = [int(t.timestamp()) for t in raw.index]
+    nul = lambda s: [None if np.isnan(v) else float(v) for v in s]
+    yahoo = {"chart": {"result": [{
+        "meta": {"gmtoffset": 0, "shortName": "Apple Inc.", "instrumentType": "EQUITY"},
+        "timestamp": ts,
+        "indicators": {
+            "quote": [{k.lower(): nul(raw[k]) for k in ("Open", "High", "Low", "Close")}],
+            "adjclose": [{"adjclose": nul(raw["Adj Close"])}],
+        },
+    }]}}
+    out = subprocess.run(["node", str(ROOT / "tests" / "parity.js")], input=json.dumps([{"yahoo": yahoo}]), capture_output=True, text=True, check=True)
+    j = json.loads(out.stdout)[0]
+
+    py = auto_adjust(raw[["Open", "High", "Low", "Close", "Adj Close"]]).dropna()
+    p = analyze(py)
+    assert j["n"] == len(py) == n - 3
+    assert j["dates"][-1] == raw.index[-1].strftime("%Y-%m-%d")
+    assert j["analysis"]["score"] == p["score"] and j["analysis"]["reasons"] == p["reasons"]
+    for k, v in p["levels"].items():
+        assert j["analysis"]["levels"][k] == pytest.approx(v, rel=1e-9)
