@@ -32,7 +32,7 @@ RANK_UNIVERSE = {
         ("BTC-USD", "Bitcoin"), ("ETH-USD", "Ethereum"), ("SOL-USD", "Solana"), ("BNB-USD", "BNB"),
         ("XRP-USD", "XRP"), ("ADA-USD", "Cardano"), ("DOGE-USD", "Dogecoin"), ("AVAX-USD", "Avalanche"),
         ("LINK-USD", "Chainlink"), ("DOT-USD", "Polkadot"), ("TRX-USD", "TRON"), ("LTC-USD", "Litecoin"),
-        ("BCH-USD", "Bitcoin Cash"), ("NEAR-USD", "NEAR"), ("UNI-USD", "Uniswap"), ("ATOM-USD", "Cosmos"),
+        ("BCH-USD", "Bitcoin Cash"), ("NEAR-USD", "NEAR"), ("UNI7083-USD", "Uniswap"), ("ATOM-USD", "Cosmos"),
         ("XLM-USD", "Stellar"), ("ETC-USD", "Ethereum Classic"), ("FIL-USD", "Filecoin"), ("HBAR-USD", "Hedera"),
         ("AAVE-USD", "Aave"), ("ICP-USD", "Internet Computer"),
     ],
