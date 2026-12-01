@@ -1,0 +1,136 @@
+"""Geçmiş veriden öğrenen yön modeli (lojistik regresyon, varlık grubu ve vade başına).
+
+Neden: elle ağırlıklandırılmış teknik skor geçmişte "hep yükselir" kuralını bile geçemedi (kısa vadede %49).
+Model, aynı indikatörlerden türetilen ve oynaklığa göre ölçeklenen özelliklerle sonraki `fwd` mumda fiyatın
+yükselme olasılığını tahmin eder. Ağırlıklar haftalık olarak research/train.py ile yeniden öğrenilir ve
+model/weights.json'a yazılır; aynı dosya sitedeki canlı analizde (analiz.js) de kullanılır.
+
+Sinyal kuralı: olasılık 0.5'ten en az `t` uzaksa ve o yöndeki sinyaller ileriye doğru yürüyen testte
+(model test dönemini hiç görmeden) hem %50'yi hem de "hep o yön" kuralını geçtiyse Long/Short; aksi halde Bekle.
+"""
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import indicators as ind
+from .signals import score_series
+
+LOOKS = {"1h": (1, 6, 24, 72, 168, 500), "1d": (1, 5, 20, 60, 120, 250), "1wk": (1, 4, 13, 26, 52, 104)}
+CLIP = 10.0
+WEIGHTS_FILE = Path(__file__).resolve().parents[1] / "model" / "weights.json"
+
+
+def feature_names(interval: str) -> list[str]:
+    return ([f"mom_{k}" for k in LOOKS[interval]] + ["ema_20", "ema_50", "ema_200", "rsi14", "rsi2", "macd", "bb",
+                                                     "vol_ratio", "dd", "range", "score"])
+
+
+def group_of(symbol: str) -> str:
+    s = symbol.upper()
+    if s.endswith("-USD") or s.endswith("USDT"):
+        return "crypto"
+    if s.endswith("=X"):
+        return "fx"
+    if s.endswith("=F"):
+        return "commodity"
+    if s.startswith("^") or s == "XU100.IS":
+        return "index"
+    return "stock"
+
+
+def features(df: pd.DataFrame, interval: str) -> pd.DataFrame:
+    """Yalnızca o muma kadarki veriyle hesaplanır (analiz.js modelFeatures ile birebir aynı)."""
+    c, h, l = df["Close"], df["High"], df["Low"]
+    lr = np.log(c).diff()
+    vol = lr.rolling(20, min_periods=20).std()
+    looks = LOOKS[interval]
+    f = pd.DataFrame(index=df.index)
+    for k in looks:
+        f[f"mom_{k}"] = np.log(c / c.shift(k)) / (vol * math.sqrt(k))
+    for n in (20, 50, 200):
+        f[f"ema_{n}"] = np.log(c / ind.ema(c, n)) / vol
+    f["rsi14"] = (ind.rsi(c, 14) - 50) / 50
+    f["rsi2"] = (ind.rsi(c, 2) - 50) / 50
+    _, _, hist = ind.macd(c)
+    f["macd"] = hist / (c * vol)
+    lo, _, up = ind.bollinger(c)
+    f["bb"] = ((c - lo) / (up - lo)).clip(-1, 2)
+    f["vol_ratio"] = np.log(vol / lr.rolling(120, min_periods=60).std())
+    f["dd"] = np.log(c / c.rolling(looks[-2], min_periods=20).max()) / vol
+    f["range"] = np.log(h / l) / vol
+    f["score"] = score_series(df) / 100
+    return f.replace([np.inf, -np.inf], np.nan)[feature_names(interval)]
+
+
+# ---------------------------------------------------------------- eğitim
+def fit(X: np.ndarray, y: np.ndarray, C: float = 0.05) -> dict:
+    from sklearn.linear_model import LogisticRegression
+
+    X = np.clip(X, -CLIP, CLIP)
+    mean, std = X.mean(axis=0), X.std(axis=0)
+    std[std == 0] = 1.0
+    m = LogisticRegression(C=C, max_iter=1000)
+    m.fit((X - mean) / std, y)
+    return {"mean": mean.tolist(), "std": std.tolist(), "coef": m.coef_[0].tolist(), "b": float(m.intercept_[0])}
+
+
+def prob(params: dict, x) -> float | None:
+    """Tek satır için yükseliş olasılığı. Eksik özellik eğitim ortalamasıyla doldurulur (ölçeklenmiş 0)."""
+    z = params["b"]
+    seen = 0
+    for v, mu, sd, w in zip(x, params["mean"], params["std"], params["coef"]):
+        if v is None or (isinstance(v, float) and math.isnan(v)):
+            continue
+        seen += 1
+        z += w * (max(-CLIP, min(CLIP, float(v))) - mu) / sd
+    if seen < len(params["coef"]) / 2:
+        return None
+    return 1 / (1 + math.exp(-z))
+
+
+def predict_series(params: dict, X: np.ndarray) -> np.ndarray:
+    Xs = (np.clip(X, -CLIP, CLIP) - np.array(params["mean"])) / np.array(params["std"])
+    Xs = np.where(np.isnan(Xs), 0.0, Xs)
+    return 1 / (1 + np.exp(-(Xs @ np.array(params["coef"]) + params["b"])))
+
+
+# ---------------------------------------------------------------- sinyal
+def load_weights(path: Path = WEIGHTS_FILE) -> dict | None:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def decide(hmodel: dict, group: str, p: float | None) -> dict:
+    """p -> {signal, p, hit, base, n}. hit/base: o grup ve yönde ileriye dönük testteki isabet ve 'hep o yön' oranı."""
+    g = hmodel["groups"].get(group) or hmodel["groups"].get("all")
+    if p is None or g is None:
+        return {"signal": "wait", "p": None}
+    t = hmodel["t"]
+    out = {"p": round(p, 4), "signal": "wait", "group": group if group in hmodel["groups"] else "all"}
+    side = "long" if p >= 0.5 + t else "short" if p <= 0.5 - t else None
+    if side:
+        st = g["stats"][side]
+        out.update({"hit": st["hit"], "base": st["base"], "n": st["n"]})
+        if st["ok"]:
+            out["signal"] = side
+        else:
+            out["unreliable"] = side
+    return out
+
+
+def apply(weights: dict | None, horizon: str, symbol: str, df: pd.DataFrame) -> dict | None:
+    if not weights or horizon not in weights.get("horizons", {}):
+        return None
+    hm = weights["horizons"][horizon]
+    f = features(df, hm["interval"])
+    row = f.iloc[-1].tolist()
+    g = group_of(symbol)
+    params = (hm["groups"].get(g) or hm["groups"].get("all") or {}).get("params")
+    if not params:
+        return None
+    return decide(hm, g, prob(params, row))
