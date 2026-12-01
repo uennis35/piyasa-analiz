@@ -84,3 +84,23 @@ def test_small_price_keeps_precision():
     c = 0.00001234 * (1 + 0.01 * np.sin(np.arange(300) / 5))
     r = analyze(frame(c))
     assert r["levels"]["support"] > 0 and r["indicators"]["ema50"] > 0
+
+
+def test_fetch_ignores_table_metadata(monkeypatch):
+    """Yahoo metadata'sı tablo içerir; fiyat verisine eklenirse pandas işlemleri patlıyordu."""
+    import sys
+    import types
+
+    import run
+    from analysis import fetch
+
+    class FakeTicker:
+        def __init__(self, symbol):
+            self.history_metadata = {"shortName": "Apple Inc.", "instrumentType": "EQUITY", "tradingPeriods": pd.DataFrame({"a": [1, 2]})}
+
+        def history(self, period, interval, auto_adjust):
+            return demo("AAPL", period, interval)
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=FakeTicker))
+    a = run.build_asset({"symbol": "AAPL", "name": None, "group": None}, fetch.fetch)
+    assert a["name"] == "Apple Inc." and a["group"] == "Hisse" and "score" in a["horizons"]["orta"]
