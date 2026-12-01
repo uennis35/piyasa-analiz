@@ -174,8 +174,9 @@ def provider_from_env():
 
 def parse_llm(text: str, n: int, method: str) -> dict[int, dict]:
     """Yapay zeka yanıtını doğrular; geçersiz alanları atar, değerleri sınırlar."""
-    m = re.search(r"\{.*\}", text, re.S)
-    data = json.loads(m.group(0) if m else text)
+    # İlk JSON nesnesini oku; modelin sonuna eklediği fazladan metin/nesne yok sayılır.
+    start = text.find("{")
+    data, _ = json.JSONDecoder().raw_decode(text[start:] if start >= 0 else text)
     out = {}
     for row in data.get("items", []):
         try:
@@ -211,10 +212,15 @@ def score_items(items: list[dict], cache: dict, provider=None, ask=None) -> tupl
             batch = todo[start:start + BATCH]
             prompt = PROMPT + "\n".join(f"{k}. [{b['source']}] {b['title']}" for k, b in enumerate(batch, 1))
             try:
-                parsed = parse_llm(ask(prompt), len(batch), provider)
+                answer = ask(prompt)
             except Exception as e:
                 errors.append(f"{provider}: {type(e).__name__}: {e}"[:200])
                 break  # kota/ağ sorunu: kalanlar bu tur anahtar kelimeyle
+            try:
+                parsed = parse_llm(answer, len(batch), provider)
+            except (ValueError, AttributeError) as e:
+                errors.append(f"{provider}: {type(e).__name__}: {e}"[:200])
+                continue  # bozuk yanıt: bu grup anahtar kelimeyle, sonraki gruplar yine yapay zekaya
             for k, b in enumerate(batch, 1):
                 if k in parsed:
                     cache[b["id"]] = parsed[k]
