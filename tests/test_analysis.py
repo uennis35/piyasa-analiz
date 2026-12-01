@@ -50,3 +50,37 @@ def test_score_bounds_and_short_data():
 
 def test_labels():
     assert [label_for(s) for s in (80, 20, 0, -20, -80)] == ["Güçlü Yükseliş", "Yükseliş", "Nötr", "Düşüş", "Güçlü Düşüş"]
+
+
+def test_watchlist_add_remove_and_reject(tmp_path, monkeypatch):
+    import run
+
+    monkeypatch.setattr(run, "WATCHLIST", tmp_path / "w.json")
+    w = run.update_watchlist([], " aapl ", None, demo)
+    assert w[0]["symbol"] == "AAPL" and w[0]["group"] == "Hisse"
+    assert run.update_watchlist(w, "AAPL", None, demo) == w  # tekrar eklenmez
+    assert run.update_watchlist(w, "BTC-USD", None, demo) == w  # varsayılan listede zaten var
+    assert run.update_watchlist(w, None, "aapl", demo) == []
+
+    def broken(*a):
+        raise RuntimeError("veri yok")
+
+    with pytest.raises(ValueError, match="bulunamadı"):
+        run.update_watchlist([], "YOKBOYLE", None, broken)
+
+
+def test_horizon_error_does_not_drop_asset():
+    import run
+
+    def short_weekly(symbol, period, interval):
+        df = demo(symbol, period, interval)
+        return df.iloc[-30:] if interval == "1wk" else df
+
+    a = run.build_asset({"symbol": "NEW", "name": "Yeni", "group": "Kripto"}, short_weekly)
+    assert "error" in a["horizons"]["uzun"] and "score" in a["horizons"]["orta"]
+
+
+def test_small_price_keeps_precision():
+    c = 0.00001234 * (1 + 0.01 * np.sin(np.arange(300) / 5))
+    r = analyze(frame(c))
+    assert r["levels"]["support"] > 0 and r["indicators"]["ema50"] > 0
