@@ -69,6 +69,16 @@ th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--gri
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--text-3); font-weight: 500; }
 footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
+.search { display: flex; gap: 8px; margin-bottom: 6px; }
+.search input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.search input:focus { outline: 2px solid var(--s1); outline-offset: -1px; }
+.search button { font: inherit; font-weight: 600; color: var(--surface); background: var(--text); border: 0; border-radius: 8px; padding: 0 18px; cursor: pointer; }
+.search button:disabled { opacity: .5; cursor: wait; }
+.hint { margin: 0 0 14px; }
+a { color: var(--s1); }
+#searchMsg:empty { display: none; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--text-2); margin-left: 6px; vertical-align: middle; }
+.err { color: var(--text-3); font-size: 14px; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -77,6 +87,12 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
     <h1>Piyasa Analiz <span class="muted">Nasdaq ve Kripto</span></h1>
     <span class="muted" id="updated">Yükleniyor…</span>
   </header>
+  <form class="search" id="search" role="search">
+    <input id="q" placeholder="Sembol yaz: SOL, PEPE, AVAX, AAPL, THYAO.IS…" autocomplete="off" autocapitalize="characters" aria-label="Analiz edilecek sembol">
+    <button id="go">Analiz et</button>
+  </form>
+  <p class="muted hint">Coinler anında analiz edilir (Binance verisi). Hisse, endeks ve BIST için <a id="reqLink" target="_blank" rel="noopener">GitHub'dan iste</a>, 1-2 dakikada listeye eklenir ve her saat güncellenir.</p>
+  <div id="searchMsg" class="banner" aria-live="polite"></div>
   <div id="banner"></div>
   <div class="cards" id="cards"></div>
   <section class="panel" id="chartPanel" hidden>
@@ -95,17 +111,23 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
     gelecekteki fiyatı garanti etmez. Veri: Yahoo Finance (gecikmeli olabilir). Skor −100 (güçlü düşüş) ile +100 (güçlü yükseliş) arasındadır.
   </footer>
 </main>
+<script src="analiz.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtP = (v) => v == null ? "–" : Math.abs(v) >= 1 ? fmt(v) : Number(v).toLocaleString("tr-TR", { maximumSignificantDigits: 4 });
 const pct = (v) => (v > 0 ? "+" : "") + fmt(v) + "%";
 const dir = (s) => s >= 15 ? "up" : s <= -15 ? "down" : "flat";
 const ICON = { up: "▲", down: "▼", flat: "■" };
 const SERIES = [["close", "Kapanış", "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
-let DATA, selected = 0;
+let DATA = { assets: [] }, selected = 0;
+const REPO = location.hostname.endsWith("github.io") ? `https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}` : "https://github.com";
+const REQ = REPO + "/actions/workflows/guncelle.yml";
+$("reqLink").href = REQ;
 
 function signal(h) {
+  if (h.error) return el("span", "muted", "Yetersiz veri");
   const s = el("span", "sig " + dir(h.score));
   s.append(el("i", "", ICON[dir(h.score)]), h.label + " (" + (h.score > 0 ? "+" : "") + h.score + ")");
   return s;
@@ -116,8 +138,10 @@ function renderCards() {
   DATA.assets.forEach((a, i) => {
     const c = el("button", "card"); c.type = "button"; c.setAttribute("aria-pressed", i === selected);
     const top = el("div", "top");
-    top.append(el("strong", "", a.name), el("span", "muted", a.group));
-    const price = el("div", "price num", fmt(a.price) + " ");
+    const nm = el("strong", "", a.name);
+    if (a.live) nm.append(el("span", "badge", "canlı"));
+    top.append(nm, el("span", "muted", a.group));
+    const price = el("div", "price num", fmtP(a.price) + " ");
     const chg = el("span", "chg num muted " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : ""), pct(a.change_pct));
     chg.style.fontSize = "13px"; price.append(chg);
     const minis = el("div", "minis");
@@ -133,6 +157,7 @@ function renderHorizons(a) {
   for (const h of Object.values(a.horizons)) {
     const p = el("section", "panel h");
     p.append(el("h2", "", h.name), el("div", "muted", h.desc));
+    if (h.error) { p.append(el("p", "err", "Bu vade için yeterli geçmiş veri yok (" + h.error + ").")); box.append(p); continue; }
     const v = el("div", "verdict"); v.append(signal(h)); p.append(v);
     const m = el("div", "meter"); m.setAttribute("role", "img"); m.setAttribute("aria-label", "Skor " + h.score + " (−100 ile +100 arası)");
     const dot = el("div", "dot"); dot.style.left = (50 + h.score / 2) + "%";
@@ -140,7 +165,7 @@ function renderHorizons(a) {
     const ul = el("ul"); h.reasons.forEach((r) => ul.append(el("li", "", r))); p.append(ul);
     const dl = el("dl"), k = h.indicators;
     [["RSI (14)", fmt(k.rsi, 1)], ["20 mumluk değişim", pct(k.roc20_pct)], ["Oynaklık (ATR)", fmt(k.atr_pct) + "%"],
-     ["Destek (20 mum dip)", fmt(h.levels.support)], ["Direnç (20 mum tepe)", fmt(h.levels.resistance)]]
+     ["Destek (20 mum dip)", fmtP(h.levels.support)], ["Direnç (20 mum tepe)", fmtP(h.levels.resistance)]]
       .forEach(([t, d]) => dl.append(el("dt", "", t), el("dd", "num", d)));
     p.append(dl); box.append(p);
   }
@@ -159,7 +184,7 @@ function renderChart(a) {
   for (let i = 0; i <= 4; i++) {
     const v = lo + ((hi - lo) * i) / 4, yy = y(v);
     svg.append(s("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)" }));
-    const t = s("text", { x: W - R + 6, y: yy + 4 }); t.textContent = fmt(v, v > 1000 ? 0 : 2); svg.append(t);
+    const t = s("text", { x: W - R + 6, y: yy + 4 }); t.textContent = v >= 1000 ? fmt(v, 0) : fmtP(v); svg.append(t);
   }
   for (let i = 0; i <= NT; i++) {
     const idx = Math.round((i * (n - 1)) / NT), t = s("text", { x: x(idx), y: H - 8, "text-anchor": i === 0 ? "start" : i === NT ? "end" : "middle" });
@@ -187,7 +212,7 @@ function renderChart(a) {
       if (v == null) return;
       dots[j].setAttribute("cx", x(i)); dots[j].setAttribute("cy", y(v));
       const row = el("div", "row"), lab = el("span", "", name); lab.style.setProperty("--c", `var(${c})`);
-      row.append(lab, el("b", "num", fmt(v))); tip.append(row);
+      row.append(lab, el("b", "num", fmtP(v))); tip.append(row);
     });
     tip.hidden = false;
     const left = (x(i) / W) * r.width;
@@ -199,13 +224,52 @@ function renderChart(a) {
   ["Tarih", "Kapanış", "EMA50", "EMA200"].forEach((t) => hr.append(el("th", "", t))); tb.append(hr);
   for (let i = n - 1; i >= Math.max(0, n - 30); i--) {
     const tr = el("tr"); tr.append(el("td", "", ch.dates[i]));
-    SERIES.forEach(([k]) => tr.append(el("td", "num", fmt(ch[k][i])))); tb.append(tr);
+    SERIES.forEach(([k]) => tr.append(el("td", "num", fmtP(ch[k][i])))); tb.append(tr);
   }
   $("tableWrap").replaceChildren(tb);
 }
 
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => DATA && renderChart(DATA.assets[selected]), 150); });
-function render() { const a = DATA.assets[selected]; renderCards(); renderChart(a); renderHorizons(a); }
+function render() {
+  renderCards();
+  const a = DATA.assets[selected];
+  if (!a) { $("chartPanel").hidden = true; $("horizons").replaceChildren(); return; }
+  renderChart(a); renderHorizons(a);
+}
+
+function say(...parts) {
+  const m = $("searchMsg"); m.replaceChildren(...parts);
+}
+
+$("search").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  const Q = q.toUpperCase();
+  const found = DATA.assets.findIndex((a) => {
+    const s = a.symbol.toUpperCase();
+    return s === Q || s === Q + "-USD" || s === Q.replace(/-USD$/, "") + "USDT" || a.name.toUpperCase() === Q;
+  });
+  if (found >= 0) { selected = found; render(); say(); scrollTo({ top: 0, behavior: "smooth" }); return; }
+  $("go").disabled = true;
+  say(Q + " analiz ediliyor…");
+  try {
+    const a = await Analiz.analyzeCrypto(q);
+    DATA.assets.unshift(a); selected = 0; render();
+    say(a.name + " Binance'in canlı verisiyle analiz edildi. Bu coin listede kalıcı olsun istersen GitHub'dan ", link("iste", REQ), " (ekle alanına " + a.name.split(" ")[0] + "-USD yaz).");
+  } catch (err) {
+    if (err.notFound) {
+      say("‘" + Q + "’ Binance'te coin olarak yok. Hisse, endeks veya BIST ise: ", link("GitHub'da bu sayfayı aç", REQ),
+        ", Run workflow'a tıkla, ekle alanına " + Q + " yaz (BIST için " + Q + ".IS) ve çalıştır. 1-2 dakika sonra bu sayfayı yenile.");
+    } else {
+      say("Veri alınamadı (" + err.message + "). İnternet bağlantını kontrol edip tekrar dene.");
+    }
+  } finally {
+    $("go").disabled = false;
+  }
+});
+
+function link(text, href) { const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
 
 fetch("data/latest.json", { cache: "no-store" })
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -218,7 +282,7 @@ fetch("data/latest.json", { cache: "no-store" })
     notes.forEach((t) => $("banner").append(el("div", "banner", t)));
     render();
   })
-  .catch(() => { $("updated").textContent = ""; $("banner").append(el("div", "banner", "Veri yüklenemedi. Önce analiz çalıştırılmalı (python run.py).")); });
+  .catch(() => { $("updated").textContent = ""; $("banner").append(el("div", "banner", "Takip listesi yüklenemedi. Yukarıdan yine de coin arayabilirsin.")); });
 </script>
 </body>
 </html>
