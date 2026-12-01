@@ -15,10 +15,13 @@ def fetch(symbol: str, period: str, interval: str) -> pd.DataFrame:
     if df is None or df.empty:
         raise RuntimeError(f"{symbol} için veri gelmedi ({interval})")
     out = df[COLS].dropna()
-    try:  # isim ve tür (hisse/kripto/endeks) için; bulunamazsa sorun değil
-        out.attrs["meta"] = dict(t.history_metadata or {})
+    # İsim ve tür (hisse/kripto/endeks) için. Yalnızca düz metin alanlar saklanır:
+    # metadata içindeki tablolar (tradingPeriods) pandas işlemlerini bozar.
+    try:
+        meta = t.history_metadata or {}
     except Exception:
-        out.attrs["meta"] = {}
+        meta = {}
+    out.attrs["meta"] = {k: meta[k] for k in ("shortName", "longName", "instrumentType") if isinstance(meta.get(k), str)}
     return out
 
 
