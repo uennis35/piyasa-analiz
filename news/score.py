@@ -5,8 +5,8 @@ Her haber için sonuç:
      "confidence": 0..1, "why": "kısa Türkçe gerekçe", "method": "gemini"|"groq"|"anahtar-kelime"}
 
 Yöntem sırası: GEMINI_API_KEY varsa Gemini, yoksa GROQ_API_KEY varsa Groq, yoksa anahtar kelime kuralları.
-Yapay zeka çağrısı başarısız olursa o haberler o tur için anahtar kelimeyle puanlanır (önbelleğe yazılmaz,
-bir sonraki turda yeniden yapay zekaya sorulur).
+Önbelleğe yalnızca yapay zeka sonuçları yazılır. Yapay zeka çağrısı başarısız olursa o haberler o tur için
+anahtar kelimeyle puanlanır ve bir sonraki turda yeniden yapay zekaya sorulur.
 """
 import json
 import math
@@ -49,6 +49,8 @@ RULES = [
     (r"\b(earnings miss|misses estimates|cuts (guidance|outlook)|profit warning)\b", "abd", -1, "kisa"),
 ]
 RULES = [(re.compile(p, re.I), t, d, h) for p, t, d, h in RULES]
+# Olmuş bir olay değil de beklenti/yorum/soru ise etki yarıya iner ("rate hike bets", "would be a mistake", "?").
+HEDGE = re.compile(r"\?|\b(bets?|expects?|expected|expectations?|outlook|looms?|concerns?|fears?|could|would|should|may|might|forecasts?|odds|predicts?|warns?|risks?|if)\b", re.I)
 
 
 def score_keywords(item: dict) -> dict:
@@ -63,13 +65,19 @@ def score_keywords(item: dict) -> dict:
         for t in [target] if target else TOPIC_TARGETS[item["topic"]]:
             key = (t, horizon)
             found[key] = found.get(key, 0) + direction
-    impacts = [
-        {"target": t, "direction": max(-2, min(2, d)), "horizon": h}
-        for (t, h), d in found.items() if d != 0
-    ]
+    hedged = bool(HEDGE.search(text))
+    impacts = []
+    for (t, h), d in found.items():
+        d = max(-2, min(2, d))
+        if hedged and abs(d) == 2:
+            d //= 2
+        if d:
+            impacts.append({"target": t, "direction": d, "horizon": h})
+    if hedged and impacts:
+        reasons.append("beklenti/yorum, etki yarıya indirildi")
     return {
         "impacts": impacts,
-        "confidence": 0.4 if impacts else 0.0,
+        "confidence": (0.25 if hedged else 0.4) if impacts else 0.0,
         "why": ("anahtar kelime: " + ", ".join(dict.fromkeys(reasons))) if impacts else "",
         "method": "anahtar-kelime",
     }
@@ -169,7 +177,7 @@ def parse_llm(text: str, n: int, method: str) -> dict[int, dict]:
 def score_items(items: list[dict], cache: dict, provider=None, ask=None) -> tuple[list[dict], list[str]]:
     """Haberleri puanlar. cache: id -> sonuç (yerinde güncellenir). Döndürür: (puanlı haberler, hatalar)."""
     errors = []
-    todo = [i for i in items if i["id"] not in cache]
+    todo = [i for i in items if cache.get(i["id"], {}).get("method") in (None, "anahtar-kelime")]
     if provider and ask:
         for start in range(0, min(len(todo), MAX_NEW_PER_RUN), BATCH):
             batch = todo[start:start + BATCH]
@@ -185,10 +193,11 @@ def score_items(items: list[dict], cache: dict, provider=None, ask=None) -> tupl
     out = []
     for i in items:
         s = cache.get(i["id"])
-        if s is None:
+        if s is None or s.get("method") == "anahtar-kelime":
+            # Anahtar kelime puanı anında hesaplanır ve önbelleğe yazılmaz: kurallar değişince hemen yansır,
+            # yapay zeka eklenince de bu haberler yapay zekaya sorulur.
+            cache.pop(i["id"], None)
             s = score_keywords(i)
-            if not provider:  # yapay zeka yoksa anahtar kelime sonucu kalıcıdır
-                cache[i["id"]] = s
         out.append({**i, **s})
     return out, errors
 

@@ -75,6 +75,18 @@ def norm_title(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()[:90]
 
 
+STOP = {"the", "and", "for", "with", "from", "that", "this", "says", "said", "after", "over", "into", "amid", "its", "are", "was", "will", "has", "have"}
+
+
+def tokens(title: str) -> set[str]:
+    """Kaba kök: ilk 6 harf. 'complicated' ile 'complicate' aynı sayılsın diye."""
+    return {w[:6] for w in norm_title(title).split() if len(w) > 2 and w not in STOP}
+
+
+def near_duplicate(a: set[str], b: set[str], threshold: float = 0.6) -> bool:
+    return bool(a and b) and len(a & b) / len(a | b) >= threshold
+
+
 def item_id(title: str) -> str:
     return hashlib.sha1(norm_title(title).encode()).hexdigest()[:16]
 
@@ -83,7 +95,7 @@ def collect(feeds: list[dict], now: datetime | None = None, max_age_hours: int =
     """Döndürür: (haberler, hatalar). Haberler yeniden eskiye, tekrarsız."""
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=max_age_hours)
-    seen, items, errors = set(), [], []
+    seen, items, errors, toks = set(), [], [], []
     for f in feeds:
         try:
             parsed = parse_feed(fetcher(f["url"]), f)
@@ -94,9 +106,12 @@ def collect(feeds: list[dict], now: datetime | None = None, max_age_hours: int =
             if i["published"] is None or i["published"] < cutoff or i["published"] > now + timedelta(hours=1):
                 continue
             key = norm_title(i["title"])
-            if key in seen:
+            t = tokens(i["title"])
+            # aynı haber farklı kaynaklarda/kelimelerle tekrar edebilir: bir kez say
+            if key in seen or any(near_duplicate(t, o) for o in toks):
                 continue
             seen.add(key)
+            toks.append(t)
             i["id"] = item_id(i["title"])
             items.append(i)
     items.sort(key=lambda i: i["published"], reverse=True)
