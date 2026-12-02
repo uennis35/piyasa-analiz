@@ -85,3 +85,5 @@
 {"d": "2026-12-02", "t": "2026-12-02T06:18+00:00", "s": "DOT-USD", "n": "Polkadot", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4315, "px": 0.66369998}
 {"d": "2026-12-02", "t": "2026-12-02T06:18+00:00", "s": "ICP-USD", "n": "Internet Computer", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4479, "px": 1.96}
 {"d": "2026-12-02", "t": "2026-12-02T06:18+00:00", "s": "NEAR-USD", "n": "NEAR", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4377, "px": 3.11}
+{"d": "2026-12-02", "t": "2026-12-02T09:45+00:00", "s": "EREGL.IS", "n": "Ereğli Demir Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.583, "px": 30.6}
+{"d": "2026-12-02", "t": "2026-12-02T09:45+00:00", "s": "FIL-USD", "n": "Filecoin", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4446, "px": 0.52109998}
