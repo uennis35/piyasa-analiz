@@ -469,6 +469,7 @@ function applyLive(sym, price) {
   const old = LIVE_PX[sym]; LIVE_PX[sym] = price;
   document.querySelectorAll("[data-live]").forEach((n) => { if (n.dataset.live === sym) paintLive(n, price, old); });
   checkAlerts(sym, price);
+  if (typeof chartLive === "function") chartLive(sym, price);
 }
 const liveSyms = (filter) => [...new Set([...document.querySelectorAll("[data-live]")].filter(filter).map((n) => n.dataset.live))];
 const inView = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
