@@ -504,8 +504,88 @@ function renderAsset(a) {
   right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
     : a.generated_at ? t("updated", { time: time(a.generated_at) }) : ""));
   head.append(left, right); v.append(head);
-  v.append(signalPanel(a), chartPanel(a), horizonsGrid(a), newsPanel(a), sourcesPanel(a));
+  v.append(infoPanel(a), signalPanel(a), chartPanel(a), horizonsGrid(a), newsPanel(a), sourcesPanel(a));
   requestAnimationFrame(() => drawChart(a));
+}
+
+// ---------------------------------------------------------------- bilgi kartı: piyasa değeri, hacim, arz…
+let INFO = null, INFO_P = null;
+function loadInfo() {
+  if (!INFO_P) INFO_P = fetch("data/info.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => (INFO = j));
+  return INFO_P;
+}
+function compactNum(v, frac = 2) {
+  return v == null ? "–" : new Intl.NumberFormat(I18N.locale, { notation: "compact", maximumFractionDigits: frac }).format(v);
+}
+function compactMoney(v, from) {
+  if (v == null) return "–";
+  const c = from ? convert(v, from) : null;
+  const ccy = c != null ? CCY : from;
+  const sym = ccy ? (CCY_SYM[ccy] || ccy + " ") : "";
+  return sym + compactNum(c != null ? c : v);
+}
+const INFO_I = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v4M8 4.8v.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+function infoPanel(a) {
+  const p = el("section", "panel info-panel"); p.hidden = true;
+  loadInfo().then((j) => {
+    const d = j && j.items && j.items[a.symbol];
+    if (!d || !document.body.contains(p)) return;
+    const coin = d.src === "coingecko", from = coin ? "USD" : d.currency || nativeCcy(a.symbol, a.group);
+    const unit = coin ? " " + a.symbol.replace(/\d*-USD$/, "") : "";
+    const head = el("div", "panel-head");
+    const h = el("h2", "", t("info_title"));
+    if (d.rank) h.append(el("span", "rankpill", "#" + d.rank));
+    head.append(h);
+    const rows = [];
+    const add = (key, val, extra) => { if (val == null || val === "–") return; rows.push([key, val, extra]); };
+    const chg = (x) => { if (x == null) return null; const s = el("span", "num " + (x > 0 ? "up" : x < 0 ? "down" : "muted"), (x > 0 ? "▲ " : x < 0 ? "▼ " : "") + nf(Math.abs(x), 2) + "%"); return s; };
+    if (coin) {
+      add("mcap", compactMoney(d.market_cap, from), chg(d.mcap_chg));
+      add("vol24", compactMoney(d.volume, from));
+      if (d.vol_mcap != null) add("vol_mcap", nf(d.vol_mcap, 2) + "%");
+      add("fdv", d.fdv ? compactMoney(d.fdv, from) : null);
+      if (d.circ != null) {
+        const ring = d.max ? (() => { const f = Math.max(0, Math.min(1, d.circ / d.max)), r = 6, c = 2 * Math.PI * r;
+          const sv = svgEl("svg", { viewBox: "0 0 16 16", width: 15, height: 15, class: "ring" });
+          sv.append(svgEl("circle", { cx: 8, cy: 8, r, fill: "none", stroke: "var(--line)", "stroke-width": 2.4 }),
+            svgEl("circle", { cx: 8, cy: 8, r, fill: "none", stroke: "var(--s1)", "stroke-width": 2.4, "stroke-dasharray": `${(f * c).toFixed(2)} ${c.toFixed(2)}`, transform: "rotate(-90 8 8)", "stroke-linecap": "round" }));
+          const w = el("span", "ringwrap"); w.title = t("circ_of_max", { p: nf(100 * f, 1) }); w.append(sv); return w; })() : null;
+        add("circ", compactNum(d.circ) + unit, ring);
+      }
+      add("total_sup", d.total != null ? compactNum(d.total) + unit : null);
+      add("max_sup", d.max != null ? compactNum(d.max) + unit : "∞");
+      add("high24", d.high24 != null ? money(d.high24, a.symbol, a.group) : null);
+      add("low24", d.low24 != null ? money(d.low24, a.symbol, a.group) : null);
+      if (d.ath != null) add("ath", money(d.ath, a.symbol, a.group), chg(d.ath_chg));
+    } else {
+      add("mcap", d.market_cap ? compactMoney(d.market_cap, from) : null);
+      add("volume", d.volume != null ? compactNum(d.volume) : null);
+      add("avg_vol", d.avg_volume != null ? compactNum(d.avg_volume) : null);
+      add("pe", d.pe != null ? nf(d.pe, 2) : null);
+      add("fwd_pe", d.fwd_pe != null ? nf(d.fwd_pe, 2) : null);
+      add("eps", d.eps != null ? fmtP(d.eps) : null);
+      add("div_yield", d.div_yield != null ? nf(d.div_yield, 2) + "%" : null);
+      add("beta", d.beta != null ? nf(d.beta, 2) : null);
+      add("high52", d.high52 != null ? money(d.high52, a.symbol, a.group) : null);
+      add("low52", d.low52 != null ? money(d.low52, a.symbol, a.group) : null);
+      add("shares", d.shares != null ? compactNum(d.shares) : null);
+      if (d.sector) add("sector", d.sector + (d.industry ? " · " + d.industry : ""));
+    }
+    if (!rows.length) return;
+    const dl = el("dl", "info-grid");
+    rows.forEach(([key, val, extra]) => {
+      const dt = el("dt", "", t("inf_" + key));
+      const tip = I18N.has ? (I18N.has("tip_" + key) ? t("tip_" + key) : "") : t("tip_" + key);
+      if (tip && tip !== "tip_" + key) { const i = el("span", "itip"); i.innerHTML = INFO_I; i.title = tip; i.tabIndex = 0; i.setAttribute("aria-label", tip); dt.append(i); }
+      const dd = el("dd", "num"); dd.append(val); if (extra) dd.append(" ", extra);
+      dl.append(dt, dd);
+    });
+    const src = el("p", "muted info-src", t("info_src", { src: coin ? "CoinGecko" : "Yahoo Finance", time: time(d.at) }));
+    p.replaceChildren(head, dl, src);
+    p.hidden = false;
+    p.animate && !reduceMotion() && p.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
+  });
+  return p;
 }
 
 function meter(score, label) {
@@ -571,36 +651,47 @@ async function analyzeNow(a, btn, out) {
   }
 }
 
-// ---------------------------------------------------------------- fiyat grafiği: çizgi / mum, zaman aralığı seçimi
+// ---------------------------------------------------------------- fiyat grafiği
+// Mum modunda düğmeler mum başına süreyi seçer (15dk, 1sa, 4sa, 1G, 1H); grafik sürüklenip yakınlaştırılabilir.
+// Çizgi modunda düğmeler gösterilen toplam süreyi seçer (1G … 5Y).
 const CH_RANGES = ["1d", "1w", "1m", "3m", "1y", "5y"];
+const CH_IVS = ["15m", "1h", "4h", "1d", "1w"];
 const CHART = {
   range: CH_RANGES.includes(store.get("crange")) ? store.get("crange") : "3m",
+  iv: CH_IVS.includes(store.get("civ")) ? store.get("civ") : "1d",
   type: store.get("ctype") === "line" ? "line" : "candle",
-  cache: {}, seq: 0,
+  cache: {}, seq: 0, st: null,
 };
+const isCoin = (a) => /-USD$/.test(a.symbol || "");
+function segGroup(label, items, cur, onPick, disabled) {
+  const g = el("div", "seg"); g.setAttribute("role", "group"); g.setAttribute("aria-label", label);
+  items.forEach(([k, text]) => {
+    const b = el("button", "", text); b.type = "button"; b.dataset.k = k;
+    b.setAttribute("aria-pressed", k === cur);
+    if (disabled && disabled(k)) { b.disabled = true; b.title = t("ch_unavail"); }
+    b.onclick = () => { if (b.getAttribute("aria-pressed") === "true") return; g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); onPick(k); };
+    g.append(b);
+  });
+  return g;
+}
 function chartPanel(a) {
   const p = el("section", "panel chart-panel"), head = el("div", "panel-head ch-head");
   head.append(el("h2", "", t("chart_name", { name: a.name })));
   const bar = el("div", "ch-tools");
-  const rg = el("div", "seg"); rg.setAttribute("role", "group"); rg.setAttribute("aria-label", t("ch_range"));
-  CH_RANGES.forEach((r) => {
-    const b = el("button", "", t("rng_" + r)); b.type = "button"; b.dataset.r = r;
-    b.setAttribute("aria-pressed", r === CHART.range);
-    b.onclick = () => { if (CHART.range === r) return; CHART.range = r; store.set("crange", r); rg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.r === r)); drawChart(a); };
-    rg.append(b);
-  });
-  const ty = el("div", "seg"); ty.setAttribute("role", "group"); ty.setAttribute("aria-label", t("ch_type"));
-  [["candle", t("ch_candle"), '<path d="M6 3v4M6 17v4M18 3v7M18 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3.5" y="7" width="5" height="10" rx="1" fill="currentColor"/><rect x="15.5" y="10" width="5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/>'],
-    ["line", t("ch_line"), '<path d="M3 17l5-6 4 3 4-7 5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>']].forEach(([k, lab, ic]) => {
-    const b = el("button", "ic"); b.type = "button"; b.dataset.k = k; b.title = lab; b.setAttribute("aria-label", lab);
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' + ic + "</svg>";
-    b.setAttribute("aria-pressed", k === CHART.type);
-    b.onclick = () => { if (CHART.type === k) return; CHART.type = k; store.set("ctype", k); ty.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.k === k)); drawChart(a); };
-    ty.append(b);
-  });
-  bar.append(rg, ty);
-  const lg = el("div", "legend"); lg.id = "chLegend";
+  const rg = segGroup(t("ch_range"), CH_RANGES.map((r) => [r, t("rng_" + r)]), CHART.range, (r) => { CHART.range = r; store.set("crange", r); drawChart(a); });
+  const iv = segGroup(t("ch_interval"), CH_IVS.map((k) => [k, t("iv_" + k)]), CHART.iv, (k) => { CHART.iv = k; store.set("civ", k); drawChart(a); }, (k) => k === "15m" && !isCoin(a));
+  rg.classList.add("seg-range"); iv.classList.add("seg-iv");
+  const sync = () => { rg.hidden = CHART.type !== "line"; iv.hidden = CHART.type !== "candle"; };
+  const ICONS = {
+    candle: '<path d="M6 3v4M6 17v4M18 3v7M18 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3.5" y="7" width="5" height="10" rx="1" fill="currentColor"/><rect x="15.5" y="10" width="5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+    line: '<path d="M3 17l5-6 4 3 4-7 5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  };
+  const ty = segGroup(t("ch_type"), [["candle", ""], ["line", ""]], CHART.type, (k) => { CHART.type = k; store.set("ctype", k); sync(); drawChart(a); });
+  ty.querySelectorAll("button").forEach((b) => { const lab = t(b.dataset.k === "candle" ? "ch_candle" : "ch_line"); b.classList.add("ic"); b.title = lab; b.setAttribute("aria-label", lab); b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' + ICONS[b.dataset.k] + "</svg>"; });
+  sync();
+  bar.append(rg, iv, ty);
   head.append(bar);
+  const lg = el("div", "legend"); lg.id = "chLegend";
   const wrap = el("div", "chart-wrap"); wrap.id = "chartWrap";
   const note = el("p", "muted ch-note"); note.id = "chNote"; note.hidden = true;
   const det = el("details"); det.append(el("summary", "", t("table_30")));
@@ -625,118 +716,219 @@ function chartFallback(a, range) {
 async function drawChart(a) {
   const wrap = $("chartWrap");
   if (!wrap) return;
-  const key = a.symbol + "|" + CHART.range, my = ++CHART.seq;
+  const candle = CHART.type === "candle";
+  const key = a.symbol + "|" + (candle ? "c" + CHART.iv : "r" + CHART.range), my = ++CHART.seq;
   let bars = CHART.cache[key];
   if (bars && Date.now() - bars.at > (bars.intraday ? 60e3 : 600e3)) bars = null;  // eski veri yenilenir
   if (!bars) {
     wrap.classList.add("busy");
     if (!wrap.firstChild) wrap.append(el("div", "ch-empty muted", t("loading")));
-    try { bars = await Analiz.ohlc(a.symbol, CHART.range); bars.at = Date.now(); CHART.cache[key] = bars; }
-    catch (e) { bars = chartFallback(a, CHART.range); }
+    try {
+      bars = candle ? await Analiz.candles(a.symbol, CHART.iv) : await Analiz.ohlc(a.symbol, CHART.range);
+      bars.at = Date.now(); CHART.cache[key] = bars;
+    } catch (e) { bars = chartFallback(a, candle ? "1y" : CHART.range); }
     if (my !== CHART.seq || !document.body.contains(wrap)) return;  // bu arada başka seçim yapıldı
     wrap.classList.remove("busy");
   }
   const note = $("chNote");
   if (note) { note.hidden = !bars.fallback; note.textContent = bars.fallback ? t("ch_fail") : ""; }
-  renderPriceChart(wrap, bars, bars.fallback ? "line" : CHART.type, a);
+  chartView(wrap, bars, bars.fallback ? "line" : CHART.type, a);
 }
-function chTimeFmt(ms, bars, long) {
+function chTimeFmt(ms, bars, long, narrow) {
   const d = new Date(ms), loc = I18N.locale;
+  const tm = () => d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+  const dm = (y) => d.toLocaleDateString(loc, { day: "numeric", month: "short", year: y ? "numeric" : undefined, timeZone: bars.intraday ? undefined : "UTC" });
   if (bars.intraday) {
-    const tm = d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
-    if (bars.range === "1d" && !long) return tm;
-    return d.toLocaleDateString(loc, { day: "numeric", month: "short" }) + " " + tm;
+    if (long) return dm(true) + " " + tm();
+    if (bars.iv === "15m" || bars.range === "1d") return tm();
+    return narrow ? dm(false) : dm(false) + " " + tm();
   }
-  if (bars.range === "5y" && !long) return d.toLocaleDateString(loc, { month: "short", year: "numeric" });
-  return d.toLocaleDateString(loc, { day: "numeric", month: "short", year: long || bars.range === "1y" ? "numeric" : undefined, timeZone: "UTC" });
+  if (bars.iv === "1w" || bars.range === "5y") return long ? dm(true) : d.toLocaleDateString(loc, { month: "short", year: "numeric", timeZone: "UTC" });
+  return dm(long || bars.range === "1y");
 }
-function renderPriceChart(wrap, bars, type, a) {
+// Grafik durumu: görünen mum aralığı [s, e), sürükleme ve yakınlaştırma
+function chartView(wrap, bars, type, a) {
+  if (wrap._ac) wrap._ac.abort();
+  const ac = new AbortController(); wrap._ac = ac;
   const n = bars.t.length;
-  if (n < 2) { wrap.replaceChildren(el("div", "ch-empty muted", t("insufficient"))); return; }
-  const candle = type === "candle" && bars.o;
-  const W = Math.max(320, wrap.clientWidth || 1000), H = W < 600 ? 260 : 340, L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
-  const lines = candle ? [["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]] : [["c", t("close"), "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
-  const lg = $("chLegend");
-  if (lg) {
-    lg.replaceChildren();
-    if (candle) { const u = el("span", "cdl up", t("ch_candle")); lg.append(u); }
-    lines.forEach(([k, name, c]) => { if (!bars[k].some((v) => v != null)) return; const s = el("span", "", name); s.style.setProperty("--c", `var(${c})`); lg.append(s); });
-  }
-  const vals = [];
-  for (let i = 0; i < n; i++) {
-    if (candle) vals.push(bars.h[i], bars.l[i]); else vals.push(bars.c[i]);
-  }
-  // Ortalamalar ölçeği yalnızca fiyata yakınsa genişletir (uzak EMA200 grafiği basık göstermesin)
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  const rng0 = hi - lo || Math.abs(hi) * 0.01 || 1;
-  lines.forEach(([k]) => { if (k === "c") return; bars[k].forEach((v) => { if (v != null && v > lo - rng0 * 0.35 && v < hi + rng0 * 0.35) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
-  const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
-  const pw = W - L - R, step = pw / n;
-  const x = (i) => L + step * (i + 0.5), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", class: "ch-svg", "aria-label": t("chart_name", { name: a.name }) });
-  const clip = svgEl("clipPath", { id: "chClip" }); clip.append(svgEl("rect", { x: L, y: T, width: pw, height: H - T - B }));
-  const defs = svgEl("defs"); defs.append(clip); svg.append(defs);
-  for (let i = 0; i <= 4; i++) {
-    const v = lo + ((hi - lo) * i) / 4, yy = y(v);
-    svg.append(svgEl("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)" }));
-    const tx = svgEl("text", { x: W - R + 6, y: yy + 4 }); tx.textContent = v >= 1000 ? nf(v, 0) : fmtP(v); svg.append(tx);
-  }
-  const nt = Math.min(NT, n - 1), seen = new Set();
-  for (let i = 0; i <= nt; i++) {
-    const idx = Math.round((i * (n - 1)) / nt);
-    if (seen.has(idx)) continue; seen.add(idx);
-    const tx = svgEl("text", { x: x(idx), y: H - 8, "text-anchor": i === 0 ? "start" : i === nt ? "end" : "middle" });
-    tx.textContent = chTimeFmt(bars.t[idx], bars, false); svg.append(tx);
-  }
-  const g = svgEl("g", { "clip-path": "url(#chClip)" }); svg.append(g);
-  if (candle) {
-    const bw = Math.max(1, Math.min(14, step * 0.64));
-    let up = "", dn = "", wu = "", wd = "";
-    for (let i = 0; i < n; i++) {
-      const o = bars.o[i], c = bars.c[i], isUp = c >= o, xx = x(i);
-      const top = y(Math.max(o, c)), bot = y(Math.min(o, c)), hgt = Math.max(1, bot - top);
-      const wick = `M${xx.toFixed(1)} ${y(bars.h[i]).toFixed(1)}V${y(bars.l[i]).toFixed(1)}`;
-      const body = `M${(xx - bw / 2).toFixed(1)} ${top.toFixed(1)}h${bw.toFixed(1)}v${hgt.toFixed(1)}h${(-bw).toFixed(1)}Z`;
-      if (isUp) { wu += wick; up += body; } else { wd += wick; dn += body; }
-    }
-    g.append(svgEl("path", { d: wu, stroke: "var(--up)", "stroke-width": 1, fill: "none" }), svgEl("path", { d: wd, stroke: "var(--down)", "stroke-width": 1, fill: "none" }),
-      svgEl("path", { d: up, fill: "var(--up)" }), svgEl("path", { d: dn, fill: "var(--down)" }));
-  }
-  [...lines].reverse().forEach(([k, , c]) => {
-    let d = "", pen = false;
-    bars[k].forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
-    if (d) g.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": k === "c" ? 2 : 1.5, "stroke-linejoin": "round", opacity: candle ? 0.9 : 1 }));
-  });
-  const hair = svgEl("line", { y1: T, y2: H - B, stroke: "var(--text-3)", "stroke-dasharray": "3 3", visibility: "hidden" });
-  const hairY = svgEl("line", { x1: L, x2: W - R, stroke: "var(--text-3)", "stroke-dasharray": "3 3", visibility: "hidden" });
-  const dots = lines.map(([, , c]) => svgEl("circle", { r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }));
-  svg.append(hair, hairY, ...dots);
+  if (n < 2) { wrap.replaceChildren(el("div", "ch-empty muted", t("insufficient"))); CHART.st = null; return; }
+  const pan = type === "candle";
+  const W0 = Math.max(320, wrap.clientWidth || 1000);
+  const fit = pan ? Math.max(20, Math.min(n, Math.round((W0 - 72) / (W0 < 600 ? 8 : 9)))) : n;
+  const st = { bars, type, a, s: n - fit, e: n, hover: null, fresh: true };
+  CHART.st = st;
+  const svg = svgEl("svg", { role: "img", class: "ch-svg" + (pan ? " pan" : ""), "aria-label": t("chart_name", { name: a.name }) });
   const tip = el("div", "tip"); tip.hidden = true;
-  wrap.replaceChildren(svg, tip);
-  const row = (lab, val, c, cls) => { const r = el("div", "row" + (cls ? " " + cls : "")), s = el("span", c ? "" : "plain", lab); if (c) s.style.setProperty("--c", `var(${c})`); r.append(s, el("b", "num", val)); return r; };
-  svg.addEventListener("pointermove", (e) => {
-    const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W, py = ((e.clientY - r.top) / r.height) * H;
-    const i = Math.max(0, Math.min(n - 1, Math.floor((px - L) / step)));
-    hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
-    if (py > T && py < H - B) { hairY.setAttribute("y1", py); hairY.setAttribute("y2", py); hairY.setAttribute("visibility", "visible"); } else hairY.setAttribute("visibility", "hidden");
+  const kids = [svg, tip];
+  if (pan) {
+    const z = el("div", "ch-zoom");
+    [["−", t("ch_zoom_out"), () => zoom(1.4)], ["+", t("ch_zoom_in"), () => zoom(1 / 1.4)], ["⟲", t("ch_reset"), () => { st.e = bars.t.length; st.s = Math.max(0, st.e - fit); paint(); }]]
+      .forEach(([s, lab, fn]) => { const b = el("button", "", s); b.type = "button"; b.title = lab; b.setAttribute("aria-label", lab); b.onclick = fn; z.append(b); });
+    kids.push(z);
+  }
+  wrap.replaceChildren(...kids);
+  let geo = null, raf = 0;
+  const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
+  st.req = req;
+  function clampView() {
+    const N = bars.t.length, span = Math.max(12, Math.min(N, st.e - st.s));
+    st.e = Math.max(Math.min(N, 12), Math.min(N + Math.floor(span * 0.25), st.e));  // sağda biraz boşluk bırakılabilir
+    st.s = st.e - span;
+    if (st.s < 0) { st.s = 0; st.e = span; }
+  }
+  function zoom(f, anchor) {
+    const span = st.e - st.s, ns = Math.round(Math.max(12, Math.min(bars.t.length, span * f)));
+    const at = anchor == null ? st.e : anchor;  // yakınlaştırmada sabit kalan nokta
+    const ratio = (at - st.s) / span;
+    st.s = Math.round(at - ratio * ns); st.e = st.s + ns; clampView(); req();
+  }
+  function paint() {
+    const N = bars.t.length;
+    const W = Math.max(320, wrap.clientWidth || 1000), H = W < 600 ? 270 : 350, L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const candle = st.type === "candle" && bars.o;
+    const s = Math.max(0, Math.floor(st.s)), e = Math.min(N, Math.ceil(st.e)), slots = st.e - st.s;
+    const lines = candle ? [["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]] : [["c", t("close"), "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
+    const lg = $("chLegend");
+    if (lg && st.fresh) {
+      lg.replaceChildren();
+      if (candle) lg.append(el("span", "cdl", t("ch_candle") + (bars.iv ? " · " + t("iv_" + bars.iv) : "")));
+      lines.forEach(([k, name, c]) => { if (!bars[k].some((v) => v != null)) return; const sp = el("span", "", name); sp.style.setProperty("--c", `var(${c})`); lg.append(sp); });
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (let i = s; i < e; i++) { if (candle) { lo = Math.min(lo, bars.l[i]); hi = Math.max(hi, bars.h[i]); } else { lo = Math.min(lo, bars.c[i]); hi = Math.max(hi, bars.c[i]); } }
+    const rng0 = hi - lo || Math.abs(hi) * 0.01 || 1;
+    lines.forEach(([k]) => { if (k === "c") return; for (let i = s; i < e; i++) { const v = bars[k][i]; if (v != null && v > lo - rng0 * 0.35 && v < hi + rng0 * 0.35) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } });
+    const pad = (hi - lo) * 0.07 || 1; lo -= pad; hi += pad;
+    const pw = W - L - R, step = pw / slots;
+    const x = (i) => L + step * (i - st.s + 0.5), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    geo = { W, H, L, R, T, B, step, x, y, lo, hi, s, e, candle, lines };
+    svg.replaceChildren();
+    const clip = svgEl("clipPath", { id: "chClip" }); clip.append(svgEl("rect", { x: L, y: T, width: pw, height: H - T - B }));
+    const defs = svgEl("defs"); defs.append(clip); svg.append(defs);
+    for (let i = 0; i <= 4; i++) {
+      const v = lo + ((hi - lo) * i) / 4, yy = y(v);
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)" }));
+      const tx = svgEl("text", { x: W - R + 6, y: yy + 4 }); tx.textContent = v >= 1000 ? nf(v, 0) : fmtP(v); svg.append(tx);
+    }
+    const vis = e - s, nt = Math.min(NT, vis - 1), seen = new Set();
+    for (let i = 0; i <= nt; i++) {
+      const idx = s + Math.round((i * (vis - 1)) / Math.max(1, nt));
+      if (seen.has(idx)) continue; seen.add(idx);
+      const tx = svgEl("text", { x: Math.max(L, Math.min(W - R, x(idx))), y: H - 8, "text-anchor": i === 0 ? "start" : i === nt ? "end" : "middle" });
+      tx.textContent = chTimeFmt(bars.t[idx], bars, false, W < 600); svg.append(tx);
+    }
+    const g = svgEl("g", { "clip-path": "url(#chClip)" }); svg.append(g);
+    if (candle) {
+      const bw = Math.max(1, Math.min(18, step * 0.66));
+      let up = "", dn = "", wu = "", wd = "";
+      for (let i = s; i < e; i++) {
+        const o = bars.o[i], c = bars.c[i], xx = x(i);
+        const top = y(Math.max(o, c)), bot = y(Math.min(o, c)), hgt = Math.max(1, bot - top);
+        const wick = `M${xx.toFixed(1)} ${y(bars.h[i]).toFixed(1)}V${y(bars.l[i]).toFixed(1)}`;
+        const body = `M${(xx - bw / 2).toFixed(1)} ${top.toFixed(1)}h${bw.toFixed(1)}v${hgt.toFixed(1)}h${(-bw).toFixed(1)}Z`;
+        if (c >= o) { wu += wick; up += body; } else { wd += wick; dn += body; }
+      }
+      g.append(svgEl("path", { d: wu, stroke: "var(--up)", "stroke-width": 1, fill: "none" }), svgEl("path", { d: wd, stroke: "var(--down)", "stroke-width": 1, fill: "none" }),
+        svgEl("path", { d: up, fill: "var(--up)" }), svgEl("path", { d: dn, fill: "var(--down)" }));
+    }
+    [...lines].reverse().forEach(([k, , c]) => {
+      let d = "", pen = false;
+      for (let i = Math.max(0, s - 1); i < Math.min(N, e + 1); i++) { const v = bars[k][i]; if (v == null) { pen = false; continue; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; }
+      if (d) g.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": k === "c" ? 2 : 1.5, "stroke-linejoin": "round", opacity: candle ? 0.9 : 1 }));
+    });
+    // Son fiyat çizgisi ve etiketi
+    const lastC = bars.c[N - 1];
+    if (e === N && lastC > lo && lastC < hi) {
+      const yy = y(lastC), upc = candle ? lastC >= bars.o[N - 1] : true;
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: upc ? "var(--up)" : "var(--down)", "stroke-dasharray": "2 3", opacity: 0.7 }));
+      const tag = svgEl("rect", { x: W - R + 2, y: yy - 9, width: R - 4, height: 18, rx: 4, fill: upc ? "var(--up)" : "var(--down)" });
+      const tx = svgEl("text", { x: W - R + 6, y: yy + 4, class: "lasttag" }); tx.textContent = lastC >= 1000 ? nf(lastC, 0) : fmtP(lastC);
+      svg.append(tag, tx);
+    }
+    if (st.fresh) { svg.classList.add("ch-in"); st.fresh = false; } else svg.classList.remove("ch-in");
+    hover();
+  }
+  const row = (lab, val, c) => { const r = el("div", "row"), sp = el("span", c ? "" : "plain", lab); if (c) sp.style.setProperty("--c", `var(${c})`); r.append(sp, el("b", "num", val)); return r; };
+  function hover() {
+    svg.querySelectorAll(".hv").forEach((n) => n.remove());
+    if (!st.hover || !geo) { tip.hidden = true; return; }
+    const { W, H, L, R, T, B, x, y, s, e, candle, lines } = geo, { px, py } = st.hover;
+    const i = Math.round(st.s + (px - L) / geo.step - 0.5);
+    if (i < s || i >= e) { tip.hidden = true; return; }
+    svg.append(svgEl("line", { class: "hv", x1: x(i), x2: x(i), y1: T, y2: H - B, stroke: "var(--text-3)", "stroke-dasharray": "3 3" }));
+    if (py > T && py < H - B) svg.append(svgEl("line", { class: "hv", x1: L, x2: W - R, y1: py, y2: py, stroke: "var(--text-3)", "stroke-dasharray": "3 3" }));
     tip.replaceChildren(el("div", "muted", chTimeFmt(bars.t[i], bars, true)));
     if (candle) {
       const o = bars.o[i], c = bars.c[i], ch = o ? 100 * (c / o - 1) : 0;
       tip.append(row(t("ch_open"), fmtP(o)), row(t("ch_high"), fmtP(bars.h[i])), row(t("ch_low"), fmtP(bars.l[i])), row(t("close"), fmtP(c)));
       const cr = row("", pct(Math.round(ch * 100) / 100)); cr.lastChild.className = "num " + (ch > 0 ? "up" : ch < 0 ? "down" : "muted"); tip.append(cr);
     }
-    lines.forEach(([k, name, c], j) => {
+    lines.forEach(([k, name, c]) => {
       const v = bars[k][i];
-      dots[j].setAttribute("visibility", v == null || candle ? "hidden" : "visible");
       if (v == null) return;
-      dots[j].setAttribute("cx", x(i)); dots[j].setAttribute("cy", y(v));
+      if (!candle) svg.append(svgEl("circle", { class: "hv", cx: x(i), cy: y(v), r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2 }));
       tip.append(row(name, fmtP(v), c));
     });
     tip.hidden = false;
-    const left = (x(i) / W) * r.width;
+    const r = svg.getBoundingClientRect(), left = (x(i) / W) * r.width;
     tip.style.left = (left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12) + "px";
-  });
-  svg.addEventListener("pointerleave", () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); hairY.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); });
+  }
+  const toSvg = (ev) => { const r = svg.getBoundingClientRect(); return { px: ((ev.clientX - r.left) / r.width) * geo.W, py: ((ev.clientY - r.top) / r.height) * geo.H, r }; };
+  let drag = null;
+  svg.addEventListener("pointerdown", (ev) => {
+    if (!pan || ev.button > 0) return;
+    drag = { x: ev.clientX, s: st.s, e: st.e, id: ev.pointerId, moved: false };
+  }, { signal: ac.signal });
+  svg.addEventListener("pointermove", (ev) => {
+    if (!geo) return;
+    const p = toSvg(ev);
+    if (drag && ev.pointerId === drag.id) {
+      const dx = ev.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) > 4) { drag.moved = true; try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* yok */ } svg.classList.add("dragging"); }
+      if (drag.moved) {
+        const d = (dx / p.r.width) * geo.W / geo.step;
+        st.s = drag.s - d; st.e = drag.e - d; clampView(); st.hover = null; req(); return;
+      }
+    }
+    st.hover = { px: p.px, py: p.py }; hover();
+  }, { signal: ac.signal });
+  const end = () => { drag = null; svg.classList.remove("dragging"); };
+  svg.addEventListener("pointerup", end, { signal: ac.signal });
+  svg.addEventListener("pointercancel", end, { signal: ac.signal });
+  svg.addEventListener("pointerleave", () => { if (!drag) { st.hover = null; hover(); } }, { signal: ac.signal });
+  // Dokunmatik yüzey: iki parmakla yatay kaydırma sola-sağa taşır, sıkıştırma (ctrl+tekerlek) yakınlaştırır.
+  // Düz dikey tekerlek sayfayı kaydırmaya devam eder.
+  svg.addEventListener("wheel", (ev) => {
+    if (!pan || !geo) return;
+    if (ev.ctrlKey || ev.metaKey) {
+      ev.preventDefault();
+      const p = toSvg(ev);
+      zoom(Math.exp(ev.deltaY * 0.01), st.s + (p.px - geo.L) / geo.step);
+    } else if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) {
+      ev.preventDefault();
+      const d = ev.deltaX / geo.step; st.s += d; st.e += d; clampView(); req();
+    }
+  }, { signal: ac.signal, passive: false });
+  st.paint = paint;
+  paint();
+}
+// Canlı fiyat geldiğinde son mum güncellenir; süresi dolduysa yeni mum açılır
+function chartLive(sym, price) {
+  const st = CHART.st;
+  if (!st || !st.bars || st.bars.fallback || !st.a || st.a.symbol !== sym || !(price > 0) || !document.body.contains($("chartWrap"))) return;
+  const b = st.bars, N = b.t.length;
+  if (!b.ms || !b.o) { b.c[N - 1] = price; st.req && st.req(); return; }
+  const now = Date.now(), last = b.t[N - 1];
+  if (now >= last + b.ms && b.src === "binance") {
+    const follow = st.e >= N;
+    b.t.push(last + b.ms * Math.floor((now - last) / b.ms)); b.o.push(b.c[N - 1]); b.h.push(Math.max(b.c[N - 1], price)); b.l.push(Math.min(b.c[N - 1], price)); b.c.push(price);
+    b.ema50.push(b.ema50[N - 1]); b.ema200.push(b.ema200[N - 1]);
+    if (follow) { st.s += 1; st.e += 1; }
+  } else {
+    b.c[N - 1] = price; b.h[N - 1] = Math.max(b.h[N - 1], price); b.l[N - 1] = Math.min(b.l[N - 1], price);
+  }
+  st.req && st.req();
 }
 
 function horizonsGrid(a) {
@@ -938,7 +1130,7 @@ function renderAll() {
   else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
 }
 addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; if (typeof interceptRoute === "function" && interceptRoute(location.hash)) return; route(); });
-let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => CURRENT && drawChart(CURRENT), 150); });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (CHART.st && CHART.st.paint && document.body.contains($("chartWrap"))) CHART.st.paint(); else if (CURRENT) drawChart(CURRENT); }, 150); });
 
 // ---------------------------------------------------------------- açılış
 (function init() {
