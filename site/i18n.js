@@ -2,6 +2,14 @@
 (function (root) {
   "use strict";
   const en = {
+    sec_mywatch: "My watchlist",
+    watch_add: "Add to watchlist",
+    watch_remove: "Remove from watchlist",
+    watch_empty: "Tap ☆ next to any asset's name to add it here. Your list is saved in this browser.",
+    back_btn: "Back",
+    sec_ghwatch: "Added on GitHub (updated hourly)",
+    search_none: "No match for “{q}”. Press Enter to try it as a symbol.",
+    loading_live: "Loading live data…",
     model_p: "Model: {p}% chance of a rise",
     model_hit: "In past tests on data the model had not seen, this signal was right {hit}% of the time ({n} cases); always betting on this direction was right {base}%.",
     model_unrel: "The model leans {sig}, but such signals were not reliable in past tests, so it waits.",
@@ -107,6 +115,14 @@
   };
 
   const tr = {
+    sec_mywatch: "İzleme listem",
+    watch_add: "İzleme listesine ekle",
+    watch_remove: "İzleme listesinden çıkar",
+    watch_empty: "Bir varlığın adının yanındaki ☆ işaretine basarak buraya ekleyebilirsin. Liste bu tarayıcıda saklanır.",
+    back_btn: "Geri",
+    sec_ghwatch: "GitHub'dan eklenenler (saatlik güncellenir)",
+    search_none: "“{q}” için eşleşme yok. Sembol olarak denemek için Enter'a bas.",
+    loading_live: "Canlı veri yükleniyor…",
     model_p: "Model: yükselme olasılığı %{p}",
     model_hit: "Modelin görmediği verilerle yapılan geçmiş testlerde bu sinyal %{hit} oranında tuttu ({n} durum); hep bu yöne oynamak %{base} tutardı.",
     model_unrel: "Model {sig} yönüne eğilimli ama bu tür sinyaller geçmiş testlerde güvenilir çıkmadı, bu yüzden bekliyor.",
@@ -212,6 +228,14 @@
   };
 
   const es = {
+    sec_mywatch: "Mi lista",
+    watch_add: "Añadir a mi lista",
+    watch_remove: "Quitar de mi lista",
+    watch_empty: "Pulsa ☆ junto al nombre de cualquier activo para añadirlo aquí. La lista se guarda en este navegador.",
+    back_btn: "Atrás",
+    sec_ghwatch: "Añadidos en GitHub (cada hora)",
+    search_none: "Sin resultados para «{q}». Pulsa Intro para probarlo como símbolo.",
+    loading_live: "Cargando datos en vivo…",
     model_p: "Modelo: {p} % de probabilidad de subida",
     model_hit: "En pruebas pasadas con datos que el modelo no había visto, esta señal acertó el {hit} % de las veces ({n} casos); apostar siempre en esta dirección acertaba el {base} %.",
     model_unrel: "El modelo se inclina hacia {sig}, pero estas señales no fueron fiables en las pruebas, así que espera.",
@@ -317,6 +341,14 @@
   };
 
   const de = {
+    sec_mywatch: "Meine Watchlist",
+    watch_add: "Zur Watchlist hinzufügen",
+    watch_remove: "Aus der Watchlist entfernen",
+    watch_empty: "Tippe auf ☆ neben dem Namen eines Werts, um ihn hier hinzuzufügen. Die Liste wird in diesem Browser gespeichert.",
+    back_btn: "Zurück",
+    sec_ghwatch: "Auf GitHub hinzugefügt (stündlich)",
+    search_none: "Kein Treffer für „{q}“. Enter drücken, um es als Symbol zu versuchen.",
+    loading_live: "Live-Daten werden geladen…",
     model_p: "Modell: {p} % Wahrscheinlichkeit für einen Anstieg",
     model_hit: "In früheren Tests mit Daten, die das Modell nicht kannte, lag dieses Signal in {hit} % der Fälle richtig ({n} Fälle); immer auf diese Richtung zu setzen ergab {base} %.",
     model_unrel: "Das Modell tendiert zu {sig}, aber solche Signale waren in früheren Tests nicht verlässlich, daher wartet es.",
@@ -422,6 +454,14 @@
   };
 
   const fr = {
+    sec_mywatch: "Ma liste",
+    watch_add: "Ajouter à ma liste",
+    watch_remove: "Retirer de ma liste",
+    watch_empty: "Touchez ☆ à côté du nom d'un actif pour l'ajouter ici. La liste est enregistrée dans ce navigateur.",
+    back_btn: "Retour",
+    sec_ghwatch: "Ajoutés sur GitHub (toutes les heures)",
+    search_none: "Aucun résultat pour « {q} ». Appuyez sur Entrée pour l'essayer comme symbole.",
+    loading_live: "Chargement des données en direct…",
     model_p: "Modèle : {p} % de probabilité de hausse",
     model_hit: "Lors de tests passés sur des données que le modèle n'avait pas vues, ce signal a été juste {hit} % du temps ({n} cas) ; parier toujours sur cette direction donnait {base} %.",
     model_unrel: "Le modèle penche vers {sig}, mais ces signaux n'ont pas été fiables lors des tests, il attend donc.",
@@ -527,6 +567,14 @@
   };
 
   const it = {
+    sec_mywatch: "La mia lista",
+    watch_add: "Aggiungi alla lista",
+    watch_remove: "Rimuovi dalla lista",
+    watch_empty: "Tocca ☆ accanto al nome di un asset per aggiungerlo qui. La lista è salvata in questo browser.",
+    back_btn: "Indietro",
+    sec_ghwatch: "Aggiunti su GitHub (ogni ora)",
+    search_none: "Nessun risultato per «{q}». Premi Invio per provarlo come simbolo.",
+    loading_live: "Caricamento dati in tempo reale…",
     model_p: "Modello: {p}% di probabilità di rialzo",
     model_hit: "Nei test passati su dati che il modello non aveva visto, questo segnale è stato corretto il {hit}% delle volte ({n} casi); puntare sempre su questa direzione dava il {base}%.",
     model_unrel: "Il modello propende per {sig}, ma questi segnali non sono stati affidabili nei test, quindi attende.",
@@ -632,6 +680,14 @@
   };
 
   const zh = {
+    sec_mywatch: "我的自选",
+    watch_add: "加入自选",
+    watch_remove: "移出自选",
+    watch_empty: "点击任一资产名称旁的 ☆ 即可加入这里。列表保存在此浏览器中。",
+    back_btn: "返回",
+    sec_ghwatch: "通过 GitHub 添加（每小时更新）",
+    search_none: "没有与“{q}”匹配的结果。按回车键将其作为代码尝试。",
+    loading_live: "正在加载实时数据…",
     model_p: "模型：上涨概率 {p}%",
     model_hit: "在模型未见过的数据上进行的历史测试中，该信号的准确率为 {hit}%（{n} 次）；始终押注这一方向的准确率为 {base}%。",
     model_unrel: "模型倾向于{sig}，但此类信号在历史测试中不可靠，因此观望。",

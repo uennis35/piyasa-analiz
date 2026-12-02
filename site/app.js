@@ -122,6 +122,7 @@ function renderChromeText() {
   $("go").textContent = t("analyze");
   $("hint").replaceChildren(...rich("hint", {}, { link: link(t("add_github"), REQ) }));
   $("disclaimer").textContent = t("disclaimer");
+  if (typeof trackNav === "function") trackNav();
   $("updated").textContent = LATEST ? t("updated", { time: time(LATEST.generated_at) }) : "";
   const fg = $("fg"); fg.replaceChildren();
   fg.title = t("fg_title");
@@ -146,6 +147,7 @@ function renderChromeText() {
 // ---------------------------------------------------------------- ana ekran
 function renderHome() {
   const v = $("view"); v.replaceChildren();
+  if (typeof myWatchPanel === "function") v.append(myWatchPanel());
   if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
   // en güçlü 5 alım / 5 satım
   const p = el("section", "panel"), head = el("div", "panel-head");
@@ -169,7 +171,7 @@ function renderHome() {
   for (const sec of SECTIONS) {
     const list = LATEST.sections[sec] || [];
     if (!list.length) continue;
-    const h = el("div", "sec"); h.append(el("h2", "", t("sec_" + sec)));
+    const h = el("div", "sec"); h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)));
     v.append(h);
     if (sec === "fx" && LATEST.fx) v.append(fxPanel(LATEST.fx));
     const cards = el("div", "cards");
@@ -316,6 +318,7 @@ function renderAsset(a) {
   const head = el("div", "ahead"), left = el("div");
   const h = el("h2", "", a.name); h.style.fontSize = "22px";
   if (a.live) h.append(el("span", "badge", t("live")));
+  if (typeof starButton === "function") h.append(starButton(a));
   left.append(h, el("div", "muted", a.symbol + (a.group ? " · " + t("g_" + a.group) : "")));
   const right = el("div"), price = el("span", "price num", fmtP(a.price) + " ");
   price.append(el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)));
@@ -583,8 +586,9 @@ function say(...parts) { $("searchMsg").replaceChildren(...parts); }
 const keep = (sym) => rich("s_keep", { sym }, { link: link(t("add_github"), REQ) });
 function showLive(a, ...msg) {
   enrich(a);
-  LIVE.push(a);
   say(...msg);
+  if (typeof goLive === "function") { goLive(a); return; }
+  LIVE.push(a);
   location.hash = "#/live/" + (LIVE.length - 1);
 }
 function findKnown(Q) {
@@ -599,6 +603,11 @@ $("search").addEventListener("submit", async (e) => {
   const Q = q.toUpperCase();
   const known = findKnown(Q);
   if (known) { say(); location.hash = "#/a/" + known.file; return; }
+  if (typeof bestMatch === "function") {  // ada göre arama: "bitcoin", "take-two interactive"
+    await loadDir();
+    const best = bestMatch(q);
+    if (best) { say(); openItem(best); return; }
+  }
   $("go").disabled = true;
   say(t("s_analyzing", { q: Q }));
   try { await lookup(q); } finally { $("go").disabled = false; }
@@ -637,6 +646,7 @@ function route() {
     const file = decodeURIComponent(m[1]);
     if (CURRENT && CURRENT.file === file) renderAsset(CURRENT); else openAsset(file);
   } else if ((m = h.match(/^#\/live\/(\d+)$/)) && LIVE[+m[1]]) { CURRENT = LIVE[+m[1]]; renderAsset(CURRENT); }
+  else if ((m = h.match(/^#\/s\/(.+)$/))) openSymbol(decodeURIComponent(m[1]));
   else { CURRENT = null; renderHome(); }
   window.scrollTo(0, 0);
 }

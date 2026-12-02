@@ -1,6 +1,6 @@
 /* Uygulama kabuğu çevrimdışı açılsın; veriler her zaman önce ağdan (yoksa son kaydedilen). */
-const VERSION = "pa-v1";
-const SHELL = ["./", "index.html", "app.js", "analiz.js", "i18n.js", "manifest.webmanifest", "icon.svg", "icon-192.png"];
+const VERSION = "pa-v2";
+const SHELL = ["./", "index.html", "app.js", "analiz.js", "i18n.js", "extras.js", "manifest.webmanifest", "icon.svg", "icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

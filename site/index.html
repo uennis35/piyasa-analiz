@@ -60,6 +60,18 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .search input:focus { outline: 2px solid var(--s1); outline-offset: -1px; }
 .hint { margin: 0 0 14px; }
 #searchMsg:empty { display: none; }
+.search { position: relative; }
+.suggest { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 360px; overflow-y: auto; }
+.suggest li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.suggest li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest li .muted { white-space: nowrap; }
+.suggest li.on, .suggest li:hover { background: var(--bg); }
+.star { font: inherit; font-size: 22px; line-height: 1; color: var(--text-3); background: none; border: 0; padding: 0 4px; margin-left: 6px; cursor: pointer; vertical-align: middle; }
+.star.on { color: #e0a100; }
+.wcard { position: relative; }
+.wx { position: absolute; top: 6px; right: 6px; font-size: 12px; color: var(--text-3); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; cursor: pointer; }
+.wcard .card .top { padding-right: 26px; }
+.brandrow { display: flex; align-items: center; gap: 10px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
 .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
@@ -145,7 +157,7 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
 <body>
 <main>
   <header class="topbar">
-    <div class="brand"><h1><a href="#/" id="t_title">Market Analysis</a></h1><span class="muted" id="t_subtitle"></span></div>
+    <div class="brandrow"><button class="btn" id="backBtn" type="button" hidden>←</button><div class="brand"><h1><a href="#/" id="t_title">Market Analysis</a></h1><span class="muted" id="t_subtitle"></span></div></div>
     <div class="tools">
       <div class="fg" id="fg" aria-live="polite"></div>
       <select id="lang" aria-label="Language"></select>
@@ -155,6 +167,7 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
   <form class="search" id="search" role="search">
     <input id="q" autocomplete="off" autocapitalize="characters" aria-label="Symbol">
     <button class="btn primary" id="go"></button>
+    <ul id="suggest" class="suggest" role="listbox" hidden></ul>
   </form>
   <p class="muted hint" id="hint"></p>
   <div id="searchMsg" class="banner" aria-live="polite"></div>
@@ -166,6 +179,7 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
 <script src="i18n.js"></script>
 <script src="analiz.js"></script>
 <script src="app.js"></script>
+<script src="extras.js"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
