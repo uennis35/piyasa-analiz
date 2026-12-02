@@ -49,13 +49,45 @@ h2 { font-size: 17px; margin: 0; }
 h3 { font-size: 14px; margin: 0 0 6px; color: var(--text-2); font-weight: 600; }
 .muted { color: var(--text-3); font-size: 13px; }
 .num { font-variant-numeric: tabular-nums; }
-.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.topbar { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-bottom: 14px; }
 .brand { display: flex; flex-direction: column; }
 .brand a { color: inherit; text-decoration: none; display: inline-block; line-height: 0; }
 .logo { display: block; height: 34px; width: auto; aspect-ratio: 1054 / 130; max-width: 62vw; color: var(--text); }
-.tagline { margin-top: 5px; font-size: 13px; color: var(--text-2); letter-spacing: 0.01em; }
+.tagline { font-size: 13px; color: var(--text-2); letter-spacing: 0.01em; }
+/* Üstte sabit logo şeridi: yukarısı koyu, aşağı doğru şeffaf */
+.logobar { position: sticky; top: 0; z-index: 35; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+  padding: 12px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-right)) 28px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-left));
+  margin-bottom: -16px; background: linear-gradient(to bottom, #0b0b0b 0%, rgba(11, 11, 11, .94) 48%, rgba(11, 11, 11, 0) 100%); pointer-events: none; }
+.logobar > * { pointer-events: auto; }
+.lb-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lb-logo { margin: 0; display: flex; justify-content: center; }
+.lb-logo a { display: inline-block; line-height: 0; }
+.logobar .logo { color: #fff; }
+.logobar .btn { background: rgba(255, 255, 255, .08); color: #f4f4f2; border-color: rgba(255, 255, 255, .24); }
+.logobar .btn:hover { background: rgba(255, 255, 255, .18); }
+@media (max-width: 520px) { .logobar .logo { height: 22px; } .bl { display: none; } }
+/* Bölümler: üstüne gelince vurgulanır ve hafifçe büyür */
+.card, .plist a, .guidebtn { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background-color .18s ease; }
+.card:hover, .card:focus-visible { transform: translateY(-2px) scale(1.025); box-shadow: 0 10px 28px rgba(0, 0, 0, .13); border-color: var(--text-3); }
+.plist a { border-radius: 8px; }
+.plist a:hover, .plist a:focus-visible { transform: scale(1.02); background: var(--bg); box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }
+/* O harfi geçişi */
+.ozoom { position: fixed; left: 0; top: 0; width: 130px; height: 130px; transform-origin: 0 0; pointer-events: none; z-index: 36; color: var(--text); will-change: transform; }
+.ozoom.frame { z-index: 30; }
+.ozoom svg { display: block; width: 130px; height: 130px; overflow: visible; }
+/* Kılavuz: tek satırlık düğme + pencere */
+.guidebtn { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 14px; padding: 7px 14px; border-radius: 999px; font-weight: 600; }
+.guidebtn:hover { transform: scale(1.03); border-color: var(--text-3); }
+.guide-dlg { max-width: min(560px, 92vw); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; background: var(--surface); color: var(--text); }
+.guide-dlg::backdrop { background: rgba(0, 0, 0, .45); }
+.guide-dlg h2 { font-size: 17px; margin: 0 0 10px; padding-right: 32px; }
+.guide-dlg .x { position: absolute; top: 12px; right: 12px; }
+.guide-dlg ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--text-2); }
+.guide-dlg b { color: var(--text); }
+.guide-dlg p { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .card, .plist a, .guidebtn { transition: none; } .card:hover, .plist a:hover { transform: none; } }
 @media (max-width: 520px) { .logo { height: 26px; } .tagline { font-size: 12px; } }
-.tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .fg { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .fgchip { display: flex; align-items: center; gap: 6px; font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; white-space: nowrap; }
 .fgchip b { font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -197,9 +229,10 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
 </style>
 </head>
 <body>
+<div class="logobar" id="logobar"><div class="lb-side"><button class="btn menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="btn" id="backBtn" type="button" hidden>←</button></div><h1 class="lb-logo"><a href="#/" id="t_title" aria-label="Worthvvhile"><svg class="logo" viewBox="0 0 1054 130" role="img" aria-label="Worthvvhile"><path fill="currentColor" d="M34 129C34 128 27 99 17 65C8 31 0 2 0 1C0 0 3 0 14 0C27 0 29 0 29 2C30 3 34 20 40 40C45 59 49 76 49 76C50 76 53 64 57 49C61 34 65 21 65 20C66 18 68 18 78 18C84 18 89 18 89 19C90 19 93 31 97 46C101 61 104 73 105 74C105 75 109 63 116 38L126 0 140 0L155 0 138 61C129 94 122 123 121 126L120 130 105 130L90 130 84 105C80 92 77 81 77 81C77 82 66 123 65 127L64 130 49 130C39 130 35 130 34 129ZM204 128C183 124 164 108 156 89C147 65 153 37 171 19C206 -16 264 -1 279 46C282 56 282 73 280 82C270 115 236 136 204 128ZM291 65L291 0 312 -0C335 -0 340 1 349 5C365 13 374 28 374 46C375 60 369 74 358 82C355 84 353 86 353 86C353 86 359 96 366 107C373 118 379 128 379 129C380 130 377 130 364 130L347 130 336 112C326 96 324 93 321 93L319 93 319 112L319 130 305 130L291 130 291 65ZM405 79L405 28 391 28L377 28 377 14L377 0 418 0L460 0 460 14L460 28 446 28L433 28 433 79L432 130 419 130L405 130 405 79ZM470 65L470 0 484 0L498 0 498 26L498 51 516 51L535 51 535 26L535 0 549 -0L563 -0 563 65L562 130 549 130L535 130 535 104L535 79 516 79L498 79 498 104L498 130 484 130L470 130 470 65ZM604 129C603 128 596 100 586 66C577 31 570 3 569 2C569 0 570 0 583 0C591 0 598 0 598 0C598 1 618 75 618 76C618 76 623 59 628 39C634 19 639 2 639 1C639 0 644 0 654 0L668 0 651 63C642 97 634 126 634 128C633 130 633 130 618 130C608 130 604 130 604 129ZM706 129C705 128 698 99 688 65C679 31 672 2 671 1C671 0 674 0 685 0C698 0 700 0 700 2C701 3 705 20 710 40C716 59 720 76 720 76C721 76 725 61 729 43C734 25 739 8 740 5L741 -0 756 -0C767 -0 770 0 770 1C769 2 762 30 753 63C744 96 736 125 736 127L735 130 720 130C710 130 706 130 706 129ZM776 65L776 0 790 0L804 0 804 26L804 51 822 51L841 51 841 26L841 0 855 0L869 0 869 65L869 130 855 130L841 130 841 104L841 79 822 79L804 79 804 104L804 130 790 130L776 130 776 65ZM879 129C878 129 878 100 878 64L878 0 892 0L906 0 906 65L906 130 893 130C885 130 879 130 879 129ZM916 129C915 129 915 100 915 64L915 0 929 0L943 0 943 51L943 102 962 102L980 102 980 116L980 130 948 130C931 130 916 130 916 129ZM990 65L990 0 1022 0L1054 0 1054 14L1054 28 1036 28L1018 28 1018 40L1018 51 1036 51L1054 51 1054 65L1054 79 1036 79L1018 79 1018 90L1018 102 1036 102L1054 102 1054 116L1054 130 1022 130L990 130 990 65ZM232 98C261 85 261 45 232 31C224 27 210 27 201 31C178 42 173 73 191 91C202 102 218 105 232 98ZM336 63C346 58 350 46 344 36C340 30 335 28 326 28L319 28 319 46L319 65 325 65C329 65 333 64 336 63Z"/></svg></a></h1><div class="lb-side"></div></div>
 <main>
   <header class="topbar">
-    <div class="brandrow"><button class="btn menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="btn" id="backBtn" type="button" hidden>←</button><div class="brand"><h1><a href="#/" id="t_title" aria-label="Worthvvhile"><svg class="logo" viewBox="0 0 1054 130" role="img" aria-label="Worthvvhile"><path fill="currentColor" d="M34 129C34 128 27 99 17 65C8 31 0 2 0 1C0 0 3 0 14 0C27 0 29 0 29 2C30 3 34 20 40 40C45 59 49 76 49 76C50 76 53 64 57 49C61 34 65 21 65 20C66 18 68 18 78 18C84 18 89 18 89 19C90 19 93 31 97 46C101 61 104 73 105 74C105 75 109 63 116 38L126 0 140 0L155 0 138 61C129 94 122 123 121 126L120 130 105 130L90 130 84 105C80 92 77 81 77 81C77 82 66 123 65 127L64 130 49 130C39 130 35 130 34 129ZM204 128C183 124 164 108 156 89C147 65 153 37 171 19C206 -16 264 -1 279 46C282 56 282 73 280 82C270 115 236 136 204 128ZM291 65L291 0 312 -0C335 -0 340 1 349 5C365 13 374 28 374 46C375 60 369 74 358 82C355 84 353 86 353 86C353 86 359 96 366 107C373 118 379 128 379 129C380 130 377 130 364 130L347 130 336 112C326 96 324 93 321 93L319 93 319 112L319 130 305 130L291 130 291 65ZM405 79L405 28 391 28L377 28 377 14L377 0 418 0L460 0 460 14L460 28 446 28L433 28 433 79L432 130 419 130L405 130 405 79ZM470 65L470 0 484 0L498 0 498 26L498 51 516 51L535 51 535 26L535 0 549 -0L563 -0 563 65L562 130 549 130L535 130 535 104L535 79 516 79L498 79 498 104L498 130 484 130L470 130 470 65ZM604 129C603 128 596 100 586 66C577 31 570 3 569 2C569 0 570 0 583 0C591 0 598 0 598 0C598 1 618 75 618 76C618 76 623 59 628 39C634 19 639 2 639 1C639 0 644 0 654 0L668 0 651 63C642 97 634 126 634 128C633 130 633 130 618 130C608 130 604 130 604 129ZM706 129C705 128 698 99 688 65C679 31 672 2 671 1C671 0 674 0 685 0C698 0 700 0 700 2C701 3 705 20 710 40C716 59 720 76 720 76C721 76 725 61 729 43C734 25 739 8 740 5L741 -0 756 -0C767 -0 770 0 770 1C769 2 762 30 753 63C744 96 736 125 736 127L735 130 720 130C710 130 706 130 706 129ZM776 65L776 0 790 0L804 0 804 26L804 51 822 51L841 51 841 26L841 0 855 0L869 0 869 65L869 130 855 130L841 130 841 104L841 79 822 79L804 79 804 104L804 130 790 130L776 130 776 65ZM879 129C878 129 878 100 878 64L878 0 892 0L906 0 906 65L906 130 893 130C885 130 879 130 879 129ZM916 129C915 129 915 100 915 64L915 0 929 0L943 0 943 51L943 102 962 102L980 102 980 116L980 130 948 130C931 130 916 130 916 129ZM990 65L990 0 1022 0L1054 0 1054 14L1054 28 1036 28L1018 28 1018 40L1018 51 1036 51L1054 51 1054 65L1054 79 1036 79L1018 79 1018 90L1018 102 1036 102L1054 102 1054 116L1054 130 1022 130L990 130 990 65ZM232 98C261 85 261 45 232 31C224 27 210 27 201 31C178 42 173 73 191 91C202 102 218 105 232 98ZM336 63C346 58 350 46 344 36C340 30 335 28 326 28L319 28 319 46L319 65 325 65C329 65 333 64 336 63Z"/></svg></a></h1><span class="tagline" id="t_subtitle">worthvvhile - value your time, all in one place.</span></div></div>
+    <span class="tagline" id="t_subtitle">worthvvhile - value your time, all in one place.</span>
     <div class="tools">
       <div class="fg" id="fg" aria-live="polite"></div>
       <select id="lang" aria-label="Language"></select>

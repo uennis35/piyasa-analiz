@@ -207,15 +207,20 @@ function boldText(text) {
   return f;
 }
 function guidePanel() {
-  const d = el("details", "panel guide");
-  d.open = store.get("guide") !== "closed";
-  const s = el("summary"); s.append(el("span", "", "ⓘ " + t("guide_title")));
-  d.append(s);
+  const b = el("button", "btn guidebtn", "ⓘ " + t("guide_title")); b.type = "button";
+  b.onclick = openGuide;
+  return b;
+}
+function openGuide() {
+  const d = el("dialog", "guide-dlg");
+  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => d.close();
   const ul = el("ul");
   for (const k of ["guide_price", "guide_signal", "guide_prob", "guide_strength", "guide_fg", "guide_use"]) { const li = el("li"); li.append(boldText(t(k, { L: t("sig_long"), S: t("sig_short"), W: t("sig_wait") }))); ul.append(li); }
-  d.append(ul, el("p", "muted", t("guide_note")));
-  d.ontoggle = () => store.set("guide", d.open ? "open" : "closed");
-  return d;
+  d.append(x, el("h2", "", t("guide_title")), ul, el("p", "muted", t("guide_note")));
+  d.addEventListener("click", (e) => { if (e.target === d) d.close(); });  // dışına tıklayınca kapanır
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
 }
 // Kartlardaki vade satırları: başlık + olasılık (üstüne gelince açıklama)
 function miniHead() { const r = el("div", "mhead"); r.append(el("span", "", ""), el("span", "", t("chance_up"))); return r; }

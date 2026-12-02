@@ -248,7 +248,7 @@ function trackNav() {
   if (NAV_BACK) NAV_BACK = false;
   else if (NAV[NAV.length - 1] !== h) NAV.push(h);
   const b = $("backBtn");
-  if (b) { b.hidden = h === "#/" || h === ""; b.textContent = "← " + t("back_btn"); b.title = t("back_btn"); }
+  if (b) { b.hidden = h === "#/" || h === ""; b.replaceChildren("←", el("span", "bl", " " + t("back_btn"))); b.title = t("back_btn"); }
 }
 (function setupBack() {
   const b = $("backBtn");
@@ -298,4 +298,76 @@ function setMenu(open) {
   $("drawerClose").onclick = () => { setMenu(false); $("menuBtn").focus(); };
   $("scrim").onclick = () => setMenu(false);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("drawer").hidden) { setMenu(false); $("menuBtn").focus(); } });
+})();
+
+// ---------------------------------------------------------------- O harfi geçişi
+// Tıklanan bölüm, logodaki O harfinin içinde açılır: O önce küçülüp ortaya gelir, sonra büyüyerek ekranı
+// kaplar; delik ekranı doldurur, halkanın kenarları ekranın iki yanında ( ) gibi ince kalır.
+const O_PATH = "M204 128C183 124 164 108 156 89C147 65 153 37 171 19C206 -16 264 -1 279 46C282 56 282 73 280 82C270 115 236 136 204 128ZM232 98C261 85 261 45 232 31C224 27 210 27 201 31C178 42 173 73 191 91C202 102 218 105 232 98Z";
+const O_HOLE = { cx: 64.9, cy: 64.9, r: 36.8 };  // deliğin merkezi ve yarıçapı (130 birimlik kutuda)
+let OZ = null, OZ_BUSY = false;
+const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function oFrameTransform() {
+  const w = innerWidth, h = innerHeight;
+  const sx = (w / 2 + 1) / O_HOLE.r, sy = (h * 2) / O_HOLE.r;
+  return { sx, sy, tx: w / 2 - O_HOLE.cx * sx, ty: h / 2 - O_HOLE.cy * sy };
+}
+const mtx = (m) => `matrix(${m.sx}, 0, 0, ${m.sy}, ${m.tx}, ${m.ty})`;
+function removeOFrame(fade) {
+  const o = OZ; OZ = null;
+  if (!o) return;
+  if (!fade || reduceMotion()) { o.remove(); return; }
+  o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease" }).onfinish = () => o.remove();
+}
+async function oZoom(href) {
+  if (OZ_BUSY) return;
+  const logo = document.querySelector(".logobar .logo");
+  if (reduceMotion() || !logo || !Element.prototype.animate) { location.hash = href; return; }
+  OZ_BUSY = true;
+  removeOFrame(false);
+  const view = $("view");
+  const L = logo.getBoundingClientRect(), s0 = L.height / 130, w = innerWidth, h = innerHeight;
+  const o = el("div", "ozoom");
+  o.innerHTML = '<svg viewBox="152 0 130 130" aria-hidden="true"><path fill="currentColor" d="' + O_PATH + '"/></svg>';
+  document.body.append(o);
+  const ink = getComputedStyle(o).color;
+  const k0 = { sx: s0, sy: s0, tx: L.left + (152 / 1054) * L.width, ty: L.top };  // logodaki O harfinin yeri
+  const s1 = s0 * 0.72;
+  const k1 = { sx: s1, sy: s1, tx: w / 2 - O_HOLE.cx * s1, ty: h / 2 - O_HOLE.cy * s1 };
+  const k2 = oFrameTransform();
+  // 1) küçülüp ortaya gel (eski içerik söner)
+  view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
+  await o.animate([{ transform: mtx(k0), color: "#ffffff" }, { transform: mtx(k1), color: ink }],
+    { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
+  // 2) yeni bölüm açılır ve yalnızca O'nun deliğinden görünür
+  OZ_BUSY = "nav";
+  location.hash = href;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  view.getAnimations().forEach((a) => a.cancel());
+  const V = view.getBoundingClientRect();
+  const cx = w / 2 - V.left, cy = h / 2 - V.top;
+  const ell = (rx, ry) => `ellipse(${rx}px ${ry}px at ${cx}px ${cy}px)`;
+  const opts = { duration: 620, easing: "cubic-bezier(.7, 0, .2, 1)", fill: "forwards" };
+  const clip = view.animate([{ clipPath: ell(O_HOLE.r * s1, O_HOLE.r * s1) }, { clipPath: ell(O_HOLE.r * k2.sx, O_HOLE.r * k2.sy) }], opts);
+  await o.animate([{ transform: mtx(k1), color: ink }, { transform: mtx(k2), color: ink }], opts).finished;
+  clip.cancel();
+  o.getAnimations().forEach((a) => a.cancel());
+  o.style.transform = mtx(oFrameTransform());
+  o.classList.add("frame");
+  OZ = o; OZ_BUSY = false;
+}
+(function setupOZoom() {
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/']");
+    if (!a || !(a.closest("#view") || a.closest("#drawer"))) return;
+    const href = a.getAttribute("href");
+    if (href === location.hash) return;
+    e.preventDefault();
+    if (a.closest("#drawer")) setMenu(false);
+    oZoom(href);
+  });
+  // Başka yoldan (geri, arama, ana sayfa) gidilince çerçeve kaybolur
+  addEventListener("hashchange", () => { if (OZ_BUSY !== "nav") removeOFrame(true); });
+  addEventListener("resize", () => { if (OZ) OZ.style.transform = mtx(oFrameTransform()); });
 })();
