@@ -171,7 +171,7 @@ function renderHome() {
   for (const sec of SECTIONS) {
     const list = LATEST.sections[sec] || [];
     if (!list.length) continue;
-    const h = el("div", "sec"); h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)));
+    const h = el("div", "sec"); h.id = "sec-" + sec; h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)));
     v.append(h);
     if (sec === "fx" && LATEST.fx) v.append(fxPanel(LATEST.fx));
     const cards = el("div", "cards");

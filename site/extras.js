@@ -243,6 +243,7 @@ function pumpLive() {
 const NAV = [];
 let NAV_BACK = false;
 function trackNav() {
+  menuText();
   const h = location.hash || "#/";
   if (NAV_BACK) NAV_BACK = false;
   else if (NAV[NAV.length - 1] !== h) NAV.push(h);
@@ -261,4 +262,52 @@ function trackNav() {
   };
   addEventListener("hashchange", trackNav);
   trackNav();
+})();
+
+// ---------------------------------------------------------------- kategoriler menüsü (☰)
+function menuText() {
+  const btn = $("menuBtn"), list = $("drawerList");
+  if (!btn || !list) return;
+  btn.title = t("menu_open"); btn.setAttribute("aria-label", t("menu_open"));
+  $("drawerTitle").textContent = t("menu_title");
+  $("drawerClose").setAttribute("aria-label", t("menu_close"));
+  list.replaceChildren();
+  for (const sec of ["crypto", "us", "bist", "commodities", "fx"]) {
+    const li = el("li"), a = el("a", "", t("sec_" + sec));
+    a.href = "#/"; a.onclick = (e) => { e.preventDefault(); goSection(sec); };
+    li.append(a); list.append(li);
+  }
+}
+function setMenu(open) {
+  const d = $("drawer"), s = $("scrim"), btn = $("menuBtn");
+  btn.setAttribute("aria-expanded", open);
+  if (open) {
+    d.hidden = s.hidden = false;
+    requestAnimationFrame(() => { d.classList.add("on"); s.classList.add("on"); });
+    const first = d.querySelector("li a"); if (first) first.focus();
+  } else {
+    d.classList.remove("on"); s.classList.remove("on");
+    setTimeout(() => { if (!d.classList.contains("on")) d.hidden = s.hidden = true; }, 230);
+  }
+}
+function goSection(sec) {
+  setMenu(false);
+  const jump = () => {
+    const h = document.getElementById("sec-" + sec);
+    if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); return true; }
+    return false;
+  };
+  if ((location.hash || "#/") === "#/" && jump()) return;
+  location.hash = "#/";
+  let n = 0;
+  const tryJump = () => { if (!jump() && ++n < 40) setTimeout(tryJump, 100); };
+  setTimeout(tryJump, 50);
+}
+(function setupMenu() {
+  if (!$("menuBtn")) return;
+  menuText();
+  $("menuBtn").onclick = () => setMenu($("drawer").hidden);
+  $("drawerClose").onclick = () => { setMenu(false); $("menuBtn").focus(); };
+  $("scrim").onclick = () => setMenu(false);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("drawer").hidden) { setMenu(false); $("menuBtn").focus(); } });
 })();
