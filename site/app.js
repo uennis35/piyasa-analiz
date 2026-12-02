@@ -196,7 +196,7 @@ function renderMarket(sec) {
 }
 function sigWithPill(score, sig, edge, pick) {
   const s = el("span");
-  if (edge != null && pick === "lean") { s.append(pill(sig), el("span", "muted num", " " + sgn(Math.round(edge * 10) / 10))); s.title = t("lean_tip", { v: sgn(Math.round(edge * 10) / 10) }); }
+  if (edge != null && pick === "lean") { s.append(el("span", "pill wait", t("candidate")), el("span", "muted num", " " + sgn(Math.round(edge * 10) / 10))); s.title = t("lean_tip", { v: sgn(Math.round(edge * 10) / 10) }); }
   else if (edge != null) { s.append(pill(sig), el("span", "muted num", " " + nf(Math.abs(edge), 1))); s.title = t("strength_long", { v: nf(Math.abs(edge), 1) }); }
   else s.append(pill(sig), el("span", "muted num", " " + sgn(score)));
   return s;
