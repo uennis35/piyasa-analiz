@@ -112,8 +112,7 @@ function setupChrome() {
 }
 function renderChromeText() {
   document.documentElement.lang = I18N.lang;
-  $("t_title").textContent = t("title");
-  $("t_subtitle").textContent = t("subtitle");
+  $("t_title").title = t("subtitle");  // logo görsel; kapsam bilgisi ipucu olarak
   const dark = document.documentElement.dataset.theme === "dark";
   $("theme").textContent = dark ? "☀ " + t("theme_light") : "☾ " + t("theme_dark");
   $("theme").setAttribute("aria-pressed", dark);

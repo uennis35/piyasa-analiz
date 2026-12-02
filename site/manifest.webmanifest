@@ -1,7 +1,7 @@
 {
-  "name": "Market Analysis",
-  "short_name": "Markets",
-  "description": "Crypto, US stocks, BIST, commodities and FX: technical + news analysis with a model tested on past data.",
+  "name": "Worthvvhile",
+  "short_name": "Worthvvhile",
+  "description": "worthvvhile - value your time, all in one place. Crypto, US stocks, BIST, commodities and FX: technical + news analysis with a model tested on past data.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
