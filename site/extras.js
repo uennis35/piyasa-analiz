@@ -134,7 +134,8 @@ async function liveData(sym) {
   if (!a && Analiz.hasBridge()) { try { a = await Analiz.analyzeStock(sym); } catch (e) { err = e; } }
   if (!a) throw err || new Error("no_bridge");
   const d = DIR && DIR.find((x) => x.s === sym);
-  if (d && (a.source === "binance" || !a.name || a.name === a.symbol)) a.name = d.n;
+  if (d) a.name = d.n;  // rehberdeki tam ad (Yahoo kısa adları kesik gelebilir)
+  a.name = String(a.name || sym).replace(/[\s,.;:-]+$/, "");
   a.watchKey = isCryptoSym(sym) ? cryptoKey(sym) : sym;
   enrich(a);
   LIVEC[sym] = { at: Date.now(), a };
@@ -205,7 +206,7 @@ function myWatchPanel() {
     x.onclick = (e) => { e.preventDefault(); toggleWatch(it.s, it.n); wrap.remove(); if (!getWatch().length) renderHome(); };
     if (known) { wrap.append(card(known), x); cards.append(wrap); continue; }
     const c = el("a", "card"); c.href = "#/s/" + encodeURIComponent(it.s);
-    const top = el("div", "top"); top.append(el("strong", "", it.n));
+    const top = el("div", "top"); top.append(el("strong", "", String(it.n || it.s).replace(/[\s,.;:-]+$/, "")));
     const price = el("div", "price num", "…"), info = el("div", "minis muted", t("loading_live"));
     c.append(top, el("div", "muted", it.s), price, info);
     wrap.append(c, x); cards.append(wrap);
