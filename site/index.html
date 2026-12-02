@@ -56,7 +56,7 @@ h3 { font-size: 14px; margin: 0 0 6px; color: var(--text-2); font-weight: 600; }
 .tagline { margin-top: 5px; font-size: 13px; color: var(--text-2); letter-spacing: 0.01em; }
 @media (max-width: 520px) { .logo { height: 26px; } .tagline { font-size: 12px; } }
 .tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-.fg { display: flex; gap: 6px; }
+.fg { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .fgchip { display: flex; align-items: center; gap: 6px; font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; white-space: nowrap; }
 .fgchip b { font-size: 14px; font-variant-numeric: tabular-nums; }
 .fgbar { width: 34px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--down), var(--flat) 50%, var(--up)); position: relative; }
@@ -107,7 +107,7 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .plist a:hover { background: var(--bg); }
 .plist .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plist .nm small { color: var(--text-3); margin-left: 4px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
 .card { display: block; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
 .card:hover { border-color: var(--text-3); }
 .card .top { display: flex; justify-content: space-between; gap: 8px; }
@@ -185,6 +185,15 @@ summary { cursor: pointer; color: var(--text-2); }
 .sources ul { margin: 4px 0 12px; padding-left: 18px; color: var(--text-2); }
 .sources a { word-break: break-all; }
 footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
+/* Dar ekran: başlık araçları alt satıra iner, hiçbir şey ekran dışına taşmaz */
+@media (max-width: 640px) {
+  .topbar { flex-direction: column; align-items: stretch; }
+  .tools { margin-left: 0; width: 100%; justify-content: space-between; }
+  .fg { width: 100%; }
+  .fgchip { flex: 1 1 140px; justify-content: space-between; min-width: 0; }
+  .fgbar { flex: none; }
+  .picks { grid-template-columns: 1fr; }
+}
 </style>
 </head>
 <body>
