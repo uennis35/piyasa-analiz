@@ -336,6 +336,8 @@ async function oZoom(href) {
   const k1 = { sx: s1, sy: s1, tx: w / 2 - O_HOLE.cx * s1, ty: h / 2 - O_HOLE.cy * s1 };
   const k2 = oFrameTransform();
   // 1) küçülüp ortaya gel (eski içerik söner)
+  const foot = document.querySelector("footer");
+  const fadeFoot = foot && foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
   view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
   await o.animate([{ transform: mtx(k0), color: "#ffffff" }, { transform: mtx(k1), color: ink }],
     { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
@@ -351,6 +353,7 @@ async function oZoom(href) {
   const clip = view.animate([{ clipPath: ell(O_HOLE.r * s1, O_HOLE.r * s1) }, { clipPath: ell(O_HOLE.r * k2.sx, O_HOLE.r * k2.sy) }], opts);
   await o.animate([{ transform: mtx(k1), color: ink }, { transform: mtx(k2), color: ink }], opts).finished;
   clip.cancel();
+  if (fadeFoot) fadeFoot.cancel();
   o.getAnimations().forEach((a) => a.cancel());
   o.style.transform = mtx(oFrameTransform());
   o.classList.add("frame");
