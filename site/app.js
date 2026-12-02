@@ -459,23 +459,35 @@ function perfPanel() {
 }
 
 // Skor bölgesine göre ortalama ileri getiri: yatay çubuklar, sıfır çizgisi ortada, değerler etiketli.
-function bucketChart(buckets) {
+// Skor bölgelerine göre geçmiş getiri. Çubuklar tüm dönemlerin ortalamasına göre farkı gösterir:
+// ortalamadan iyi = yeşil, kötü = kırmızı. (Mutlak getiriye göre boyamak, genel olarak yükselen bir varlıkta
+// her bölgeyi yeşil gösterip asıl bilgiyi, yani bölgeler arasındaki farkı gizliyordu.)
+function bucketChart(buckets, opt = {}) {
   const labs = ["strong_up", "up", "neutral", "down", "strong_down"].filter((l) => buckets[l]);
+  const tot = labs.reduce((s, l) => s + buckets[l].n, 0) || 1;
+  const base = opt.base != null ? opt.base : labs.reduce((s, l) => s + buckets[l].mean * buckets[l].n, 0) / tot;
   const W = 340, rowH = 22, H = labs.length * rowH + 6, L = 96, R = 104;
-  const mx = Math.max(...labs.map((l) => Math.abs(buckets[l].mean)), 0.01);
+  const mx = Math.max(...labs.map((l) => Math.abs(buckets[l].mean - base)), 0.01);
   const mid = L + (W - L - R) / 2, half = (W - L - R) / 2;
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("bt_note", { fwd: "" }) });
-  svg.append(svgEl("line", { x1: mid, x2: mid, y1: 0, y2: H, stroke: "var(--line)" }));
+  const box = el("div", "bkt");
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("bt_rel") });
+  svg.append(svgEl("line", { x1: mid, x2: mid, y1: 0, y2: H, stroke: "var(--text-3)", "stroke-dasharray": "2 3" }));
   labs.forEach((l, i) => {
-    const b = buckets[l], y = 3 + i * rowH, w = Math.max(1, (Math.abs(b.mean) / mx) * half);
-    const x = b.mean >= 0 ? mid : mid - w;
-    const name = svgEl("text", { x: 0, y: y + 14, class: "lbl" }); name.textContent = t("lab_" + l); svg.append(name);
-    const rect = svgEl("rect", { x, y: y + 4, width: w, height: 12, rx: 3, fill: b.mean >= 0 ? "var(--up)" : "var(--down)" });
-    const tt = svgEl("title", {}); tt.textContent = `${t("lab_" + l)}: ${t("bt_avg")} ${pct(b.mean)} · ${t("bt_rose")} ${nf(b.up, 1)}% · n=${b.n}`;
+    const b = buckets[l], d = b.mean - base, y = 3 + i * rowH, w = Math.max(1.5, (Math.abs(d) / mx) * half);
+    const now = opt.current === l;
+    if (now) svg.append(svgEl("rect", { x: 0, y: y + 1, width: W, height: rowH - 2, rx: 4, fill: "var(--flat-bg)" }));
+    const name = svgEl("text", { x: 4, y: y + 14, class: "lbl" + (now ? " now" : "") }); name.textContent = t("lab_" + l) + (now ? " ◂" : ""); svg.append(name);
+    const rect = svgEl("rect", { x: d >= 0 ? mid : mid - w, y: y + 4, width: w, height: 12, rx: 3, fill: d >= 0 ? "var(--up)" : "var(--down)" });
+    const tt = svgEl("title", {}); tt.textContent = `${t("lab_" + l)}: ${t("bt_avg")} ${pct(b.mean)} (${t("bt_vs_base")} ${pct(Math.round(d * 100) / 100)}) · ${t("bt_rose")} ${nf(b.up, 1)}% · n=${b.n}`;
     rect.append(tt); svg.append(rect);
-    const val = svgEl("text", { x: W, y: y + 14, "text-anchor": "end" }); val.textContent = pct(b.mean) + " · " + nf(b.up, 0) + "%↑"; svg.append(val);
+    const val = svgEl("text", { x: W - 4, y: y + 14, "text-anchor": "end" }); val.textContent = pct(b.mean) + " · " + nf(b.up, 0) + "%↑"; svg.append(val);
   });
-  return svg;
+  box.append(svg, el("div", "muted bkt-base", t("bt_base", { v: pct(Math.round(base * 100) / 100) })));
+  if (opt.ic != null) {
+    const key = opt.ic <= -0.05 ? "bt_ic_neg" : opt.ic >= 0.05 ? "bt_ic_pos" : "bt_ic_flat";
+    box.append(el("p", "bkt-read " + (key === "bt_ic_neg" ? "warn" : ""), t(key)));
+  }
+  return box;
 }
 
 // ---------------------------------------------------------------- varlık sayfası
@@ -955,7 +967,7 @@ function horizonsGrid(a) {
     const bt = el("div", "bt");
     bt.append(el("h3", "", t("bt_title")));
     if (h.backtest) {
-      bt.append(el("div", "muted", t("bt_note", { fwd: fwdText(k) })), bucketChart(h.backtest.buckets),
+      bt.append(el("div", "muted", t("bt_note", { fwd: fwdText(k) })), bucketChart(h.backtest.buckets, { base: h.backtest.base && h.backtest.base.mean, current: labelFor(h.score), ic: h.backtest.ic }),
         el("div", "muted", t("bt_stats", { hit: h.backtest.hit == null ? "–" : nf(h.backtest.hit, 1), ic: nf(h.backtest.ic, 3), n: h.backtest.n.toLocaleString(I18N.locale) })));
     } else bt.append(el("div", "muted", t("bt_none")));
     p.append(bt);
