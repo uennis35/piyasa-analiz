@@ -405,6 +405,16 @@
     return parseYahoo(await r.json());
   }
 
+  // Canlı fiyat: köprünün saatlik verisinin meta bilgisindeki son fiyat (köprü bunu 2 dk önbellekte tutar)
+  async function quote(symbol) {
+    if (!bridge) throw new Error("no_bridge");
+    const r = await fetch(`${bridge}/chart?symbol=${encodeURIComponent(symbol)}&interval=1h`);
+    if (!r.ok) throw new Error("bridge_error " + r.status);
+    const j = await r.json();
+    const m = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
+    return m && isNum(m.regularMarketPrice) ? m.regularMarketPrice : null;
+  }
+
   async function analyzeStock(input) {
     if (!bridge) throw new Error("no_bridge");
     const symbol = String(input).trim().toUpperCase();
@@ -418,7 +428,7 @@
   }
 
   const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS,
-    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge };
+    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -227,6 +227,7 @@ function myWatchPanel() {
       price.textContent = fmtP(a.price) + " ";
       const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
       price.append(chg);
+      markLive(price, { symbol: it.s, price: a.price, change_pct: a.change_pct }, "price");
       info.replaceChildren();
       if (HZ.some((k) => a.horizons[k] && a.horizons[k].model && a.horizons[k].model.p != null)) info.append(miniHead());
       for (const k of HZ) {
@@ -426,3 +427,84 @@ async function oUnzoom(go, already) {
     oUnzoom(() => b.onclick());
   }, true);
 })();
+
+// ---------------------------------------------------------------- canlı fiyatlar
+// Sayfa yenilenmez; ekrandaki fiyat ve günlük değişimler yerinde güncellenir.
+// Kripto: 2 sn'de bir Binance (istek kullanıcının kendi tarayıcısından gider, kotası bize yük olmaz).
+// Diğerleri: dakikada bir, yalnızca ekranda görünenler (Cloudflare köprüsü; ücretsiz kota korunur).
+// Saatlik analiz yenilendiyse 5 dk'da bir kontrol edilip sessizce yeniden çizilir. Sekme gizliyken durur.
+function markLive(node, a, kind) {
+  if (!node || !a || a.price == null || a.change_pct == null) return;
+  node.dataset.live = String(a.symbol).toUpperCase();
+  node.dataset.kind = kind;
+  node.dataset.ref = a.price / (1 + a.change_pct / 100);  // dünkü kapanış
+  const p = LIVE_PX[node.dataset.live];
+  if (p != null) paintLive(node, p, null);
+}
+const LIVE_PX = {}, BAD_PAIRS = new Set();
+function binancePair(sym) {
+  if (!/-USD$/.test(sym)) return null;
+  const base = sym.replace(/-USD$/, "").replace(/\d+$/, "");
+  return /^[A-Z0-9]{2,15}$/.test(base) ? base + "USDT" : null;
+}
+function paintLive(n, price, old) {
+  const ref = +n.dataset.ref, chg = ref ? Math.round(10000 * (price / ref - 1)) / 100 : null;
+  const chgEl = n.dataset.kind === "price" ? n.querySelector(".num") : n;
+  if (n.dataset.kind === "price" && n.firstChild && n.firstChild.nodeType === 3) n.firstChild.nodeValue = fmtP(price) + " ";
+  if (chgEl && chg != null) { chgEl.textContent = pct(chg); chgEl.className = "num " + (chg > 0 ? "up" : chg < 0 ? "down" : "muted"); }
+  if (old != null && old !== price) {
+    n.classList.remove("tick-up", "tick-down");
+    void n.offsetWidth;  // aynı sınıf tekrar eklenince animasyon yeniden başlasın
+    n.classList.add(price > old ? "tick-up" : "tick-down");
+  }
+}
+function applyLive(sym, price) {
+  if (!(price > 0)) return;
+  const old = LIVE_PX[sym]; LIVE_PX[sym] = price;
+  document.querySelectorAll("[data-live]").forEach((n) => { if (n.dataset.live === sym) paintLive(n, price, old); });
+}
+const liveSyms = (filter) => [...new Set([...document.querySelectorAll("[data-live]")].filter(filter).map((n) => n.dataset.live))];
+const inView = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+const BN = "https://data-api.binance.vision/api/v3/ticker/price";
+async function pollCrypto() {
+  const pairs = {};
+  liveSyms(() => true).forEach((s) => { const p = binancePair(s); if (p && !BAD_PAIRS.has(p)) pairs[p] = s; });
+  const list = Object.keys(pairs);
+  if (!list.length) return;
+  const r = await fetch(BN + "?symbols=" + encodeURIComponent(JSON.stringify(list)));
+  if (r.status === 400) {  // listede Binance'te olmayan bir çift var: bulup bir daha sorma
+    for (const p of list) { const q = await fetch(BN + "?symbol=" + p); if (q.status === 400) BAD_PAIRS.add(p); }
+    return;
+  }
+  if (!r.ok) return;
+  (await r.json()).forEach((x) => applyLive(pairs[x.symbol], +x.price));
+}
+async function pollOthers() {
+  if (!Analiz.hasBridge || !Analiz.hasBridge() || !Analiz.quote) return;
+  const syms = liveSyms((n) => !binancePair(n.dataset.live) && inView(n)).slice(0, 20);
+  for (let i = 0; i < syms.length; i += 3) {
+    await Promise.all(syms.slice(i, i + 3).map(async (s) => { try { applyLive(s, await Analiz.quote(s)); } catch (e) { /* sonraki turda tekrar */ } }));
+  }
+}
+async function pollData() {
+  const l = await fetch("data/latest.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+  if (!l || !LATEST || l.generated_at === LATEST.generated_at) return;
+  LATEST = l;
+  const h = location.hash || "#/";
+  if ((h === "#/" || h.startsWith("#/m/")) && !OZ_BUSY && !document.querySelector("dialog[open]")) {
+    const y = scrollY; route(); scrollTo(0, y);
+  }
+}
+function every(ms, fn) {
+  let busy = false;
+  setInterval(async () => {
+    if (busy || document.visibilityState !== "visible") return;
+    busy = true;
+    try { await fn(); } catch (e) { /* ağ hatası: sonraki turda tekrar */ }
+    busy = false;
+  }, ms);
+}
+every(2000, pollCrypto);
+every(60000, pollOthers);
+every(300000, pollData);
+setTimeout(() => { if (document.visibilityState === "visible") pollOthers().catch(() => {}); }, 4000);

@@ -160,7 +160,9 @@ function renderHome() {
     for (const a of list) {
       const li = el("li"), aa = el("a"); aa.href = "#/a/" + a.file;
       const nm = el("span", "nm", a.name); nm.append(el("small", "", a.symbol.replace(/-USD$/, "")));
-      aa.append(typeof starButton === "function" ? starButton(a) : el("span"), nm, chgSpan(a.change_pct), sigWithPill(a.composite, a.signal, a.edge, a.pick));
+      const ch = chgSpan(a.change_pct);
+      if (typeof markLive === "function") markLive(ch, a, "chg");
+      aa.append(typeof starButton === "function" ? starButton(a) : el("span"), nm, ch, sigWithPill(a.composite, a.signal, a.edge, a.pick));
       if (a.pick === "lean") li.classList.add("lean");
       li.append(aa); ul.append(li);
     }
@@ -240,6 +242,7 @@ function card(a) {
   const price = el("div", "price num", fmtP(a.price) + " ");
   const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
   price.append(chg);
+  if (typeof markLive === "function") markLive(price, a, "price");
   const minis = el("div", "minis");
   if (HZ.some((k) => a.h[k] && a.h[k].p != null)) minis.append(miniHead());
   for (const k of HZ) {
@@ -370,6 +373,7 @@ function renderAsset(a) {
   left.append(h, el("div", "muted", a.symbol + (a.group ? " · " + t("g_" + a.group) : "")));
   const right = el("div"), price = el("span", "price num", fmtP(a.price) + " ");
   price.append(chgSpan(a.change_pct));
+  if (typeof markLive === "function") markLive(price, a, "price");
   right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
     : a.generated_at ? t("updated", { time: time(a.generated_at) }) : ""));
   head.append(left, right); v.append(head);

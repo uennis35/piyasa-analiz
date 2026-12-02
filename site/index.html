@@ -139,6 +139,12 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .plist { list-style: none; margin: 0; padding: 0; }
 .plist li { border-bottom: 1px solid var(--grid); }
 .plist li:last-child { border-bottom: 0; }
+/* Canlı fiyat değişince kısa renk vurgusu */
+@keyframes tickUp { from { background-color: var(--up-bg); } to { background-color: transparent; } }
+@keyframes tickDown { from { background-color: var(--down-bg); } to { background-color: transparent; } }
+.tick-up { animation: tickUp .9s ease-out; border-radius: 6px; }
+.tick-down { animation: tickDown .9s ease-out; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .tick-up, .tick-down { animation: none; } }
 .plist li.lean .nm { color: var(--text-2); }
 .plist a { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 6px 2px; color: inherit; text-decoration: none; }
 .plist a:hover { background: var(--bg); }
