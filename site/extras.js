@@ -225,10 +225,10 @@ function myWatchPanel() {
     wrap.append(c, bell, x); cards.append(wrap);
     queueLive(it.s, (a) => {
       top.append(pill(a.signal));
-      price.textContent = fmtP(a.price) + " ";
+      price.textContent = money(a.price, it.s, a.group) + " ";
       const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
       price.append(chg);
-      markLive(price, { symbol: it.s, price: a.price, change_pct: a.change_pct }, "price");
+      markLive(price, { symbol: it.s, price: a.price, change_pct: a.change_pct, group: a.group }, "price");
       info.replaceChildren();
       if (HZ.some((k) => a.horizons[k] && a.horizons[k].model && a.horizons[k].model.p != null)) info.append(miniHead());
       for (const k of HZ) {
@@ -442,6 +442,7 @@ function markLive(node, a, kind) {
   if (!node || !a || a.price == null || a.change_pct == null) return;
   node.dataset.live = String(a.symbol).toUpperCase();
   node.dataset.kind = kind;
+  node.dataset.grp = a.group || "";
   node.dataset.ref = a.price / (1 + a.change_pct / 100);  // dünkü kapanış
   const p = LIVE_PX[node.dataset.live];
   if (p != null) paintLive(node, p, null);
@@ -455,7 +456,7 @@ function binancePair(sym) {
 function paintLive(n, price, old) {
   const ref = +n.dataset.ref, chg = ref ? Math.round(10000 * (price / ref - 1)) / 100 : null;
   const chgEl = n.dataset.kind === "price" ? n.querySelector(".num") : n;
-  if (n.dataset.kind === "price" && n.firstChild && n.firstChild.nodeType === 3) n.firstChild.nodeValue = fmtP(price) + " ";
+  if (n.dataset.kind === "price" && n.firstChild && n.firstChild.nodeType === 3) n.firstChild.nodeValue = money(price, n.dataset.live, n.dataset.grp) + " ";
   if (chgEl && chg != null) { chgEl.textContent = pct(chg); chgEl.className = "num " + (chg > 0 ? "up" : chg < 0 ? "down" : "muted"); }
   if (old != null && old !== price) {
     n.classList.remove("tick-up", "tick-down");
@@ -549,6 +550,8 @@ document.addEventListener("click", (e) => {
 // ---------------------------------------------------------------- izleme listesi uyarıları
 // 🔔 ile fiyat hedefi konur; hedef geçilince bildirim (izin verildiyse) ve sayfada kısa uyarı gösterilir.
 // İzlenen bir varlığın sinyali değişince de haber verilir. Site açıkken (arka planda bile) çalışır.
+// Uyarılar varlığın kendi para biriminde tutulur (kur oynasa da hedef değişmesin)
+function nativeMoney(v, sym) { const c = nativeCcy(sym, null); return (c ? CCY_SYM[c] : "") + fmtP(v); }
 function curPrice(sym) {
   if (LIVE_PX[sym] != null) return LIVE_PX[sym];
   const k = knownSummary(sym);
@@ -584,10 +587,13 @@ async function askNotify() {
   if (Notification.permission !== "default") return Notification.permission === "granted";
   try { return (await Notification.requestPermission()) === "granted"; } catch (e) { return false; }
 }
+// Zil simgesi (vektör): boşken çizgi, uyarı kuruluyken dolu
+const BELL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 5.2 1.6 7.3 2.4 8H3.6c.8-.7 2.4-2.8 2.4-8Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>';
 function bellButton(it) {
   const on = !!it.alert;
-  const b = el("button", "wb" + (on ? " on" : ""), "🔔"); b.type = "button";
-  b.title = on ? t("alert_on", { target: fmtP(it.alert.t) }) : t("alert_set");
+  const b = el("button", "wb" + (on ? " on" : "")); b.type = "button";
+  b.innerHTML = BELL_SVG;
+  b.title = on ? t("alert_on", { target: nativeMoney(it.alert.t, it.s) }) : t("alert_set");
   b.setAttribute("aria-label", b.title + ": " + it.n);
   b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openAlert(it); };
   return b;
@@ -602,7 +608,7 @@ function openAlert(it) {
   inp.setAttribute("aria-label", t("alert_target"));
   const save = el("button", "btn primary", t("alert_save")); save.type = "submit";
   const row = el("div", "alert-row"); row.append(inp, save);
-  form.append(el("p", "muted", t("alert_prompt", { price: cur != null ? fmtP(cur) : "–" })), row);
+  form.append(el("p", "muted", t("alert_prompt", { price: cur != null ? nativeMoney(cur, it.s) : "–" })), row);
   if (it.alert) {
     const clr = el("button", "linkbtn", t("alert_clear")); clr.type = "button";
     clr.onclick = () => { setWatchItem(it.s, { alert: null }); closeDialog(d); refreshWatchPanel(); };
@@ -633,7 +639,7 @@ function checkAlerts(sym, price) {
     if (it.s !== sym || !it.alert) continue;
     const a = it.alert;
     if ((a.d > 0 && price >= a.t) || (a.d < 0 && price <= a.t)) {
-      notify(t("alert_hit", { name: String(it.n || it.s).replace(/[\s,.;:-]+$/, ""), price: fmtP(price), target: fmtP(a.t) }));
+      notify(t("alert_hit", { name: String(it.n || it.s).replace(/[\s,.;:-]+$/, ""), price: nativeMoney(price, it.s), target: nativeMoney(a.t, it.s) }));
       delete it.alert; hit = true;
     }
   }
@@ -664,3 +670,16 @@ async function pollAlerts() {
   for (const s of syms.filter((s) => !binancePair(s))) { try { applyLive(s, await Analiz.quote(s)); } catch (e) { /* sonra */ } }
 }
 every(60000, pollAlerts, true);
+
+// ---------------------------------------------------------------- para birimi seçimi (sağ üst)
+(function setupCurrency() {
+  const sel = $("ccy");
+  if (!sel) return;
+  Object.keys(CCY_SYM).forEach((c) => { const o = el("option", "", CCY_SYM[c].trim() + " " + c); o.value = c; sel.append(o); });
+  sel.value = CCY;
+  sel.setAttribute("aria-label", t("currency")); sel.title = t("currency");
+  sel.onchange = () => {
+    CCY = sel.value; store.set("ccy", CCY);
+    const y = scrollY; renderAll(); scrollTo(0, y);
+  };
+})();

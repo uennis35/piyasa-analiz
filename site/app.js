@@ -22,6 +22,27 @@ const settings = () => (LATEST && LATEST.settings) || DEFAULTS;
 // ---------------------------------------------------------------- biçimlendirme
 const nf = (v, d = 2) => v == null || Number.isNaN(v) ? "–" : Number(v).toLocaleString(I18N.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtP = (v) => v == null ? "–" : Math.abs(v) >= 1 ? nf(v) : Number(v).toLocaleString(I18N.locale, { maximumSignificantDigits: 4 });
+// Görüntüleme para birimi (sağ üstte seçilir). Fiyatlar kendi para biriminden güncel kurla çevrilir;
+// endeksler (puan) ve döviz kurları çevrilmez.
+const CCY_SYM = { USD: "$", EUR: "€", GBP: "£", TRY: "₺", JPY: "¥", CHF: "CHF " };
+let CCY = CCY_SYM[store.get("ccy")] ? store.get("ccy") : "USD";
+function nativeCcy(sym, group) {
+  sym = String(sym || "");
+  if (group === "index" || group === "fx" || /^\^/.test(sym) || /=X$/.test(sym) || /^XU\d+\.IS$/.test(sym)) return null;
+  return sym.endsWith(".IS") ? "TRY" : "USD";
+}
+function convert(v, from) {
+  if (v == null || !from || from === CCY) return v;
+  const r = LATEST && LATEST.fx && LATEST.fx.rates && LATEST.fx.rates[from] && LATEST.fx.rates[from][CCY];
+  return r ? v * r : null;
+}
+// Fiyatı seçili para biriminde, simgesiyle yazar; kur yoksa kendi para biriminde bırakır
+function money(v, sym, group) {
+  const from = nativeCcy(sym, group);
+  if (v == null || !from) return fmtP(v);
+  const c = convert(v, from);
+  return c == null ? CCY_SYM[from] + fmtP(v) : CCY_SYM[CCY] + fmtP(c);
+}
 const pct = (v) => v == null ? "–" : (v > 0 ? "+" : "") + nf(v) + "%";
 const sgn = (v) => (v > 0 ? "+" : "") + v;
 const dir = (s) => s >= 15 ? "up" : s <= -15 ? "down" : "flat";
@@ -243,7 +264,7 @@ async function renderTrack() {
     items.forEach((r) => {
       const li = el("li"), a = el("a"); a.href = "#/s/" + encodeURIComponent(r.s);
       const nm = el("span", "nm", r.n); nm.append(el("small", "", r.s.replace(/-USD$/, "") + " · " + HL(r.h) + " · " + r.d));
-      const px = el("span", "muted num", fmtP(r.px) + (done ? " → " + fmtP(r.exit) : ""));
+      const px = el("span", "muted num", money(r.px, r.s, r.g) + (done ? " → " + money(r.exit, r.s, r.g) : ""));
       const res = done ? el("span", "num " + (r.hit ? "up" : "down"), (r.hit ? "✓ " : "✗ ") + pct(r.ret)) : el("span", "muted", t("track_due", { date: r.due }));
       a.append(nm, pill(r.sig), px, res); li.append(a); ul.append(li);
     });
@@ -329,7 +350,7 @@ function card(a) {
   if (a.user) nm.append(el("span", "badge", "★"));
   if (typeof starButton === "function") nm.append(starButton(a));
   top.append(nm, pill(a.signal));
-  const price = el("div", "price num", fmtP(a.price) + " ");
+  const price = el("div", "price num", money(a.price, a.symbol, a.group) + " ");
   const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
   price.append(chg);
   if (typeof markLive === "function") markLive(price, a, "price");
@@ -476,7 +497,7 @@ function renderAsset(a) {
   if (a.live) h.append(el("span", "badge", t("live")));
   if (typeof starButton === "function") h.append(starButton(a));
   left.append(h, el("div", "muted", a.symbol + (a.group ? " · " + t("g_" + a.group) : "")));
-  const right = el("div"), price = el("span", "price num", fmtP(a.price) + " ");
+  const right = el("div"), price = el("span", "price num", money(a.price, a.symbol, a.group) + " ");
   price.append(chgSpan(a.change_pct));
   if (typeof markLive === "function") markLive(price, a, "price");
   right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
@@ -812,6 +833,7 @@ function route() {
 function renderAll() {
   renderChromeText();
   if (CURRENT) { if (CURRENT.live && !CURRENT.generated_at) enrich(CURRENT); renderAsset(CURRENT); }
+  else if (location.hash === "#/sicil") renderTrack();
   else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
 }
 addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; if (typeof interceptRoute === "function" && interceptRoute(location.hash)) return; route(); });
