@@ -253,11 +253,34 @@ svg text.lbl { fill: var(--text-2); }
 .chart-wrap { min-height: 120px; transition: opacity .2s ease; }
 .chart-wrap.busy { opacity: .45; }
 .ch-empty { display: grid; place-items: center; height: 260px; }
-.ch-svg { animation: chIn .28s ease; }
+.ch-svg.ch-in { animation: chIn .28s ease; }
 @keyframes chIn { from { opacity: 0; } to { opacity: 1; } }
 .ch-note { margin: 6px 0 0; font-size: 12.5px; }
 .tip .row span.plain::before { display: none; }
-@media (prefers-reduced-motion: reduce) { .ch-svg { animation: none; } .chart-wrap { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ch-svg.ch-in { animation: none; } .chart-wrap { transition: none; } }
+.ch-svg.pan { cursor: grab; user-select: none; -webkit-user-select: none; }
+.ch-svg.pan.dragging { cursor: grabbing; }
+.ch-svg text.lasttag { fill: #fff; font-weight: 600; }
+.seg[hidden] { display: none; }
+.seg button:disabled { opacity: .35; cursor: not-allowed; }
+.ch-zoom { position: absolute; left: 10px; top: 10px; display: flex; gap: 4px; opacity: .55; transition: opacity .2s ease; }
+.chart-wrap:hover .ch-zoom, .ch-zoom:focus-within { opacity: 1; }
+.ch-zoom button { width: 28px; height: 26px; display: grid; place-items: center; font: inherit; font-size: 14px; line-height: 1; color: var(--text-2); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+.ch-zoom button:hover { color: var(--text); border-color: var(--text-3); }
+/* Bilgi kartı (piyasa değeri, hacim, arz…) */
+.info-panel h2 { display: flex; align-items: center; gap: 8px; }
+.rankpill { font-size: 12px; font-weight: 600; color: var(--text-2); background: var(--flat-bg); border-radius: 6px; padding: 2px 7px; }
+.info-grid dt, .info-grid dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--grid); font-size: 14px; }
+.info-grid { display: grid; grid-template-columns: repeat(var(--ic, 2), minmax(0, auto) minmax(0, 1fr)); margin: 4px 0 0; }
+.info-grid dt { color: var(--text-2); display: flex; align-items: center; gap: 6px; padding-right: 12px; }
+.info-grid dd { text-align: right; font-weight: 600; display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.info-grid dd:nth-of-type(odd) { margin-right: 28px; }
+.info-grid dd .num { font-weight: 600; font-size: 13px; }
+.itip { display: inline-flex; color: var(--text-3); cursor: help; }
+.itip:hover, .itip:focus { color: var(--text); outline: none; }
+.ringwrap { display: inline-flex; }
+.info-src { margin: 10px 0 0; font-size: 12px; }
+@media (max-width: 760px) { .info-grid { --ic: 1; } .info-grid dd:nth-of-type(odd) { margin-right: 0; } }
 .horizons { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .h .verdict { font-size: 19px; font-weight: 650; margin: 6px 0 0; }
 .h .parts { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; font-size: 13px; margin: 4px 0; }
