@@ -160,7 +160,8 @@ function renderHome() {
     for (const a of list) {
       const li = el("li"), aa = el("a"); aa.href = "#/a/" + a.file;
       const nm = el("span", "nm", a.name); nm.append(el("small", "", a.symbol.replace(/-USD$/, "")));
-      aa.append(typeof starButton === "function" ? starButton(a) : el("span"), nm, chgSpan(a.change_pct), sigWithPill(a.composite, a.signal, a.edge));
+      aa.append(typeof starButton === "function" ? starButton(a) : el("span"), nm, chgSpan(a.change_pct), sigWithPill(a.composite, a.signal, a.edge, a.pick));
+      if (a.pick === "lean") li.classList.add("lean");
       li.append(aa); ul.append(li);
     }
     box.append(ul); grid.append(box);
@@ -193,9 +194,10 @@ function renderMarket(sec) {
   list.forEach((a) => cards.append(card(a)));
   v.append(cards);
 }
-function sigWithPill(score, sig, edge) {
+function sigWithPill(score, sig, edge, pick) {
   const s = el("span");
-  if (edge != null) { s.append(pill(sig), el("span", "muted num", " " + nf(Math.abs(edge), 1))); s.title = t("strength_long", { v: nf(Math.abs(edge), 1) }); }
+  if (edge != null && pick === "lean") { s.append(pill(sig), el("span", "muted num", " " + sgn(Math.round(edge * 10) / 10))); s.title = t("lean_tip", { v: sgn(Math.round(edge * 10) / 10) }); }
+  else if (edge != null) { s.append(pill(sig), el("span", "muted num", " " + nf(Math.abs(edge), 1))); s.title = t("strength_long", { v: nf(Math.abs(edge), 1) }); }
   else s.append(pill(sig), el("span", "muted num", " " + sgn(score)));
   return s;
 }
