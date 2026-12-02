@@ -702,7 +702,7 @@ function renderAll() {
   if (CURRENT) { if (CURRENT.live && !CURRENT.generated_at) enrich(CURRENT); renderAsset(CURRENT); }
   else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
 }
-addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; route(); });
+addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; if (typeof interceptRoute === "function" && interceptRoute(location.hash)) return; route(); });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => CURRENT && drawChart(CURRENT), 150); });
 
 // ---------------------------------------------------------------- açılış

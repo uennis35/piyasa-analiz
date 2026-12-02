@@ -344,11 +344,11 @@ async function oZoom(href) {
   if (reduceMotion() || !document.querySelector(".logobar .logo") || !Element.prototype.animate) { location.hash = href; return; }
   OZ_BUSY = true;
   const view = $("view"), foot = document.querySelector("footer");
-  const K = oKeys(), o = oMake(), ink = getComputedStyle(o).color;
+  const K = oKeys(), o = oMake();
   // 1) küçülüp ortaya gel (eski içerik söner)
   const fadeFoot = foot && foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
   view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
-  await o.animate([{ transform: mtx(K.k0), color: "#ffffff" }, { transform: mtx(K.k1), color: ink }],
+  await o.animate([{ transform: mtx(K.k0) }, { transform: mtx(K.k1) }],
     { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
   // 2) yeni sayfa açılır, yalnızca O'nun deliğinden görünür; O yuvarlak kalarak büyür
   OZ_BUSY = "nav";
@@ -358,28 +358,29 @@ async function oZoom(href) {
   const circ = viewCircle(view, K.w, K.h);
   const opts = { duration: 640, easing: "cubic-bezier(.7, 0, .2, 1)", fill: "forwards" };
   const clip = view.animate([{ clipPath: circ(O_HOLE.r * K.k1.s) }, { clipPath: circ(K.R) }], opts);
-  await o.animate([{ transform: mtx(K.k1), color: ink }, { transform: mtx(K.k2), color: ink }], opts).finished;
+  // büyürken giderek saydamlaşır: kenarlarda halka kalmadan "büyüyüp yok olur"
+  await o.animate([{ transform: mtx(K.k1), opacity: 1 }, { opacity: 1, offset: 0.35 }, { transform: mtx(K.k2), opacity: 0 }], opts).finished;
   clip.cancel();
   if (fadeFoot) fadeFoot.cancel();
   o.remove();
   OZ_BUSY = false;
 }
-async function oUnzoom(go) {
+async function oUnzoom(go, already) {
   if (OZ_BUSY) return;
-  const home = (location.hash || "#/") === "#/";
+  const home = !already && (location.hash || "#/") === "#/";
   if (home || reduceMotion() || !document.querySelector(".logobar .logo") || !Element.prototype.animate) { go(); return; }
   OZ_BUSY = true;
   const view = $("view"), foot = document.querySelector("footer");
-  const K = oKeys(), o = oMake(), ink = getComputedStyle(o).color;
+  const K = oKeys(), o = oMake();
   const circ = viewCircle(view, K.w, K.h);
   // 1) büyük O küçülerek ortaya gelir; sayfa onun deliğiyle birlikte daralır
   const fadeFoot = foot && foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out", fill: "forwards" });
   const opts = { duration: 560, easing: "cubic-bezier(.6, 0, .3, 1)", fill: "forwards" };
   const clip = view.animate([{ clipPath: circ(K.R) }, { clipPath: circ(O_HOLE.r * K.k1.s) }], opts);
-  await o.animate([{ transform: mtx(K.k2), color: ink }, { transform: mtx(K.k1), color: ink }], opts).finished;
+  await o.animate([{ transform: mtx(K.k2), opacity: 0 }, { opacity: 1, offset: 0.65 }, { transform: mtx(K.k1), opacity: 1 }], opts).finished;
   // 2) O logodaki yerine döner
   view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out", fill: "forwards" });
-  await o.animate([{ transform: mtx(K.k1), color: ink }, { transform: mtx(K.k0), color: "#ffffff" }],
+  await o.animate([{ transform: mtx(K.k1) }, { transform: mtx(K.k0) }],
     { duration: 360, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
   // 3) önceki sayfa
   OZ_BUSY = "nav";
@@ -405,6 +406,16 @@ async function oUnzoom(go) {
     if (a.closest("#drawer")) setMenu(false);
     oZoom(href);
   });
+  // Tarayıcının/telefonun geri tuşu: adres değişir değişmez yeni sayfa çizilmez; önce O küçülüp logoya döner
+  window.interceptRoute = (h) => {
+    if (OZ_BUSY || reduceMotion()) return false;
+    h = h || "#/";
+    const n = NAV.length, from = NAV[n - 1];
+    if (n < 2 || NAV[n - 2] !== h || from === "#/" || from === h) return false;
+    NAV.pop(); NAV_BACK = true;
+    oUnzoom(() => route(), true);
+    return true;
+  };
   // Üstteki ← Geri: önce O küçülüp logoya döner, sonra önceki sayfaya gidilir
   document.addEventListener("click", (e) => {
     const b = $("backBtn");
