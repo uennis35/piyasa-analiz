@@ -427,8 +427,75 @@
     );
   }
 
+  // ---------------------------------------------------------------- grafik verisi (mum: açılış/yüksek/düşük/kapanış)
+  // Varlık sayfasındaki grafik için seçilen zaman aralığına göre mum verisi.
+  // [süre (ms), Binance mum aralığı, köprü (Yahoo) aralığı]
+  const DAY = 864e5;
+  const OHLC_RANGES = { "1d": [DAY, "15m", "1h"], "1w": [7 * DAY, "1h", "1h"], "1m": [30 * DAY, "4h", "1h"],
+    "3m": [92 * DAY, "1d", "1d"], "1y": [366 * DAY, "1d", "1d"], "5y": [5 * 366 * DAY, "1w", "1wk"] };
+  const BN_MS = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": DAY, "1w": 7 * DAY };
+  async function ohlcBinance(pair, iv, limit) {
+    let lastErr;
+    for (const host of HOSTS) {
+      try {
+        const r = await fetch(`${host}/api/v3/klines?symbol=${pair}&interval=${iv}&limit=${limit}`);
+        if (r.status === 400) throw notFound();
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const rows = await r.json();
+        if (!rows.length) throw notFound();
+        return { t: rows.map((k) => k[0]), o: rows.map((k) => +k[1]), h: rows.map((k) => +k[2]), l: rows.map((k) => +k[3]), c: rows.map((k) => +k[4]) };
+      } catch (e) { if (e.notFound) throw e; lastErr = e; }
+    }
+    throw lastErr;
+  }
+  // Yahoo yanıtı → mum verisi (düzeltilmiş kapanış oranı açılış/yüksek/düşüğe de uygulanır)
+  function parseOHLC(json) {
+    const res = json && json.chart && json.chart.result && json.chart.result[0];
+    if (!res || !res.timestamp) throw notFound();
+    const q = res.indicators.quote[0];
+    const adj = res.indicators.adjclose && res.indicators.adjclose[0] && res.indicators.adjclose[0].adjclose;
+    const out = { t: [], o: [], h: [], l: [], c: [] };
+    res.timestamp.forEach((ts, i) => {
+      const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+      if (![o, h, l, c].every(isNum)) return;
+      const k = adj && isNum(adj[i]) ? adj[i] / c : 1;
+      out.t.push(ts * 1000); out.o.push(o * k); out.h.push(h * k); out.l.push(l * k); out.c.push(c * k);
+    });
+    if (!out.t.length) throw notFound();
+    return out;
+  }
+  async function ohlc(symbol, range) {
+    const spec = OHLC_RANGES[range];
+    if (!spec) throw new Error("bad_range");
+    const [span, bi, yi] = spec;
+    let bars = null, intraday;
+    const p = /-USD$/.test(symbol) ? cryptoPair(symbol.replace(/\d+-USD$/, "-USD")) : null;
+    if (p) {
+      try {
+        bars = await ohlcBinance(p.pair, bi, Math.min(1000, Math.ceil(span / BN_MS[bi]) + 200));
+        intraday = BN_MS[bi] < DAY;
+      } catch (e) { bars = null; }
+    }
+    if (!bars) {
+      if (!bridge) throw new Error("no_bridge");
+      const r = await fetch(`${bridge}/chart?symbol=${encodeURIComponent(symbol)}&interval=${yi}`);
+      if (!r.ok) throw new Error("bridge_error " + r.status);
+      bars = parseOHLC(await r.json());
+      intraday = yi === "1h";
+    }
+    // Ortalamalar tüm geçmiş üzerinden hesaplanır, sonra seçilen süre kesilir
+    const e50 = ema(bars.c, 50), e200 = ema(bars.c, 200);
+    const end = bars.t[bars.t.length - 1];
+    let from = bars.t.findIndex((x) => x > end - span);
+    if (from < 0) from = 0;
+    from = Math.min(from, Math.max(0, bars.t.length - 2));
+    const cut = (a) => a.slice(from);
+    const fix = (a) => cut(a).map((v) => (isNum(v) ? v : null));
+    return { t: cut(bars.t), o: cut(bars.o), h: cut(bars.h), l: cut(bars.l), c: cut(bars.c), ema50: fix(e50), ema200: fix(e200), intraday, range };
+  }
+
   const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS,
-    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote };
+    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

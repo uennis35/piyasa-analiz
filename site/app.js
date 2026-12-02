@@ -571,13 +571,38 @@ async function analyzeNow(a, btn, out) {
   }
 }
 
+// ---------------------------------------------------------------- fiyat grafiği: çizgi / mum, zaman aralığı seçimi
+const CH_RANGES = ["1d", "1w", "1m", "3m", "1y", "5y"];
+const CHART = {
+  range: CH_RANGES.includes(store.get("crange")) ? store.get("crange") : "3m",
+  type: store.get("ctype") === "line" ? "line" : "candle",
+  cache: {}, seq: 0,
+};
 function chartPanel(a) {
-  const p = el("section", "panel"), head = el("div", "panel-head");
-  head.append(el("h2", "", t("chart_title", { name: a.name })));
-  const lg = el("div", "legend");
-  SERIES.forEach(([, name, c]) => { const s = el("span", "", name === "close" ? t("close") : name); s.style.setProperty("--c", `var(${c})`); lg.append(s); });
-  head.append(lg);
+  const p = el("section", "panel chart-panel"), head = el("div", "panel-head ch-head");
+  head.append(el("h2", "", t("chart_name", { name: a.name })));
+  const bar = el("div", "ch-tools");
+  const rg = el("div", "seg"); rg.setAttribute("role", "group"); rg.setAttribute("aria-label", t("ch_range"));
+  CH_RANGES.forEach((r) => {
+    const b = el("button", "", t("rng_" + r)); b.type = "button"; b.dataset.r = r;
+    b.setAttribute("aria-pressed", r === CHART.range);
+    b.onclick = () => { if (CHART.range === r) return; CHART.range = r; store.set("crange", r); rg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.r === r)); drawChart(a); };
+    rg.append(b);
+  });
+  const ty = el("div", "seg"); ty.setAttribute("role", "group"); ty.setAttribute("aria-label", t("ch_type"));
+  [["candle", t("ch_candle"), '<path d="M6 3v4M6 17v4M18 3v7M18 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3.5" y="7" width="5" height="10" rx="1" fill="currentColor"/><rect x="15.5" y="10" width="5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/>'],
+    ["line", t("ch_line"), '<path d="M3 17l5-6 4 3 4-7 5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>']].forEach(([k, lab, ic]) => {
+    const b = el("button", "ic"); b.type = "button"; b.dataset.k = k; b.title = lab; b.setAttribute("aria-label", lab);
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' + ic + "</svg>";
+    b.setAttribute("aria-pressed", k === CHART.type);
+    b.onclick = () => { if (CHART.type === k) return; CHART.type = k; store.set("ctype", k); ty.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.k === k)); drawChart(a); };
+    ty.append(b);
+  });
+  bar.append(rg, ty);
+  const lg = el("div", "legend"); lg.id = "chLegend";
+  head.append(bar);
   const wrap = el("div", "chart-wrap"); wrap.id = "chartWrap";
+  const note = el("p", "muted ch-note"); note.id = "chNote"; note.hidden = true;
   const det = el("details"); det.append(el("summary", "", t("table_30")));
   const ch = a.chart, n = ch.dates.length, tb = el("table"), hr = el("tr");
   [t("date"), t("close"), "EMA50", "EMA200"].forEach((x) => hr.append(el("th", "", x))); tb.append(hr);
@@ -586,57 +611,132 @@ function chartPanel(a) {
     SERIES.forEach(([k]) => tr.append(el("td", "num", fmtP(ch[k][i])))); tb.append(tr);
   }
   det.append(tb);
-  p.append(head, wrap, det);
+  p.append(head, lg, wrap, note, det);
   return p;
 }
-
-function drawChart(a) {
+// Günlük kapanışlardan (varlık dosyası) yedek veri: köprü/Binance yanıt vermezse
+function chartFallback(a, range) {
+  const ch = a.chart, span = Analiz.OHLC_RANGES[range][0];
+  const ts = ch.dates.map((d) => Date.parse(d + "T00:00:00Z")), end = ts[ts.length - 1];
+  let from = ts.findIndex((x) => x > end - span); if (from < 0) from = 0; from = Math.min(from, Math.max(0, ts.length - 2));
+  const cut = (k) => ch[k].slice(from);
+  return { t: ts.slice(from), o: null, h: null, l: null, c: cut("close"), ema50: cut("ema50"), ema200: cut("ema200"), intraday: false, range, fallback: true };
+}
+async function drawChart(a) {
   const wrap = $("chartWrap");
   if (!wrap) return;
-  const ch = a.chart, n = ch.dates.length;
-  if (n < 2) return;
-  const W = Math.max(320, wrap.clientWidth || 1000), H = W < 600 ? 250 : 330, L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
-  const all = SERIES.flatMap(([k]) => ch[k]).filter((v) => v != null);
-  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
-  const x = (i) => L + (i / (n - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("chart_title", { name: a.name }) });
+  const key = a.symbol + "|" + CHART.range, my = ++CHART.seq;
+  let bars = CHART.cache[key];
+  if (bars && Date.now() - bars.at > (bars.intraday ? 60e3 : 600e3)) bars = null;  // eski veri yenilenir
+  if (!bars) {
+    wrap.classList.add("busy");
+    if (!wrap.firstChild) wrap.append(el("div", "ch-empty muted", t("loading")));
+    try { bars = await Analiz.ohlc(a.symbol, CHART.range); bars.at = Date.now(); CHART.cache[key] = bars; }
+    catch (e) { bars = chartFallback(a, CHART.range); }
+    if (my !== CHART.seq || !document.body.contains(wrap)) return;  // bu arada başka seçim yapıldı
+    wrap.classList.remove("busy");
+  }
+  const note = $("chNote");
+  if (note) { note.hidden = !bars.fallback; note.textContent = bars.fallback ? t("ch_fail") : ""; }
+  renderPriceChart(wrap, bars, bars.fallback ? "line" : CHART.type, a);
+}
+function chTimeFmt(ms, bars, long) {
+  const d = new Date(ms), loc = I18N.locale;
+  if (bars.intraday) {
+    const tm = d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+    if (bars.range === "1d" && !long) return tm;
+    return d.toLocaleDateString(loc, { day: "numeric", month: "short" }) + " " + tm;
+  }
+  if (bars.range === "5y" && !long) return d.toLocaleDateString(loc, { month: "short", year: "numeric" });
+  return d.toLocaleDateString(loc, { day: "numeric", month: "short", year: long || bars.range === "1y" ? "numeric" : undefined, timeZone: "UTC" });
+}
+function renderPriceChart(wrap, bars, type, a) {
+  const n = bars.t.length;
+  if (n < 2) { wrap.replaceChildren(el("div", "ch-empty muted", t("insufficient"))); return; }
+  const candle = type === "candle" && bars.o;
+  const W = Math.max(320, wrap.clientWidth || 1000), H = W < 600 ? 260 : 340, L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
+  const lines = candle ? [["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]] : [["c", t("close"), "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
+  const lg = $("chLegend");
+  if (lg) {
+    lg.replaceChildren();
+    if (candle) { const u = el("span", "cdl up", t("ch_candle")); lg.append(u); }
+    lines.forEach(([k, name, c]) => { if (!bars[k].some((v) => v != null)) return; const s = el("span", "", name); s.style.setProperty("--c", `var(${c})`); lg.append(s); });
+  }
+  const vals = [];
+  for (let i = 0; i < n; i++) {
+    if (candle) vals.push(bars.h[i], bars.l[i]); else vals.push(bars.c[i]);
+  }
+  // Ortalamalar ölçeği yalnızca fiyata yakınsa genişletir (uzak EMA200 grafiği basık göstermesin)
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const rng0 = hi - lo || Math.abs(hi) * 0.01 || 1;
+  lines.forEach(([k]) => { if (k === "c") return; bars[k].forEach((v) => { if (v != null && v > lo - rng0 * 0.35 && v < hi + rng0 * 0.35) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
+  const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const pw = W - L - R, step = pw / n;
+  const x = (i) => L + step * (i + 0.5), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", class: "ch-svg", "aria-label": t("chart_name", { name: a.name }) });
+  const clip = svgEl("clipPath", { id: "chClip" }); clip.append(svgEl("rect", { x: L, y: T, width: pw, height: H - T - B }));
+  const defs = svgEl("defs"); defs.append(clip); svg.append(defs);
   for (let i = 0; i <= 4; i++) {
     const v = lo + ((hi - lo) * i) / 4, yy = y(v);
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)" }));
     const tx = svgEl("text", { x: W - R + 6, y: yy + 4 }); tx.textContent = v >= 1000 ? nf(v, 0) : fmtP(v); svg.append(tx);
   }
-  for (let i = 0; i <= NT; i++) {
-    const idx = Math.round((i * (n - 1)) / NT), tx = svgEl("text", { x: x(idx), y: H - 8, "text-anchor": i === 0 ? "start" : i === NT ? "end" : "middle" });
-    tx.textContent = ch.dates[idx]; svg.append(tx);
+  const nt = Math.min(NT, n - 1), seen = new Set();
+  for (let i = 0; i <= nt; i++) {
+    const idx = Math.round((i * (n - 1)) / nt);
+    if (seen.has(idx)) continue; seen.add(idx);
+    const tx = svgEl("text", { x: x(idx), y: H - 8, "text-anchor": i === 0 ? "start" : i === nt ? "end" : "middle" });
+    tx.textContent = chTimeFmt(bars.t[idx], bars, false); svg.append(tx);
   }
-  [...SERIES].reverse().forEach(([k, , c]) => {
+  const g = svgEl("g", { "clip-path": "url(#chClip)" }); svg.append(g);
+  if (candle) {
+    const bw = Math.max(1, Math.min(14, step * 0.64));
+    let up = "", dn = "", wu = "", wd = "";
+    for (let i = 0; i < n; i++) {
+      const o = bars.o[i], c = bars.c[i], isUp = c >= o, xx = x(i);
+      const top = y(Math.max(o, c)), bot = y(Math.min(o, c)), hgt = Math.max(1, bot - top);
+      const wick = `M${xx.toFixed(1)} ${y(bars.h[i]).toFixed(1)}V${y(bars.l[i]).toFixed(1)}`;
+      const body = `M${(xx - bw / 2).toFixed(1)} ${top.toFixed(1)}h${bw.toFixed(1)}v${hgt.toFixed(1)}h${(-bw).toFixed(1)}Z`;
+      if (isUp) { wu += wick; up += body; } else { wd += wick; dn += body; }
+    }
+    g.append(svgEl("path", { d: wu, stroke: "var(--up)", "stroke-width": 1, fill: "none" }), svgEl("path", { d: wd, stroke: "var(--down)", "stroke-width": 1, fill: "none" }),
+      svgEl("path", { d: up, fill: "var(--up)" }), svgEl("path", { d: dn, fill: "var(--down)" }));
+  }
+  [...lines].reverse().forEach(([k, , c]) => {
     let d = "", pen = false;
-    ch[k].forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
-    svg.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": k === "close" ? 2 : 1.5, "stroke-linejoin": "round" }));
+    bars[k].forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+    if (d) g.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": k === "c" ? 2 : 1.5, "stroke-linejoin": "round", opacity: candle ? 0.9 : 1 }));
   });
   const hair = svgEl("line", { y1: T, y2: H - B, stroke: "var(--text-3)", "stroke-dasharray": "3 3", visibility: "hidden" });
-  const dots = SERIES.map(([, , c]) => svgEl("circle", { r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }));
-  svg.append(hair, ...dots);
+  const hairY = svgEl("line", { x1: L, x2: W - R, stroke: "var(--text-3)", "stroke-dasharray": "3 3", visibility: "hidden" });
+  const dots = lines.map(([, , c]) => svgEl("circle", { r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }));
+  svg.append(hair, hairY, ...dots);
   const tip = el("div", "tip"); tip.hidden = true;
   wrap.replaceChildren(svg, tip);
+  const row = (lab, val, c, cls) => { const r = el("div", "row" + (cls ? " " + cls : "")), s = el("span", c ? "" : "plain", lab); if (c) s.style.setProperty("--c", `var(${c})`); r.append(s, el("b", "num", val)); return r; };
   svg.addEventListener("pointermove", (e) => {
-    const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W;
-    const i = Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1))));
+    const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W, py = ((e.clientY - r.top) / r.height) * H;
+    const i = Math.max(0, Math.min(n - 1, Math.floor((px - L) / step)));
     hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
-    tip.replaceChildren(el("div", "muted", ch.dates[i]));
-    SERIES.forEach(([k, name, c], j) => {
-      const v = ch[k][i];
-      dots[j].setAttribute("visibility", v == null ? "hidden" : "visible");
+    if (py > T && py < H - B) { hairY.setAttribute("y1", py); hairY.setAttribute("y2", py); hairY.setAttribute("visibility", "visible"); } else hairY.setAttribute("visibility", "hidden");
+    tip.replaceChildren(el("div", "muted", chTimeFmt(bars.t[i], bars, true)));
+    if (candle) {
+      const o = bars.o[i], c = bars.c[i], ch = o ? 100 * (c / o - 1) : 0;
+      tip.append(row(t("ch_open"), fmtP(o)), row(t("ch_high"), fmtP(bars.h[i])), row(t("ch_low"), fmtP(bars.l[i])), row(t("close"), fmtP(c)));
+      const cr = row("", pct(Math.round(ch * 100) / 100)); cr.lastChild.className = "num " + (ch > 0 ? "up" : ch < 0 ? "down" : "muted"); tip.append(cr);
+    }
+    lines.forEach(([k, name, c], j) => {
+      const v = bars[k][i];
+      dots[j].setAttribute("visibility", v == null || candle ? "hidden" : "visible");
       if (v == null) return;
       dots[j].setAttribute("cx", x(i)); dots[j].setAttribute("cy", y(v));
-      const row = el("div", "row"), lab = el("span", "", name === "close" ? t("close") : name); lab.style.setProperty("--c", `var(${c})`);
-      row.append(lab, el("b", "num", fmtP(v))); tip.append(row);
+      tip.append(row(name, fmtP(v), c));
     });
     tip.hidden = false;
     const left = (x(i) / W) * r.width;
     tip.style.left = (left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12) + "px";
   });
-  svg.addEventListener("pointerleave", () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); hairY.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); });
 }
 
 function horizonsGrid(a) {
