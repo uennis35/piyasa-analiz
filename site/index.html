@@ -98,7 +98,7 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .btn.primary { color: var(--surface); background: var(--text); border-color: var(--text); font-weight: 600; }
 .btn:disabled { opacity: .55; cursor: wait; }
 .banner { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--s2); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
-.search { display: flex; gap: 8px; margin-bottom: 6px; }
+.search { display: flex; gap: 8px; margin-bottom: 14px; }
 .search input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .search input:focus { outline: 2px solid var(--s1); outline-offset: -1px; }
 .hint { margin: 0 0 14px; }
@@ -254,7 +254,6 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
     <button class="btn primary" id="go"></button>
     <ul id="suggest" class="suggest" role="listbox" hidden></ul>
   </form>
-  <p class="muted hint" id="hint"></p>
   <div id="searchMsg" class="banner" aria-live="polite"></div>
   <div id="banner"></div>
   <div id="view"><p class="muted" id="loading">Loading…</p></div>

@@ -119,7 +119,6 @@ function renderChromeText() {
   $("lang").setAttribute("aria-label", t("language"));
   $("q").placeholder = t("search_ph");
   $("go").textContent = t("analyze");
-  $("hint").replaceChildren(...rich("hint", {}, { link: link(t("add_github"), REQ) }));
   $("disclaimer").textContent = t("disclaimer");
   if (typeof trackNav === "function") trackNav();
   $("updated").textContent = LATEST ? t("updated", { time: time(LATEST.generated_at) }) : "";
