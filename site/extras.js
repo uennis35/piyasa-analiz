@@ -58,10 +58,15 @@ function matchScore(q, it) {
   if (qw.every((w) => words.some((x) => x.startsWith(w)))) return 680 - Math.min(60, it.ns.length - qn.length);
   const compact = it.ns.replace(/ /g, ""), qc = qn.replace(/ /g, "");
   if (qc.length >= 3 && compact.includes(qc)) return 560;
-  if (qc.length >= 4) {  // harf sırası (ör. "taketwo" ~ "take two interactive")
-    let i = 0, gaps = 0, last = -1;
-    for (let j = 0; j < compact.length && i < qc.length; j++) if (compact[j] === qc[i]) { if (last >= 0) gaps += j - last - 1; last = j; i++; }
-    if (i === qc.length && gaps <= Math.floor(qc.length / 2)) return 400 - gaps * 5;
+  if (qc.length >= 4) {  // harf sırası (ör. "taketwo" ~ "take two interactive"); bir kelimenin başından başlamalı
+    const starts = new Set(); let pos = 0;
+    for (const w of words) { starts.add(pos); pos += w.length; }
+    for (const st of starts) {
+      if (compact[st] !== qc[0]) continue;
+      let i = 1, gaps = 0, last = st;
+      for (let j = st + 1; j < compact.length && i < qc.length; j++) if (compact[j] === qc[i]) { gaps += j - last - 1; last = j; i++; }
+      if (i === qc.length && gaps <= Math.floor(qc.length / 2)) return 400 - gaps * 5;
+    }
   }
   return 0;
 }
@@ -69,7 +74,8 @@ function suggest(q, n = 8) {
   if (!DIR) return [];
   const res = [];
   for (const it of DIR) { const sc = matchScore(q, it); if (sc > 0) res.push([sc, it]); }
-  res.sort((a, b) => b[0] - a[0] || a[1].r - b[1].r || a[1].n.length - b[1].n.length);
+  // Yakın puanlar (25 puanlık dilim) içinde daha bilinen varlık öne: "nvidia" -> NVDA
+  res.sort((a, b) => Math.round(b[0] / 25) - Math.round(a[0] / 25) || a[1].r - b[1].r || b[0] - a[0] || a[1].n.length - b[1].n.length);
   return res.slice(0, n);
 }
 function bestMatch(q) {
