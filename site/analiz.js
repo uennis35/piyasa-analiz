@@ -443,7 +443,7 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         const rows = await r.json();
         if (!rows.length) throw notFound();
-        return { t: rows.map((k) => k[0]), o: rows.map((k) => +k[1]), h: rows.map((k) => +k[2]), l: rows.map((k) => +k[3]), c: rows.map((k) => +k[4]), v: rows.map((k) => +k[5]) };
+        return { t: rows.map((k) => k[0]), o: rows.map((k) => +k[1]), h: rows.map((k) => +k[2]), l: rows.map((k) => +k[3]), c: rows.map((k) => +k[4]) };
       } catch (e) { if (e.notFound) throw e; lastErr = e; }
     }
     throw lastErr;
@@ -454,13 +454,12 @@
     if (!res || !res.timestamp) throw notFound();
     const q = res.indicators.quote[0];
     const adj = res.indicators.adjclose && res.indicators.adjclose[0] && res.indicators.adjclose[0].adjclose;
-    const out = { t: [], o: [], h: [], l: [], c: [], v: [] };
+    const out = { t: [], o: [], h: [], l: [], c: [] };
     res.timestamp.forEach((ts, i) => {
       const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
       if (![o, h, l, c].every(isNum)) return;
       const k = adj && isNum(adj[i]) ? adj[i] / c : 1;
       out.t.push(ts * 1000); out.o.push(o * k); out.h.push(h * k); out.l.push(l * k); out.c.push(c * k);
-      out.v.push(q.volume && isNum(q.volume[i]) ? q.volume[i] : 0);
     });
     if (!out.t.length) throw notFound();
     return out;
@@ -485,32 +484,26 @@
       intraday = yi === "1h";
     }
     // Ortalamalar tüm geçmiş üzerinden hesaplanır, sonra seçilen süre kesilir
-    const e50 = ema(bars.c, 50), e200 = ema(bars.c, 200), ind = indicators(bars.c);
+    const e50 = ema(bars.c, 50), e200 = ema(bars.c, 200);
     const end = bars.t[bars.t.length - 1];
     let from = bars.t.findIndex((x) => x > end - span);
     if (from < 0) from = 0;
     from = Math.min(from, Math.max(0, bars.t.length - 2));
     const cut = (a) => a.slice(from);
     const fix = (a) => cut(a).map((v) => (isNum(v) ? v : null));
-    const indCut = {}; for (const k in ind) indCut[k] = fix(ind[k]);
-    return { t: cut(bars.t), o: cut(bars.o), h: cut(bars.h), l: cut(bars.l), c: cut(bars.c), v: bars.v ? cut(bars.v) : null, ema50: fix(e50), ema200: fix(e200), ...indCut, intraday, range };
+    return { t: cut(bars.t), o: cut(bars.o), h: cut(bars.h), l: cut(bars.l), c: cut(bars.c), ema50: fix(e50), ema200: fix(e200), intraday, range };
   }
 
-  // Grafik göstergeleri: Bollinger (20, 2), RSI (14), MACD (12, 26, 9)
-  function indicators(c) {
-    const bb = bollinger(c), m = macd(c);
-    return { bbU: bb.up, bbM: bb.mid, bbL: bb.lo, rsi: rsi(c), macd: m.line, macdSig: m.signal, macdHist: m.hist };
-  }
   // Mum aralığına göre veri: her mum seçilen süreyi temsil eder (15dk, 1sa, 4sa, 1G, 1H)
   const IV_MS = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": DAY, "1w": 7 * DAY };
   // Saatlik mumları gün içinde 4'erli gruplar (köprüde 4 saatlik aralık yok)
   function group4h(b) {
-    const out = { t: [], o: [], h: [], l: [], c: [], v: [] };
+    const out = { t: [], o: [], h: [], l: [], c: [] };
     let day = null, k = 0;
     for (let i = 0; i < b.t.length; i++) {
       const d = new Date(b.t[i]).toISOString().slice(0, 10);
-      if (d !== day || k === 4) { day = d; k = 0; out.t.push(b.t[i]); out.o.push(b.o[i]); out.h.push(b.h[i]); out.l.push(b.l[i]); out.c.push(b.c[i]); out.v.push(b.v ? b.v[i] : 0); }
-      else { const j = out.t.length - 1; out.h[j] = Math.max(out.h[j], b.h[i]); out.l[j] = Math.min(out.l[j], b.l[i]); out.c[j] = b.c[i]; out.v[j] += b.v ? b.v[i] : 0; }
+      if (d !== day || k === 4) { day = d; k = 0; out.t.push(b.t[i]); out.o.push(b.o[i]); out.h.push(b.h[i]); out.l.push(b.l[i]); out.c.push(b.c[i]); }
+      else { const j = out.t.length - 1; out.h[j] = Math.max(out.h[j], b.h[i]); out.l[j] = Math.min(out.l[j], b.l[i]); out.c[j] = b.c[i]; }
       k++;
     }
     return out;
@@ -530,12 +523,11 @@
       if (iv === "4h") bars = group4h(bars);
     }
     const fix = (a) => a.map((v) => (isNum(v) ? v : null));
-    const ind = indicators(bars.c); for (const k in ind) ind[k] = fix(ind[k]);
-    return { ...bars, ema50: fix(ema(bars.c, 50)), ema200: fix(ema(bars.c, 200)), ...ind, iv, ms: IV_MS[iv], src, intraday: IV_MS[iv] < DAY };
+    return { ...bars, ema50: fix(ema(bars.c, 50)), ema200: fix(ema(bars.c, 200)), iv, ms: IV_MS[iv], src, intraday: IV_MS[iv] < DAY };
   }
 
   const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS,
-    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h, indicators };
+    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
