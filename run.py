@@ -209,14 +209,17 @@ def rank(assets: list[dict], universe: list[str]) -> dict:
     buy, used = [], set()
     for a in sorted((a for a in pool if by_model and a["signal"] == "long"), key=score, reverse=True)[:TOP_N]:
         buy.append(pick(a, "signal")); used.add(a["symbol"])
-    for a in sorted((a for a in pool if a["symbol"] not in used and not (by_model and a["signal"] == "short")), key=score, reverse=True):
+    # yer kalırsa: önce ters sinyali olmayanlar, gerekirse (hepsi tek yöne bakıyorsa) diğerleri; hepsi eğilime göre
+    rest = sorted((a for a in pool if a["symbol"] not in used), key=lambda a: (by_model and a["signal"] == "short", -score(a)))
+    for a in rest:
         if len(buy) >= n_side:
             break
         buy.append(pick(a, "lean")); used.add(a["symbol"])
     sell = []
     for a in sorted((a for a in pool if by_model and a["signal"] == "short" and a["symbol"] not in used), key=score)[:TOP_N]:
         sell.append(pick(a, "signal")); used.add(a["symbol"])
-    for a in sorted((a for a in pool if a["symbol"] not in used and not (by_model and a["signal"] == "long")), key=score):
+    rest = sorted((a for a in pool if a["symbol"] not in used), key=lambda a: (by_model and a["signal"] == "long", score(a)))
+    for a in rest:
         if len(sell) >= n_side:
             break
         sell.append(pick(a, "lean")); used.add(a["symbol"])
