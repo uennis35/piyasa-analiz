@@ -148,6 +148,7 @@ function renderChromeText() {
   $("theme").textContent = dark ? "☀ " + t("theme_light") : "☾ " + t("theme_dark");
   $("theme").setAttribute("aria-pressed", dark);
   $("lang").setAttribute("aria-label", t("language"));
+  if (typeof paintInstallRow === "function") paintInstallRow();
   if ($("setTitle")) { $("setTitle").textContent = t("settings"); $("setLangL").textContent = t("language"); $("setCcyL").textContent = t("currency"); $("setBtn").setAttribute("aria-label", t("settings")); $("setBtn").title = t("settings"); }
   $("q").placeholder = t("search_ph");
   $("go").textContent = t("analyze");
@@ -178,6 +179,7 @@ function renderChromeText() {
 function renderHome() {
   const v = $("view"); v.replaceChildren();
   v.append(guidePanel());
+  if (typeof pfHomePanel === "function") { const pp = pfHomePanel(); if (pp) v.append(pp); }
   if (typeof myWatchPanel === "function") v.append(myWatchPanel());
   if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
   // en güçlü 5 alım / 5 satım
@@ -509,6 +511,7 @@ function renderAsset(a) {
   const h = el("h2", "", a.name); h.style.fontSize = "22px";
   if (a.live) h.append(el("span", "badge", t("live")));
   if (typeof starButton === "function") h.append(starButton(a));
+  if (typeof pfButton === "function") h.append(pfButton(a));
   left.append(h, el("div", "muted", a.symbol + (a.group ? " · " + t("g_" + a.group) : "")));
   const right = el("div"), price = el("span", "price num", money(a.price, a.symbol, a.group) + " ");
   price.append(chgSpan(a.change_pct));
@@ -516,7 +519,7 @@ function renderAsset(a) {
   right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
     : a.generated_at ? t("updated", { time: time(a.generated_at) }) : ""));
   head.append(left, right); v.append(head);
-  v.append(infoPanel(a), signalPanel(a), chartPanel(a), horizonsGrid(a), newsPanel(a), sourcesPanel(a));
+  v.append(infoPanel(a), signalPanel(a), assetTrackPanel(a), chartPanel(a), horizonsGrid(a), newsPanel(a), sourcesPanel(a));
   requestAnimationFrame(() => drawChart(a));
 }
 
@@ -600,6 +603,42 @@ function infoPanel(a) {
   return p;
 }
 
+// ---------------------------------------------------------------- varlığın kendi sinyal sicili
+let TRACK_P = null;
+const loadTrack = () => (TRACK_P = TRACK_P || fetch("data/track.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+function assetTrackPanel(a) {
+  const p = el("section", "panel atrack"); p.hidden = true;
+  loadTrack().then((T) => {
+    if (!T || !T.since || !document.body.contains(p)) return;
+    const A = T.by_asset && T.by_asset[a.symbol];
+    const head = el("div", "panel-head"), all = el("a", "muted", t("track_asset_all")); all.href = "#/sicil";
+    head.append(el("h2", "", t("track_asset_title")), all);
+    p.replaceChildren(head);
+    if (!A || !A.items || !A.items.length) {
+      p.append(el("p", "muted", t("track_asset_none")));
+    } else {
+      const sum = el("div", "atrack-sum");
+      const stat = (lab, val, cls) => { const d = el("div", "stat"); d.append(el("span", "muted", lab), el("b", "num " + (cls || ""), val)); return d; };
+      sum.append(stat(t("track_done"), String(A.n)),
+        stat(t("track_hit"), A.hit == null ? "–" : nf(A.hit, 1) + "%", A.hit == null ? "muted" : A.hit >= 50 ? "up" : "down"),
+        stat(t("track_avg"), A.avg == null ? "–" : pct(A.avg), A.avg > 0 ? "up" : A.avg < 0 ? "down" : "muted"),
+        stat(t("track_open"), String(A.open)));
+      const ul = el("ul", "plist trk");
+      A.items.forEach((r) => {
+        const li = el("li"), row = el("div", "trow");
+        const nm = el("span", "nm", t("h_" + r.h)); nm.append(el("small", "", r.d));
+        const done = r.exit != null;
+        const px = el("span", "muted num", money(r.px, a.symbol, a.group) + (done ? " → " + money(r.exit, a.symbol, a.group) : ""));
+        const res = done ? el("span", "num " + (r.hit ? "up" : "down"), (r.hit ? "✓ " : "✗ ") + pct(r.ret)) : el("span", "muted", t("track_due", { date: r.due }));
+        row.append(nm, pill(r.sig), px, res); li.append(row); ul.append(li);
+      });
+      p.append(sum, ul);
+    }
+    p.hidden = false;
+  });
+  return p;
+}
+
 function meter(score, label) {
   const m = el("div", "meter"); m.setAttribute("role", "img"); m.setAttribute("aria-label", label + " " + sgn(score) + " (−100 … +100)");
   const dot = el("div", "dot"); dot.style.left = (50 + score / 2) + "%";
@@ -673,7 +712,10 @@ const CHART = {
   iv: CH_IVS.includes(store.get("civ")) ? store.get("civ") : "1d",
   type: store.get("ctype") === "line" ? "line" : "candle",
   cache: {}, seq: 0, st: null,
+  ind: (() => { try { const v = JSON.parse(store.get("cind")); if (Array.isArray(v)) return new Set(v); } catch (e) { /* yok */ } return new Set(["vol", "ema"]); })(),
 };
+// Grafikte açılıp kapanabilen katmanlar: [anahtar, etiket anahtarı, renk]
+const CH_IND = [["vol", "chip_vol", "--text-3"], ["ema", "chip_ema", "--s2"], ["bb", "chip_bb", "--s4"], ["rsi", "chip_rsi", "--s5"], ["macd", "chip_macd", "--s1"]];
 const isCoin = (a) => /-USD$/.test(a.symbol || "");
 function segGroup(label, items, cur, onPick, disabled) {
   const g = el("div", "seg"); g.setAttribute("role", "group"); g.setAttribute("aria-label", label);
@@ -703,7 +745,17 @@ function chartPanel(a) {
   sync();
   bar.append(rg, iv, ty);
   head.append(bar);
-  const lg = el("div", "legend"); lg.id = "chLegend";
+  const lg = el("div", "legend ch-chips"); lg.id = "chLegend";
+  CH_IND.forEach(([k, lab, c]) => {
+    const b = el("button", "chip", t(lab)); b.type = "button"; b.dataset.k = k; b.style.setProperty("--c", `var(${c})`);
+    b.setAttribute("aria-pressed", CHART.ind.has(k));
+    b.onclick = () => {
+      if (CHART.ind.has(k)) CHART.ind.delete(k); else CHART.ind.add(k);
+      b.setAttribute("aria-pressed", CHART.ind.has(k)); store.set("cind", JSON.stringify([...CHART.ind]));
+      if (CHART.st && CHART.st.paint) CHART.st.paint();
+    };
+    lg.append(b);
+  });
   const wrap = el("div", "chart-wrap"); wrap.id = "chartWrap";
   const note = el("p", "muted ch-note"); note.id = "chNote"; note.hidden = true;
   const det = el("details"); det.append(el("summary", "", t("table_30")));
@@ -723,7 +775,8 @@ function chartFallback(a, range) {
   const ts = ch.dates.map((d) => Date.parse(d + "T00:00:00Z")), end = ts[ts.length - 1];
   let from = ts.findIndex((x) => x > end - span); if (from < 0) from = 0; from = Math.min(from, Math.max(0, ts.length - 2));
   const cut = (k) => ch[k].slice(from);
-  return { t: ts.slice(from), o: null, h: null, l: null, c: cut("close"), ema50: cut("ema50"), ema200: cut("ema200"), intraday: false, range, fallback: true };
+  const ind = Analiz.indicators(ch.close); const fx = (arr) => arr.slice(from).map((v) => (Number.isFinite(v) ? v : null)); const ic = {}; for (const k in ind) ic[k] = fx(ind[k]);
+  return { t: ts.slice(from), o: null, h: null, l: null, v: null, c: cut("close"), ema50: cut("ema50"), ema200: cut("ema200"), ...ic, intraday: false, range, fallback: true };
 }
 async function drawChart(a) {
   const wrap = $("chartWrap");
@@ -795,31 +848,35 @@ function chartView(wrap, bars, type, a) {
     st.s = Math.round(at - ratio * ns); st.e = st.s + ns; clampView(); req();
   }
   function paint() {
-    const N = bars.t.length;
-    const W = Math.max(320, wrap.clientWidth || 1000), H = W < 600 ? 270 : 350, L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
+    const N = bars.t.length, on = (k) => CHART.ind.has(k);
+    const W = Math.max(320, wrap.clientWidth || 1000), L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
+    const PH = W < 600 ? 230 : 300, SH = W < 600 ? 64 : 80, GAP = 10;
+    const subs = [on("rsi") && bars.rsi ? "rsi" : null, on("macd") && bars.macd ? "macd" : null].filter(Boolean);
+    const H = T + PH + subs.length * (SH + GAP) + B;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const candle = st.type === "candle" && bars.o;
+    const vol = on("vol") && bars.v && bars.v.some((x) => x > 0);
     const s = Math.max(0, Math.floor(st.s)), e = Math.min(N, Math.ceil(st.e)), slots = st.e - st.s;
-    const lines = candle ? [["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]] : [["c", t("close"), "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
-    const lg = $("chLegend");
-    if (lg && st.fresh) {
-      lg.replaceChildren();
-      if (candle) lg.append(el("span", "cdl", t("ch_candle") + (bars.iv ? " · " + t("iv_" + bars.iv) : "")));
-      lines.forEach(([k, name, c]) => { if (!bars[k].some((v) => v != null)) return; const sp = el("span", "", name); sp.style.setProperty("--c", `var(${c})`); lg.append(sp); });
-    }
+    const lines = [];
+    if (!candle) lines.push(["c", t("close"), "--s1", 2]);
+    if (on("ema")) lines.push(["ema50", "EMA50", "--s2", 1.5], ["ema200", "EMA200", "--s3", 1.5]);
+    if (on("bb") && bars.bbU) lines.push(["bbU", "BB ↑", "--s4", 1], ["bbM", "BB", "--s4", 1], ["bbL", "BB ↓", "--s4", 1]);
     let lo = Infinity, hi = -Infinity;
     for (let i = s; i < e; i++) { if (candle) { lo = Math.min(lo, bars.l[i]); hi = Math.max(hi, bars.h[i]); } else { lo = Math.min(lo, bars.c[i]); hi = Math.max(hi, bars.c[i]); } }
     const rng0 = hi - lo || Math.abs(hi) * 0.01 || 1;
     lines.forEach(([k]) => { if (k === "c") return; for (let i = s; i < e; i++) { const v = bars[k][i]; if (v != null && v > lo - rng0 * 0.35 && v < hi + rng0 * 0.35) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } });
     const pad = (hi - lo) * 0.07 || 1; lo -= pad; hi += pad;
+    if (vol) lo -= (hi - lo) * 0.22;  // hacim çubuklarına alttan yer aç
     const pw = W - L - R, step = pw / slots;
-    const x = (i) => L + step * (i - st.s + 0.5), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-    geo = { W, H, L, R, T, B, step, x, y, lo, hi, s, e, candle, lines };
+    const x = (i) => L + step * (i - st.s + 0.5), y = (v) => T + (1 - (v - lo) / (hi - lo)) * PH;
+    const paneTop = (j) => T + PH + GAP + j * (SH + GAP);
+    geo = { W, H, L, R, T, B, PH, SH, GAP, step, x, y, lo, hi, s, e, candle, lines, subs, paneTop, vol };
     svg.replaceChildren();
     const clip = svgEl("clipPath", { id: "chClip" }); clip.append(svgEl("rect", { x: L, y: T, width: pw, height: H - T - B }));
     const defs = svgEl("defs"); defs.append(clip); svg.append(defs);
     for (let i = 0; i <= 4; i++) {
       const v = lo + ((hi - lo) * i) / 4, yy = y(v);
+      if (vol && i === 0) continue;
       svg.append(svgEl("line", { x1: L, x2: W - R, y1: yy, y2: yy, stroke: "var(--grid)" }));
       const tx = svgEl("text", { x: W - R + 6, y: yy + 4 }); tx.textContent = v >= 1000 ? nf(v, 0) : fmtP(v); svg.append(tx);
     }
@@ -831,8 +888,20 @@ function chartView(wrap, bars, type, a) {
       tx.textContent = chTimeFmt(bars.t[idx], bars, false, W < 600); svg.append(tx);
     }
     const g = svgEl("g", { "clip-path": "url(#chClip)" }); svg.append(g);
+    const bw = Math.max(1, Math.min(18, step * 0.66));
+    if (vol) {  // hacim: fiyat panelinin alt %20'si, mumun yönüne göre renkli
+      let mv = 0; for (let i = s; i < e; i++) mv = Math.max(mv, bars.v[i] || 0);
+      let vu = "", vd = "";
+      const base = T + PH, vh = PH * 0.18;
+      for (let i = s; i < e; i++) {
+        const hh = mv ? ((bars.v[i] || 0) / mv) * vh : 0; if (hh <= 0) continue;
+        const r = `M${(x(i) - bw / 2).toFixed(1)} ${(base - hh).toFixed(1)}h${bw.toFixed(1)}v${hh.toFixed(1)}h${(-bw).toFixed(1)}Z`;
+        const upc = bars.o ? bars.c[i] >= bars.o[i] : i === 0 || bars.c[i] >= bars.c[i - 1];
+        if (upc) vu += r; else vd += r;
+      }
+      g.append(svgEl("path", { d: vu, fill: "var(--up)", opacity: 0.28 }), svgEl("path", { d: vd, fill: "var(--down)", opacity: 0.28 }));
+    }
     if (candle) {
-      const bw = Math.max(1, Math.min(18, step * 0.66));
       let up = "", dn = "", wu = "", wd = "";
       for (let i = s; i < e; i++) {
         const o = bars.o[i], c = bars.c[i], xx = x(i);
@@ -844,10 +913,34 @@ function chartView(wrap, bars, type, a) {
       g.append(svgEl("path", { d: wu, stroke: "var(--up)", "stroke-width": 1, fill: "none" }), svgEl("path", { d: wd, stroke: "var(--down)", "stroke-width": 1, fill: "none" }),
         svgEl("path", { d: up, fill: "var(--up)" }), svgEl("path", { d: dn, fill: "var(--down)" }));
     }
-    [...lines].reverse().forEach(([k, , c]) => {
-      let d = "", pen = false;
-      for (let i = Math.max(0, s - 1); i < Math.min(N, e + 1); i++) { const v = bars[k][i]; if (v == null) { pen = false; continue; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; }
-      if (d) g.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": k === "c" ? 2 : 1.5, "stroke-linejoin": "round", opacity: candle ? 0.9 : 1 }));
+    const pathOf = (arr, yf) => { let d = "", pen = false; for (let i = Math.max(0, s - 1); i < Math.min(N, e + 1); i++) { const v = arr[i]; if (v == null) { pen = false; continue; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + yf(v).toFixed(1); pen = true; } return d; };
+    [...lines].reverse().forEach(([k, , c, sw]) => {
+      const d = pathOf(bars[k], y);
+      if (d) g.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": sw, "stroke-linejoin": "round", opacity: k.startsWith("bb") ? 0.75 : candle ? 0.9 : 1, "stroke-dasharray": k === "bbM" ? "4 3" : "none" }));
+    });
+    // Alt paneller: RSI ve MACD (kendi ölçekleriyle)
+    subs.forEach((kind, j) => {
+      const top = paneTop(j), yb = top + SH;
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: top - GAP / 2, y2: top - GAP / 2, stroke: "var(--line)" }));
+      const lab = svgEl("text", { x: L + 4, y: top + 11, class: "lbl" }); lab.textContent = kind === "rsi" ? "RSI 14" : "MACD 12·26·9"; svg.append(lab);
+      if (kind === "rsi") {
+        const ry = (v) => top + (1 - v / 100) * SH;
+        [30, 70].forEach((lv) => { svg.append(svgEl("line", { x1: L, x2: W - R, y1: ry(lv), y2: ry(lv), stroke: "var(--grid)", "stroke-dasharray": "3 3" })); const tx = svgEl("text", { x: W - R + 6, y: ry(lv) + 4 }); tx.textContent = lv; svg.append(tx); });
+        svg.append(svgEl("rect", { x: L, y: ry(70), width: pw, height: ry(30) - ry(70), fill: "var(--s5)", opacity: 0.05 }));
+        const d = pathOf(bars.rsi, ry); if (d) g.append(svgEl("path", { d, fill: "none", stroke: "var(--s5)", "stroke-width": 1.5 }));
+      } else {
+        let m = 0; for (let i = s; i < e; i++) for (const k of ["macd", "macdSig", "macdHist"]) { const v = bars[k][i]; if (v != null) m = Math.max(m, Math.abs(v)); }
+        m = m || 1;
+        const my = (v) => top + SH / 2 - (v / m) * (SH / 2 - 4);
+        svg.append(svgEl("line", { x1: L, x2: W - R, y1: my(0), y2: my(0), stroke: "var(--grid)" }));
+        let hu = "", hd = "";
+        for (let i = s; i < e; i++) { const v = bars.macdHist[i]; if (v == null) continue; const y0 = my(0), y1 = my(v); const r = `M${(x(i) - bw / 2).toFixed(1)} ${Math.min(y0, y1).toFixed(1)}h${bw.toFixed(1)}v${Math.max(0.5, Math.abs(y1 - y0)).toFixed(1)}h${(-bw).toFixed(1)}Z`; if (v >= 0) hu += r; else hd += r; }
+        g.append(svgEl("path", { d: hu, fill: "var(--up)", opacity: 0.45 }), svgEl("path", { d: hd, fill: "var(--down)", opacity: 0.45 }));
+        const d1 = pathOf(bars.macd, my), d2 = pathOf(bars.macdSig, my);
+        if (d1) g.append(svgEl("path", { d: d1, fill: "none", stroke: "var(--s1)", "stroke-width": 1.5 }));
+        if (d2) g.append(svgEl("path", { d: d2, fill: "none", stroke: "var(--s2)", "stroke-width": 1.2 }));
+      }
+      void yb;
     });
     // Son fiyat çizgisi ve etiketi
     const lastC = bars.c[N - 1];
@@ -878,10 +971,13 @@ function chartView(wrap, bars, type, a) {
     }
     lines.forEach(([k, name, c]) => {
       const v = bars[k][i];
-      if (v == null) return;
-      if (!candle) svg.append(svgEl("circle", { class: "hv", cx: x(i), cy: y(v), r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2 }));
+      if (v == null || k === "bbM") return;
+      if (!candle && !k.startsWith("bb")) svg.append(svgEl("circle", { class: "hv", cx: x(i), cy: y(v), r: 4, fill: `var(${c})`, stroke: "var(--surface)", "stroke-width": 2 }));
       tip.append(row(name, fmtP(v), c));
     });
+    if (geo.vol && bars.v[i] != null) tip.append(row(t("chip_vol"), compactNum(bars.v[i]), "--text-3"));
+    if (geo.subs.includes("rsi") && bars.rsi[i] != null) tip.append(row("RSI", nf(bars.rsi[i], 1), "--s5"));
+    if (geo.subs.includes("macd") && bars.macd[i] != null) tip.append(row("MACD", fmtP(bars.macd[i]), "--s1"), row(t("chip_signal"), fmtP(bars.macdSig[i]), "--s2"));
     tip.hidden = false;
     const r = svg.getBoundingClientRect(), left = (x(i) / W) * r.width;
     tip.style.left = (left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12) + "px";
@@ -935,7 +1031,8 @@ function chartLive(sym, price) {
   if (now >= last + b.ms && b.src === "binance") {
     const follow = st.e >= N;
     b.t.push(last + b.ms * Math.floor((now - last) / b.ms)); b.o.push(b.c[N - 1]); b.h.push(Math.max(b.c[N - 1], price)); b.l.push(Math.min(b.c[N - 1], price)); b.c.push(price);
-    b.ema50.push(b.ema50[N - 1]); b.ema200.push(b.ema200[N - 1]);
+    for (const k of ["ema50", "ema200", "bbU", "bbM", "bbL", "rsi", "macd", "macdSig", "macdHist"]) if (b[k]) b[k].push(b[k][N - 1]);
+    if (b.v) b.v.push(0);
     if (follow) { st.s += 1; st.e += 1; }
   } else {
     b.c[N - 1] = price; b.h[N - 1] = Math.max(b.h[N - 1], price); b.l[N - 1] = Math.min(b.l[N - 1], price);
@@ -1132,6 +1229,7 @@ function route() {
   else if ((m = h.match(/^#\/s\/(.+)$/))) openSymbol(decodeURIComponent(m[1]));
   else if ((m = h.match(/^#\/m\/([a-z]+)$/)) && SECTIONS.includes(m[1])) { CURRENT = null; renderMarket(m[1]); }
   else if (h === "#/sicil") { CURRENT = null; renderTrack(); }
+  else if (h === "#/portfoy") { CURRENT = null; renderPortfolio(); }
   else { CURRENT = null; renderHome(); }
   window.scrollTo(0, 0);
 }
@@ -1139,6 +1237,7 @@ function renderAll() {
   renderChromeText();
   if (CURRENT) { if (CURRENT.live && !CURRENT.generated_at) enrich(CURRENT); renderAsset(CURRENT); }
   else if (location.hash === "#/sicil") renderTrack();
+  else if (location.hash === "#/portfoy") renderPortfolio();
   else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
 }
 addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; if (typeof interceptRoute === "function" && interceptRoute(location.hash)) return; route(); });
