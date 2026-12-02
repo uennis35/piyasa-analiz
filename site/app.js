@@ -104,10 +104,20 @@ function setupChrome() {
   sel.value = I18N.lang;
   sel.onchange = () => { I18N.set(sel.value); store.set("lang", sel.value); renderAll(); };
   $("theme").onclick = () => {
-    const dark = document.documentElement.dataset.theme !== "dark";
-    if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
-    store.set("theme", dark ? "dark" : "light");
-    renderChromeText();
+    const root = document.documentElement;
+    const dark = root.dataset.theme !== "dark";
+    const apply = () => {
+      if (dark) root.dataset.theme = "dark"; else delete root.dataset.theme;
+      store.set("theme", dark ? "dark" : "light");
+      renderChromeText();
+    };
+    // Tema yumuşak geçsin: destekleyen tarayıcıda tüm sayfa çapraz solar, diğerlerinde renkler geçişle değişir
+    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) return apply();
+    if (document.startViewTransition) { document.startViewTransition(apply); return; }
+    root.classList.add("theme-anim");
+    apply();
+    setTimeout(() => root.classList.remove("theme-anim"), 650);
   };
 }
 function renderChromeText() {
@@ -180,7 +190,7 @@ function renderHome() {
     list.forEach((a) => cards.append(card(a)));
     v.append(cards);
   }
-  v.append(perfPanel());
+  v.append(foldPanel(perfPanel()));
 }
 // Tek piyasa görünümü (☰ menüden): yalnızca o piyasanın varlıkları
 function renderMarket(sec) {
@@ -216,14 +226,26 @@ function guidePanel() {
 }
 function openGuide() {
   const d = el("dialog", "guide-dlg");
-  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => d.close();
+  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
   const ul = el("ul");
   for (const k of ["guide_price", "guide_signal", "guide_prob", "guide_strength", "guide_fg", "guide_use"]) { const li = el("li"); li.append(boldText(t(k, { L: t("sig_long"), S: t("sig_short"), W: t("sig_wait") }))); ul.append(li); }
   d.append(x, el("h2", "", t("guide_title")), ul, el("p", "muted", t("guide_note")));
-  d.addEventListener("click", (e) => { if (e.target === d) d.close(); });  // dışına tıklayınca kapanır
+  d.addEventListener("click", (e) => { if (e.target === d) closeDialog(d); });  // dışına tıklayınca kapanır
+  d.addEventListener("cancel", (e) => { e.preventDefault(); closeDialog(d); });  // Esc
   d.addEventListener("close", () => d.remove());
   document.body.append(d);
   d.showModal();
+  if (d.animate) d.animate([{ opacity: 0, transform: "translateY(10px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" });
+}
+// Pencere kapanırken yumuşakça söner
+function closeDialog(d) {
+  if (d.dataset.closing) return;
+  d.dataset.closing = "1";
+  if (!d.animate) return d.close();
+  const a = d.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px) scale(.98)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
+  let done = false;
+  const fin = () => { if (!done) { done = true; d.close(); } };
+  a.onfinish = fin; setTimeout(fin, 260);
 }
 // Kartlardaki vade satırları: başlık + olasılık (üstüne gelince açıklama)
 function miniHead() { const r = el("div", "mhead"); r.append(el("span", "", ""), el("span", "", t("chance_up"))); return r; }
@@ -306,6 +328,18 @@ function modelPanel(M) {
     const sc = el("div", "scroll"); sc.append(tb); p.append(sc);
   }
   return p;
+}
+// Paneli açılır-kapanır düğmeye çevirir: başlık düğme olur, içerik altında açılır (kapalı başlar)
+function foldPanel(p) {
+  const h2 = p.querySelector(".panel-head h2");
+  const d = el("details", "panel fold");
+  const s = el("summary");
+  s.append(el("span", "fold-title", h2 ? h2.textContent : ""), el("span", "chev", "▾"));
+  if (h2) h2.remove();
+  const body = el("div", "fold-body");
+  body.append(...p.childNodes);
+  d.append(s, body);
+  return d;
 }
 function perfPanel() {
   if (LATEST.model) return modelPanel(LATEST.model);

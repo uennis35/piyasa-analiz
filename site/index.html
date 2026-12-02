@@ -212,6 +212,18 @@ svg text.lbl { fill: var(--text-2); }
 .h dt { color: var(--text-3); } .h dd { margin: 0; text-align: right; }
 .h .bt { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--grid); }
 details { margin-top: 10px; font-size: 13px; }
+/* Açılır-kapanır panel (Model ne kadar isabetli?) */
+details.fold { margin-top: 0; font-size: inherit; padding: 0; }
+details.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; list-style: none; color: var(--text); font-weight: 650; font-size: 17px; border-radius: 12px; transition: background-color .2s ease; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary:hover { background: var(--bg); }
+details.fold .chev { font-size: 14px; color: var(--text-3); transition: transform .3s ease; }
+details.fold[open] .chev { transform: rotate(180deg); }
+details.fold .fold-body { padding: 0 16px 16px; }
+/* Tema geçişi: View Transitions desteklenmeyen tarayıcılarda renkler yumuşak değişir */
+html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
+  transition: background-color .55s ease, color .55s ease, border-color .55s ease, fill .55s ease, stroke .55s ease, box-shadow .55s ease !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .55s; animation-timing-function: ease; }
 summary { cursor: pointer; color: var(--text-2); }
 .summary p { margin: 0 0 8px; }
 .nlist { list-style: none; margin: 0; padding: 0; }

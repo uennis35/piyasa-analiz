@@ -508,3 +508,33 @@ every(2000, pollCrypto);
 every(60000, pollOthers);
 every(300000, pollData);
 setTimeout(() => { if (document.visibilityState === "visible") pollOthers().catch(() => {}); }, 4000);
+
+// ---------------------------------------------------------------- açılır-kapanır bölümler yumuşak açılsın
+// Sitedeki tüm <details> öğeleri (ör. "Model ne kadar isabetli?") yükseklik + saydamlık geçişiyle açılıp kapanır.
+document.addEventListener("click", (e) => {
+  const sum = e.target.closest && e.target.closest("summary");
+  const d = sum && sum.parentElement;
+  if (!d || d.tagName !== "DETAILS" || sum !== d.querySelector(":scope > summary") || reduceMotion() || !d.animate) return;
+  e.preventDefault();
+  if (d.dataset.anim) return;
+  d.dataset.anim = "1";
+  const opening = !d.open;
+  const from = d.offsetHeight;
+  if (opening) d.open = true;
+  else { d.open = false; }
+  const to = d.offsetHeight;
+  if (!opening) d.open = true;  // kapanış bitene kadar içerik görünür kalsın
+  d.style.overflow = "hidden";
+  const kids = [...d.children].filter((c) => c !== sum);
+  kids.forEach((c) => c.animate([{ opacity: opening ? 0 : 1 }, { opacity: opening ? 1 : 0 }], { duration: 300, easing: "ease", fill: "forwards" }));
+  const a = d.animate([{ height: from + "px" }, { height: to + "px" }], { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)" });
+  let fin = false;
+  const end = () => {
+    if (fin) return; fin = true;
+    if (!opening) d.open = false;
+    d.style.overflow = "";
+    kids.forEach((c) => c.getAnimations().forEach((x) => x.cancel()));
+    delete d.dataset.anim;
+  };
+  a.onfinish = end; setTimeout(end, 420);
+});
