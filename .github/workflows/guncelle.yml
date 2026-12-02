@@ -53,6 +53,22 @@ jobs:
           EKLE: ${{ github.event.inputs.ekle }}
           SIL: ${{ github.event.inputs.sil }}
         run: python run.py --add "$EKLE" --remove "$SIL"
+      - name: Sinyal sicilini guncelle (ayri "sicil" dalinda saklanir)
+        continue-on-error: true # sicil bozulsa da site yayinlansin
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin sicil; then
+            git worktree add --detach sicil FETCH_HEAD
+          else
+            git worktree add --detach sicil
+            git -C sicil checkout -q --orphan sicil-yeni
+            git -C sicil rm -rfq .
+          fi
+          python -m analysis.track --log sicil/signals.jsonl --latest site/data/latest.json --out site/data/track.json
+          git -C sicil add signals.jsonl
+          git -C sicil commit -qm "Sicil $(date -u +%FT%H:%MZ)" || true
+          git -C sicil push -q origin HEAD:refs/heads/sicil
       - name: Izleme listesini kaydet
         env:
           EKLE: ${{ github.event.inputs.ekle }}
