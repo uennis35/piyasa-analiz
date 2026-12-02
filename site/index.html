@@ -281,6 +281,11 @@ svg text.lbl { fill: var(--text-2); }
 .ringwrap { display: inline-flex; }
 .info-src { margin: 10px 0 0; font-size: 12px; }
 @media (max-width: 760px) { .info-grid { --ic: 1; } .info-grid dd:nth-of-type(odd) { margin-right: 0; } }
+/* Backtest çubukları: ortalamaya göre fark */
+.bkt svg text.lbl.now { font-weight: 700; fill: var(--text); }
+.bkt-base { font-size: 12px; margin-top: 2px; }
+.bkt-read { font-size: 12.5px; margin: 6px 0 0; color: var(--text-2); }
+.bkt-read.warn { color: var(--text); border-left: 3px solid var(--down); padding-left: 8px; }
 .horizons { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .h .verdict { font-size: 19px; font-weight: 650; margin: 6px 0 0; }
 .h .parts { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; font-size: 13px; margin: 4px 0; }
