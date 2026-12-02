@@ -161,7 +161,7 @@ function renderHome() {
     for (const a of list) {
       const li = el("li"), aa = el("a"); aa.href = "#/a/" + a.file;
       const nm = el("span", "nm", a.name); nm.append(el("small", "", a.symbol.replace(/-USD$/, "")));
-      aa.append(nm, chgSpan(a.change_pct), sigWithPill(a.composite, a.signal, a.edge));
+      aa.append(typeof starButton === "function" ? starButton(a) : el("span"), nm, chgSpan(a.change_pct), sigWithPill(a.composite, a.signal, a.edge));
       li.append(aa); ul.append(li);
     }
     box.append(ul); grid.append(box);
@@ -234,6 +234,7 @@ function card(a) {
   const c = el("a", "card"); c.href = "#/a/" + a.file;
   const top = el("div", "top"), nm = el("strong", "", a.name);
   if (a.user) nm.append(el("span", "badge", "★"));
+  if (typeof starButton === "function") nm.append(starButton(a));
   top.append(nm, pill(a.signal));
   const price = el("div", "price num", fmtP(a.price) + " ");
   const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";

@@ -102,7 +102,9 @@ function renderSuggest() {
     const li = el("li", i === SUG_I ? "on" : "");
     li.setAttribute("role", "option");
     const k = KIND_LABEL[it.k] || "";
-    li.append(el("span", "nm", it.n), el("span", "muted", it.s + (k ? " · " + (k.startsWith("g_") ? t(k) : k) : "")));
+    const st = starButton({ symbol: it.s, name: it.n, watchKey: isCryptoSym(it.s) ? cryptoKey(it.s) : it.s });
+    const nmw = el("span", "nmw"); nmw.append(st, el("span", "nm", it.n));
+    li.append(nmw, el("span", "muted", it.s + (k ? " · " + (k.startsWith("g_") ? t(k) : k) : "")));
     li.addEventListener("mousedown", (e) => { e.preventDefault(); openItem(it); });
     ul.append(li);
   });
@@ -188,13 +190,23 @@ function starButton(a) {
     b.setAttribute("aria-label", b.title);
     b.setAttribute("aria-pressed", on);
   };
-  b.onclick = () => { toggleWatch(key, a.name); paint(); };
+  b.dataset.wkey = key; b._paint = paint;
+  // Kartın/satırın içindeyken tıklama sayfayı açmasın, arama kutusu odağını kaybetmesin
+  b.addEventListener("mousedown", (e) => { e.preventDefault(); e.stopPropagation(); });
+  b.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    toggleWatch(key, String(a.name || key).replace(/[\s,.;:-]+$/, ""));
+    document.querySelectorAll(".star").forEach((s) => { if (s.dataset.wkey === key && s._paint) s._paint(); });
+    const panel = $("mywatch");
+    if (panel) panel.replaceWith(myWatchPanel());
+  };
   paint();
   return b;
 }
 function myWatchPanel() {
   const w = getWatch();
   const p = el("section", "panel"), head = el("div", "panel-head");
+  p.id = "mywatch";
   head.append(el("h2", "", t("sec_mywatch")));
   p.append(head);
   if (!w.length) { p.append(el("p", "muted", t("watch_empty"))); return p; }
