@@ -18,6 +18,7 @@ from pathlib import Path
 # uzun: 12 hafta.
 EVAL_DAYS = {"kisa": {"crypto": 1, "other": 5}, "orta": 28, "uzun": 84}
 RECENT = 40
+ASSET_RECENT = 8
 
 
 def eval_days(h: str, group: str) -> int:
@@ -87,6 +88,13 @@ def summarize(records: list[dict], now: datetime) -> dict:
     done = sorted((r for r in records if r.get("exit") is not None), key=lambda r: r["te"], reverse=True)[:RECENT]
     opened = sorted((r for r in records if r.get("exit") is None), key=lambda r: r["t"], reverse=True)[:RECENT]
     due = lambda r: (datetime.fromisoformat(r["t"]) + timedelta(days=eval_days(r["h"], r.get("g", "")))).date().isoformat()  # noqa: E731
+    # Varlık bazında: varlık sayfasında "bu varlıkta modelin sicili" için son kayıtlar ve özet
+    by_asset = {}
+    for sym in sorted({r["s"] for r in records}):
+        rs = sorted((r for r in records if r["s"] == sym), key=lambda r: r["t"], reverse=True)
+        items = [{k: r[k] for k in ("d", "h", "sig", "p", "px", "exit", "ret", "hit") if k in r} | ({} if r.get("exit") is not None else {"due": due(r)})
+                 for r in rs[:ASSET_RECENT]]
+        by_asset[sym] = {**stats(rs), "items": items}
     return {
         "generated_at": now.isoformat(timespec="minutes"),
         "since": min((r["d"] for r in records), default=None),
@@ -96,6 +104,7 @@ def summarize(records: list[dict], now: datetime) -> dict:
         "by_group": by_g,
         "recent": done,
         "open": [{**r, "due": due(r)} for r in opened],
+        "by_asset": by_asset,
     }
 
 
