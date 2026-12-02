@@ -370,3 +370,18 @@ def test_rank_always_fills_both_sides():
     allong = [asset(f"L{i}", e, "long") for i, e in enumerate([9, 8, 7, 6, 5, 4, 3, 2, 1, 0.5])]
     r = run.rank(allong, [a["symbol"] for a in allong])
     assert [x["symbol"] for x in r["sell"]] == ["L9", "L8", "L7", "L6", "L5"] and all(x["pick"] == "lean" for x in r["sell"])
+
+
+def test_market_extra_and_spark():
+    import run
+
+    def s(sym, sec=None):
+        return {"symbol": sym, "name": sym, "section": sec, "group": "x", "user": False, "price": 1, "change_pct": 0,
+                "composite": 0, "composite_label": "x", "signal": "wait", "news_target": None, "horizons": {},
+                "chart": {"close": list(range(40))}}
+    by = {k: s(k) for k in ("BTC-USD", "ETH-USD", "AAPL", "THYAO.IS", "GARAN.IS")}
+    sections = {"crypto": [run.summary(by["BTC-USD"])], "bist": [run.summary(by["THYAO.IS"])]}
+    extra = run.market_extra(by, sections)
+    assert [a["symbol"] for a in extra["crypto"]] == ["ETH-USD"] and [a["symbol"] for a in extra["us"]] == ["AAPL"]
+    assert [a["symbol"] for a in extra["bist"]] == ["GARAN.IS"]
+    assert run.summary(by["AAPL"])["spark"] == list(range(10, 40))
