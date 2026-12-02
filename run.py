@@ -14,6 +14,7 @@ Yazılan dosyalar (site/data/):
 """
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -317,8 +318,32 @@ def attach_events(news: dict, hourly: dict) -> dict:
         except Exception:
             ev = None
         it["event"] = ev
-    news["reactions"] = events.reaction_stats(news.get("items", []))
+    # Uyuşma oranı için 24 saat sonrası gerekir; güncel haberler çok yeni olduğundan son 30 günlük haber geçmişi kullanılır
+    hist = [it for it in load_history(NEWS_HISTORY) if it.get("impacts")]
+    for it in hist:
+        try:
+            it["event"] = events.event_for(it, closes, {})
+        except Exception:
+            it["event"] = None
+    news["reactions"] = events.reaction_stats(hist + news.get("items", []), unique=True)
     return news
+
+
+NEWS_HISTORY = Path(os.environ.get("NEWS_HISTORY", Path(__file__).resolve().parent / ".cache" / "news_history.jsonl"))
+
+
+def load_history(path: Path) -> list[dict]:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
 
 
 UA = "piyasa-analiz/1.0 (+https://github.com/uennis35/piyasa-analiz)"
