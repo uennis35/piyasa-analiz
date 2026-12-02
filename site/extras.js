@@ -34,13 +34,14 @@ function baseDir() {
 function loadDir() {
   if (DIR_LOADING) return DIR_LOADING;
   DIR = baseDir().map(dirItem);
-  DIR_LOADING = fetch("symbols.json", { cache: "force-cache" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-    if (!j || !j.items) return;
+  // "no-cache": tarayıcı kopyası sunucuya sorularak kullanılır (dosya değişmediyse hızlı 304); eski hata yanıtı takılı kalmaz
+  DIR_LOADING = fetch("symbols.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || !j.items) { DIR_LOADING = null; return; }
     const seen = new Set(), out = [];
     for (const row of j.items.concat(baseDir())) { if (!seen.has(row[0])) { seen.add(row[0]); out.push(dirItem(row)); } }
     DIR = out;
-  }).catch(() => {});
-  return DIR_LOADING;
+  }).catch(() => { DIR_LOADING = null; });
+  return DIR_LOADING || Promise.resolve();
 }
 // Eşleşme puanı: sembol tam > takma ad tam > sembol başı > ad başı > kelime başları > içinde geçer > harf sırası
 function matchScore(q, it) {
