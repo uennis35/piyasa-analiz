@@ -216,12 +216,13 @@ function myWatchPanel() {
     const wrap = el("div", "wcard");
     const x = el("button", "wx", "✕"); x.type = "button"; x.title = t("watch_remove"); x.setAttribute("aria-label", t("watch_remove") + ": " + it.n);
     x.onclick = (e) => { e.preventDefault(); toggleWatch(it.s, it.n); wrap.remove(); if (!getWatch().length) renderHome(); };
-    if (known) { wrap.append(card(known), x); cards.append(wrap); continue; }
+    const bell = bellButton(it);
+    if (known) { wrap.append(card(known), bell, x); cards.append(wrap); continue; }
     const c = el("a", "card"); c.href = "#/s/" + encodeURIComponent(it.s);
     const top = el("div", "top"); top.append(el("strong", "", String(it.n || it.s).replace(/[\s,.;:-]+$/, "")));
     const price = el("div", "price num", "…"), info = el("div", "minis muted", t("loading_live"));
     c.append(top, el("div", "muted", it.s), price, info);
-    wrap.append(c, x); cards.append(wrap);
+    wrap.append(c, bell, x); cards.append(wrap);
     queueLive(it.s, (a) => {
       top.append(pill(a.signal));
       price.textContent = fmtP(a.price) + " ";
@@ -466,6 +467,7 @@ function applyLive(sym, price) {
   if (!(price > 0)) return;
   const old = LIVE_PX[sym]; LIVE_PX[sym] = price;
   document.querySelectorAll("[data-live]").forEach((n) => { if (n.dataset.live === sym) paintLive(n, price, old); });
+  checkAlerts(sym, price);
 }
 const liveSyms = (filter) => [...new Set([...document.querySelectorAll("[data-live]")].filter(filter).map((n) => n.dataset.live))];
 const inView = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
@@ -493,16 +495,17 @@ async function pollOthers() {
 async function pollData() {
   const l = await fetch("data/latest.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
   if (!l || !LATEST || l.generated_at === LATEST.generated_at) return;
+  watchSignalChanges(l);
   LATEST = l;
   const h = location.hash || "#/";
   if ((h === "#/" || h.startsWith("#/m/")) && !OZ_BUSY && !document.querySelector("dialog[open]")) {
     const y = scrollY; route(); scrollTo(0, y);
   }
 }
-function every(ms, fn) {
+function every(ms, fn, always) {
   let busy = false;
   setInterval(async () => {
-    if (busy || document.visibilityState !== "visible") return;
+    if (busy || (!always && document.visibilityState !== "visible")) return;
     busy = true;
     try { await fn(); } catch (e) { /* ağ hatası: sonraki turda tekrar */ }
     busy = false;
@@ -510,7 +513,7 @@ function every(ms, fn) {
 }
 every(2000, pollCrypto);
 every(60000, pollOthers);
-every(300000, pollData);
+every(300000, pollData, true);  // izleme listesi sinyal bildirimleri sekme arka plandayken de çalışsın
 setTimeout(() => { if (document.visibilityState === "visible") pollOthers().catch(() => {}); }, 4000);
 
 // ---------------------------------------------------------------- açılır-kapanır bölümler yumuşak açılsın
@@ -542,3 +545,122 @@ document.addEventListener("click", (e) => {
   };
   a.onfinish = end; setTimeout(end, 420);
 });
+
+// ---------------------------------------------------------------- izleme listesi uyarıları
+// 🔔 ile fiyat hedefi konur; hedef geçilince bildirim (izin verildiyse) ve sayfada kısa uyarı gösterilir.
+// İzlenen bir varlığın sinyali değişince de haber verilir. Site açıkken (arka planda bile) çalışır.
+function curPrice(sym) {
+  if (LIVE_PX[sym] != null) return LIVE_PX[sym];
+  const k = knownSummary(sym);
+  if (k) return k.price;
+  return LIVEC[sym] && LIVEC[sym].a ? LIVEC[sym].a.price : null;
+}
+function setWatchItem(key, patch) {
+  const w = getWatch(), it = w.find((x) => x.s === key);
+  if (!it) return;
+  Object.assign(it, patch);
+  if (patch.alert === null) delete it.alert;
+  setWatch(w);
+}
+function refreshWatchPanel() { const p = $("mywatch"); if (p) p.replaceWith(myWatchPanel()); }
+function toast(msg) {
+  let box = $("toasts");
+  if (!box) { box = el("div", "toasts"); box.id = "toasts"; box.setAttribute("aria-live", "polite"); document.body.append(box); }
+  const tt = el("div", "toast", msg);
+  box.append(tt);
+  if (tt.animate) tt.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "ease-out" });
+  setTimeout(() => {
+    if (!tt.animate) return tt.remove();
+    tt.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).onfinish = () => tt.remove();
+    setTimeout(() => tt.remove(), 450);
+  }, 7000);
+}
+function notify(body) {
+  toast(body);
+  try { if ("Notification" in window && Notification.permission === "granted") new Notification("Worthvvhile", { body, icon: "icon-192.png", tag: body }); } catch (e) { /* bazı tarayıcılar yalnızca service worker üzerinden izin verir */ }
+}
+async function askNotify() {
+  if (!("Notification" in window)) return false;
+  if (Notification.permission !== "default") return Notification.permission === "granted";
+  try { return (await Notification.requestPermission()) === "granted"; } catch (e) { return false; }
+}
+function bellButton(it) {
+  const on = !!it.alert;
+  const b = el("button", "wb" + (on ? " on" : ""), "🔔"); b.type = "button";
+  b.title = on ? t("alert_on", { target: fmtP(it.alert.t) }) : t("alert_set");
+  b.setAttribute("aria-label", b.title + ": " + it.n);
+  b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openAlert(it); };
+  return b;
+}
+function openAlert(it) {
+  const d = el("dialog", "guide-dlg");
+  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
+  const cur = curPrice(it.s);
+  const form = el("form", "alert-form");
+  const inp = el("input"); inp.type = "number"; inp.step = "any"; inp.min = "0"; inp.required = true; inp.inputMode = "decimal";
+  inp.value = it.alert ? it.alert.t : cur != null ? cur : "";
+  inp.setAttribute("aria-label", t("alert_target"));
+  const save = el("button", "btn primary", t("alert_save")); save.type = "submit";
+  const row = el("div", "alert-row"); row.append(inp, save);
+  form.append(el("p", "muted", t("alert_prompt", { price: cur != null ? fmtP(cur) : "–" })), row);
+  if (it.alert) {
+    const clr = el("button", "linkbtn", t("alert_clear")); clr.type = "button";
+    clr.onclick = () => { setWatchItem(it.s, { alert: null }); closeDialog(d); refreshWatchPanel(); };
+    form.append(clr);
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const target = parseFloat(String(inp.value).replace(",", "."));
+    if (!(target > 0)) return;
+    const now = curPrice(it.s);
+    setWatchItem(it.s, { alert: { t: target, d: now != null && target < now ? -1 : 1 } });
+    closeDialog(d); refreshWatchPanel();
+    if (!(await askNotify())) toast(t("alert_denied"));
+  };
+  d.append(x, el("h2", "", t("alert_set") + " · " + String(it.n || it.s).replace(/[\s,.;:-]+$/, "")), form);
+  d.addEventListener("click", (e) => { if (e.target === d) closeDialog(d); });
+  d.addEventListener("cancel", (e) => { e.preventDefault(); closeDialog(d); });
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
+  if (d.animate) d.animate([{ opacity: 0, transform: "translateY(10px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  setTimeout(() => inp.select(), 50);
+}
+function checkAlerts(sym, price) {
+  const w = getWatch();
+  let hit = false;
+  for (const it of w) {
+    if (it.s !== sym || !it.alert) continue;
+    const a = it.alert;
+    if ((a.d > 0 && price >= a.t) || (a.d < 0 && price <= a.t)) {
+      notify(t("alert_hit", { name: String(it.n || it.s).replace(/[\s,.;:-]+$/, ""), price: fmtP(price), target: fmtP(a.t) }));
+      delete it.alert; hit = true;
+    }
+  }
+  if (hit) { setWatch(w); refreshWatchPanel(); }
+}
+function findSummary(l, sym) {
+  const all = Object.values(l.sections || {}).flat().concat(...Object.values(l.more || {}));
+  return all.find((a) => a.symbol === sym) || null;
+}
+function watchSignalChanges(next) {
+  for (const it of getWatch()) {
+    const a = knownSummary(it.s), b = findSummary(next, it.s);
+    if (a && b && a.signal !== b.signal) {
+      notify(t("sig_changed", { name: String(it.n || it.s).replace(/[\s,.;:-]+$/, ""), from: t("sig_" + a.signal), to: t("sig_" + b.signal) }));
+    }
+  }
+}
+// Hedefi olan varlıklar sekme arka plandayken de dakikada bir kontrol edilir
+async function pollAlerts() {
+  const syms = getWatch().filter((it) => it.alert).map((it) => it.s);
+  if (!syms.length) return;
+  const pairs = {};
+  syms.forEach((s) => { const p = binancePair(s); if (p && !BAD_PAIRS.has(p)) pairs[p] = s; });
+  if (Object.keys(pairs).length) {
+    const r = await fetch(BN + "?symbols=" + encodeURIComponent(JSON.stringify(Object.keys(pairs))));
+    if (r.ok) (await r.json()).forEach((x) => applyLive(pairs[x.symbol], +x.price));
+  }
+  for (const s of syms.filter((s) => !binancePair(s))) { try { applyLive(s, await Analiz.quote(s)); } catch (e) { /* sonra */ } }
+}
+every(60000, pollAlerts, true);
