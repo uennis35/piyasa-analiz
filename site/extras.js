@@ -291,6 +291,10 @@ function menuText() {
     if (location.hash === "#/m/" + sec) a.setAttribute("aria-current", "page");
     li.append(a); list.append(li);
   }
+  const li = el("li", "sep"), a = el("a", "", t("track_title"));
+  a.href = "#/sicil"; a.onclick = () => setMenu(false);
+  if (location.hash === "#/sicil") a.setAttribute("aria-current", "page");
+  li.append(a); list.append(li);
 }
 function setMenu(open) {
   const d = $("drawer"), s = $("scrim"), btn = $("menuBtn");
@@ -401,7 +405,7 @@ async function oUnzoom(go, already) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const back = e.target.closest && e.target.closest("#view a.back");
     if (back) { e.preventDefault(); oUnzoom(() => { location.hash = back.getAttribute("href") || "#/"; }); return; }
-    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/']");
+    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil']");
     if (!a || !(a.closest("#view") || a.closest("#drawer"))) return;
     const href = a.getAttribute("href");
     if (href === location.hash) return;

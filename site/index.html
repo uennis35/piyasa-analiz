@@ -139,6 +139,10 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .plist { list-style: none; margin: 0; padding: 0; }
 .plist li { border-bottom: 1px solid var(--grid); }
 .plist li:last-child { border-bottom: 0; }
+.card svg.spark { display: block; width: 100%; height: 28px; margin: 6px 0 8px; }
+.plist.trk a { grid-template-columns: 1fr auto auto auto; }
+.track-link { margin: 0 0 10px; font-weight: 600; }
+.drawer li.sep { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 /* Canlı fiyat değişince kısa renk vurgusu */
 @keyframes tickUp { from { background-color: var(--up-bg); } to { background-color: transparent; } }
 @keyframes tickDown { from { background-color: var(--down-bg); } to { background-color: transparent; } }

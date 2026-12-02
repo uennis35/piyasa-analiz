@@ -190,7 +190,67 @@ function renderHome() {
     list.forEach((a) => cards.append(card(a)));
     v.append(cards);
   }
-  v.append(foldPanel(perfPanel()));
+  const fp = foldPanel(perfPanel());
+  const tl = el("p", "track-link"), ta = el("a", "", t("track_link")); ta.href = "#/sicil"; tl.append(ta);
+  fp.querySelector(".fold-body").prepend(tl);
+  v.append(fp);
+}
+// Kartlardaki mini grafik: son 30 günün kapanışları (yükselişte yeşil, düşüşte kırmızı)
+function sparkline(vals) {
+  if (!vals || vals.length < 2) return null;
+  const W = 120, H = 28, mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1;
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1) * W).toFixed(1)},${(H - 2 - (v - mn) / rg * (H - 4)).toFixed(1)}`).join(" ");
+  const up = vals[vals.length - 1] >= vals[0];
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "spark", preserveAspectRatio: "none", "aria-hidden": "true" });
+  svg.append(svgEl("polyline", { points: pts, fill: "none", stroke: up ? "var(--up)" : "var(--down)", "stroke-width": "1.6",
+    "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  return svg;
+}
+// Canlı sinyal sicili: modelin gerçek zamanlı sonuçları (data/track.json, saatlik güncellenir)
+async function renderTrack() {
+  const v = $("view"); v.replaceChildren();
+  const back = el("a", "back", t("back")); back.href = "#/"; v.append(back);
+  const h = el("div", "sec market-head"); h.append(el("h2", "", t("track_title"))); v.append(h);
+  const note = el("p", "muted", t("track_note")); v.append(note);
+  let T = null;
+  try { T = await fetch("data/track.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)); } catch (e) { /* yok */ }
+  if (location.hash !== "#/sicil") return;
+  if (!T || !T.since) { const p = el("section", "panel"); p.append(el("p", "", t("track_empty"))); v.append(p); return; }
+  note.textContent = t("track_note") + " " + t("track_since", { date: T.since });
+  const HL = (k) => t("h_" + k);
+  const pctOrDash = (x) => (x == null ? "–" : nf(x, 1) + "%");
+  const sp = el("section", "panel"), tb = el("table"), hr = el("tr");
+  [t("track_h"), t("track_done"), t("track_hit"), t("track_avg"), t("track_open")].forEach((x) => hr.append(el("th", "", x)));
+  tb.append(hr);
+  const row = (label, s) => {
+    const tr = el("tr"); tr.append(el("td", "", label), el("td", "num", String(s.n)));
+    const hit = el("td", "num"); hit.append(el("b", s.hit == null ? "muted" : s.hit >= 50 ? "up" : "down", pctOrDash(s.hit))); tr.append(hit);
+    tr.append(el("td", "num " + (s.avg > 0 ? "up" : s.avg < 0 ? "down" : "muted"), s.avg == null ? "–" : pct(s.avg)), el("td", "num", String(s.open)));
+    return tr;
+  };
+  HZ.forEach((k) => T.by_horizon[k] && tb.append(row(HL(k), T.by_horizon[k])));
+  tb.append(row(t("track_total"), T.total));
+  const sc = el("div", "scroll"); sc.append(tb); sp.append(sc); v.append(sp);
+  const list = (title, items, done) => {
+    const p = el("section", "panel"), hd = el("div", "panel-head"); hd.append(el("h2", "", title), el("span", "muted", String(items.length)));
+    p.append(hd);
+    if (!items.length) {
+      const first = T.open.map((r) => r.due).sort()[0];
+      p.append(el("p", "muted", done ? t("track_none_yet", { date: first || "–" }) : t("picks_none")));
+      return p;
+    }
+    const ul = el("ul", "plist trk");
+    items.forEach((r) => {
+      const li = el("li"), a = el("a"); a.href = "#/s/" + encodeURIComponent(r.s);
+      const nm = el("span", "nm", r.n); nm.append(el("small", "", r.s.replace(/-USD$/, "") + " · " + HL(r.h) + " · " + r.d));
+      const px = el("span", "muted num", fmtP(r.px) + (done ? " → " + fmtP(r.exit) : ""));
+      const res = done ? el("span", "num " + (r.hit ? "up" : "down"), (r.hit ? "✓ " : "✗ ") + pct(r.ret)) : el("span", "muted", t("track_due", { date: r.due }));
+      a.append(nm, pill(r.sig), px, res); li.append(a); ul.append(li);
+    });
+    p.append(ul);
+    return p;
+  };
+  v.append(list(t("track_recent"), T.recent, true), list(t("track_pending"), T.open, false));
 }
 // Tek piyasa görünümü (☰ menüden): yalnızca o piyasanın varlıkları
 function renderMarket(sec) {
@@ -198,13 +258,21 @@ function renderMarket(sec) {
   const back = el("a", "back", t("back")); back.href = "#/"; v.append(back);
   if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
   const list = LATEST.sections[sec] || [];
-  const h = el("div", "sec market-head"); h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)), el("span", "muted", t("market_count", { n: list.length })));
+  const total = list.length + ((LATEST.more && LATEST.more[sec]) || []).length;
+  const h = el("div", "sec market-head"); h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)), el("span", "muted", t("market_count", { n: total })));
   v.append(h);
   if (sec === "fx" && LATEST.fx) v.append(fxPanel(LATEST.fx));
-  if (!list.length) { v.append(el("p", "muted", t("picks_none"))); return; }
+  const more = (LATEST.more && LATEST.more[sec]) || [];
+  if (!list.length && !more.length) { v.append(el("p", "muted", t("picks_none"))); return; }
   const cards = el("div", "cards");
   list.forEach((a) => cards.append(card(a)));
   v.append(cards);
+  if (more.length) {
+    const h2 = el("div", "sec"); h2.append(el("h2", "", t("market_more")), el("span", "muted", t("market_count", { n: more.length })));
+    const c2 = el("div", "cards");
+    more.forEach((a) => c2.append(card(a)));
+    v.append(h2, c2);
+  }
 }
 function sigWithPill(score, sig, edge, pick) {
   const s = el("span");
@@ -274,7 +342,10 @@ function card(a) {
     else r.append(h ? sigSpan(h.c) : el("span", "muted", "–"));
     minis.append(r);
   }
-  c.append(top, el("div", "muted", a.symbol + " · " + t("g_" + a.group)), price, minis);
+  const sp = sparkline(a.spark);
+  c.append(top, el("div", "muted", a.symbol + " · " + t("g_" + a.group)), price);
+  if (sp) c.append(sp);
+  c.append(minis);
   return c;
 }
 function fxPanel(fx) {
@@ -734,6 +805,7 @@ function route() {
   } else if ((m = h.match(/^#\/live\/(\d+)$/)) && LIVE[+m[1]]) { CURRENT = LIVE[+m[1]]; renderAsset(CURRENT); }
   else if ((m = h.match(/^#\/s\/(.+)$/))) openSymbol(decodeURIComponent(m[1]));
   else if ((m = h.match(/^#\/m\/([a-z]+)$/)) && SECTIONS.includes(m[1])) { CURRENT = null; renderMarket(m[1]); }
+  else if (h === "#/sicil") { CURRENT = null; renderTrack(); }
   else { CURRENT = null; renderHome(); }
   window.scrollTo(0, 0);
 }
