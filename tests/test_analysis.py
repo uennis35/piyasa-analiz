@@ -385,3 +385,25 @@ def test_market_extra_and_spark():
     assert [a["symbol"] for a in extra["crypto"]] == ["ETH-USD"] and [a["symbol"] for a in extra["us"]] == ["AAPL"]
     assert [a["symbol"] for a in extra["bist"]] == ["GARAN.IS"]
     assert run.summary(by["AAPL"])["spark"] == list(range(10, 40))
+
+
+def test_reactions_use_news_history(tmp_path, monkeypatch):
+    """Uyuşma oranı 30 günlük haber geçmişinden hesaplanır (güncel haberlerin 24 saatlik sonucu henüz yoktur)."""
+    import json as _json
+
+    import numpy as np
+    import pandas as pd
+
+    import run
+    idx = pd.date_range("2026-11-20", periods=200, freq="h", tz="UTC")
+    close = pd.Series(np.linspace(100, 120, 200), index=idx)
+    hourly = {"BTC-USD": pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close, "Volume": 1.0})}
+    hist = tmp_path / "h.jsonl"
+    rows = [{"id": "a", "published": "2026-11-22T10:00:00+00:00", "title": "Bitcoin rallies",
+             "impacts": [{"target": "crypto", "direction": 2}]},
+            {"id": "b", "published": "2026-11-23T10:00:00+00:00", "title": "Bitcoin slumps",
+             "impacts": [{"target": "crypto", "direction": -2}]}]
+    hist.write_text("".join(_json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    monkeypatch.setattr(run, "NEWS_HISTORY", hist)
+    news = run.attach_events({"items": [dict(rows[0], published="2026-11-28T05:00:00+00:00")]}, hourly)
+    assert news["reactions"]["crypto"] == {"n": 2, "matched": 1, "pct": 50.0}
