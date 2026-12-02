@@ -198,6 +198,100 @@
     return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0;
   }
 
+  // ---- Öğrenen model (analysis/model.py ile birebir aynı özellikler ve olasılık) ----
+  const LOOKS = { "1h": [1, 6, 24, 72, 168, 500], "1d": [1, 5, 20, 60, 120, 250], "1wk": [1, 4, 13, 26, 52, 104] };
+  const CLIP = 10;
+  // pandas rolling(n, min_periods).std() (ddof=1): penceredeki NaN olmayan değerlerle
+  function rollStd(x, n, mp) {
+    const out = new Array(x.length).fill(NaN);
+    for (let i = 0; i < x.length; i++) {
+      let cnt = 0, sum = 0;
+      for (let j = Math.max(0, i - n + 1); j <= i; j++) if (isNum(x[j])) { cnt++; sum += x[j]; }
+      if (cnt < mp || cnt < 2) continue;
+      const m = sum / cnt;
+      let ss = 0;
+      for (let j = Math.max(0, i - n + 1); j <= i; j++) if (isNum(x[j])) ss += (x[j] - m) ** 2;
+      out[i] = Math.sqrt(ss / (cnt - 1));
+    }
+    return out;
+  }
+  function rollMax(x, n, mp) {
+    const out = new Array(x.length).fill(NaN);
+    for (let i = 0; i < x.length; i++) {
+      let cnt = 0, m = -Infinity;
+      for (let j = Math.max(0, i - n + 1); j <= i; j++) if (isNum(x[j])) { cnt++; if (x[j] > m) m = x[j]; }
+      if (cnt >= mp) out[i] = m;
+    }
+    return out;
+  }
+  const fin = (v) => (isNum(v) && Number.isFinite(v) ? v : NaN);
+  function featureNames(interval) {
+    return LOOKS[interval].map((k) => "mom_" + k).concat(["ema_20", "ema_50", "ema_200", "rsi14", "rsi2", "macd", "bb", "vol_ratio", "dd", "range", "score"]);
+  }
+  // Her özellik için tüm seri (satır = mum); yalnızca o muma kadarki veri kullanılır.
+  function modelFeatures(bars, interval) {
+    const c = bars.close, h = bars.high, l = bars.low, n = c.length, looks = LOOKS[interval];
+    const lr = c.map((v, i) => (i === 0 ? NaN : Math.log(v) - Math.log(c[i - 1])));
+    const vol = rollStd(lr, 20, 20), vol120 = rollStd(lr, 120, 60);
+    const f = {};
+    for (const k of looks) f["mom_" + k] = c.map((v, i) => (i < k ? NaN : fin(Math.log(v / c[i - k]) / (vol[i] * Math.sqrt(k)))));
+    for (const m of [20, 50, 200]) { const e = ema(c, m); f["ema_" + m] = c.map((v, i) => fin(Math.log(v / e[i]) / vol[i])); }
+    const r14 = rsi(c, 14), r2 = rsi(c, 2);
+    f.rsi14 = r14.map((v) => fin((v - 50) / 50));
+    f.rsi2 = r2.map((v) => fin((v - 50) / 50));
+    const hist = macd(c).hist;
+    f.macd = c.map((v, i) => fin(hist[i] / (v * vol[i])));
+    const bb = bollinger(c);
+    f.bb = c.map((v, i) => { const x = (v - bb.lo[i]) / (bb.up[i] - bb.lo[i]); return isNum(x) && Number.isFinite(x) ? Math.max(-1, Math.min(2, x)) : NaN; });
+    f.vol_ratio = vol.map((v, i) => fin(Math.log(v / vol120[i])));
+    const mx = rollMax(c, looks[looks.length - 2], 20);
+    f.dd = c.map((v, i) => fin(Math.log(v / mx[i]) / vol[i]));
+    f.range = c.map((v, i) => fin(Math.log(h[i] / l[i]) / vol[i]));
+    const sc = scoreSeries(bars);
+    f.score = sc.map((v) => (isNum(v) ? v / 100 : NaN));
+    return featureNames(interval).map((name) => f[name]);
+  }
+  function groupOf(symbol) {
+    const s = String(symbol).toUpperCase();
+    if (/-USD$|USDT$/.test(s)) return "crypto";
+    if (/=X$/.test(s)) return "fx";
+    if (/=F$/.test(s)) return "commodity";
+    if (s.startsWith("^") || s === "XU100.IS") return "index";
+    return "stock";
+  }
+  function modelProb(params, x) {
+    let z = params.b, seen = 0;
+    x.forEach((v, i) => {
+      if (!isNum(v)) return;
+      seen++;
+      z += params.coef[i] * (Math.max(-CLIP, Math.min(CLIP, v)) - params.mean[i]) / params.std[i];
+    });
+    if (seen < params.coef.length / 2) return null;
+    return 1 / (1 + Math.exp(-z));
+  }
+  function modelDecide(hm, group, p) {
+    const g = hm.groups[group] || hm.groups.all;
+    if (p == null || !g) return { signal: "wait", p: null };
+    const out = { p: Number(p.toFixed(4)), signal: "wait", group: hm.groups[group] ? group : "all" };
+    const side = p >= 0.5 + hm.t ? "long" : p <= 0.5 - hm.t ? "short" : null;
+    if (side) {
+      const st = g.stats[side];
+      Object.assign(out, { hit: st.hit, base: st.base, n: st.n });
+      if (st.ok) out.signal = side; else out.unreliable = side;
+    }
+    return out;
+  }
+  let MODEL = null;
+  const setModel = (m) => { MODEL = m && m.horizons ? m : null; };
+  function modelApply(horizon, symbol, bars) {
+    if (!MODEL || !MODEL.horizons[horizon]) return null;
+    const hm = MODEL.horizons[horizon], g = groupOf(symbol);
+    const grp = hm.groups[g] || hm.groups.all;
+    if (!grp) return null;
+    const cols = modelFeatures(bars, hm.interval), last = bars.close.length - 1;
+    return modelDecide(hm, g, modelProb(grp.params, cols.map((col) => col[last])));
+  }
+
   // ---- Canlı veri: coin için Binance, hisse/endeks için Yahoo (Cloudflare köprüsü üzerinden) ----
   // [anahtar, Binance aralığı, Yahoo aralığı, backtest ileri bakış (mum)] — config.py HORIZONS ile aynı
   const HORIZONS = [["kisa", "1h", "1h", 24], ["orta", "1d", "1d", 20], ["uzun", "1w", "1wk", 12]];
@@ -246,6 +340,8 @@
         if (r.error) throw r.error;
         const a = analyze(r.bars);
         a.backtest = backtest(r.bars, fwd);
+        const m = modelApply(key, base.symbol, r.bars);
+        if (m) a.model = m;
         a.bars = r.bars.close.length;
         horizons[key] = a;
       } catch (e) { horizons[key] = { error: e.message }; }
@@ -321,7 +417,8 @@
     );
   }
 
-  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge };
+  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS,
+    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
