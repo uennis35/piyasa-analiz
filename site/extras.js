@@ -683,3 +683,75 @@ every(60000, pollAlerts, true);
     const y = scrollY; renderAll(); scrollTo(0, y);
   };
 })();
+
+// ---------------------------------------------------------------- slot kaydırma (ana sayfa ve pazar sayfaları)
+// İçerik, ekranın ortasındaki yatay bir silindirin üzerindeymiş gibi hafifçe kıvrılır: ortadan uzaklaşan
+// bölüm biraz yatar, küçülür ve soluklaşır; ortadaki bölüm tam boyda kalır ve hafif bir gölgeyle öne çıkar.
+const SLOT = { on: false, items: [], raf: 0, focus: [] };
+function slotPage() { const h = location.hash || "#/"; return h === "#/" || h === "#" || h.startsWith("#/m/"); }
+function slotCollect() {
+  const v = $("view"), out = [];
+  for (const c of v.children) {
+    if (c.classList.contains("cards")) out.push(...c.children);
+    else if (c.id !== "loading") out.push(c);
+  }
+  return out;
+}
+function slotClear() {
+  const v = $("view");
+  v.classList.remove("slotting");
+  v.querySelectorAll(".slot").forEach((e) => { e.classList.remove("slot", "slot-focus"); e.style.removeProperty("--rx"); e.style.removeProperty("--sc"); e.style.removeProperty("--op"); });
+  SLOT.items = []; SLOT.focus = [];
+}
+function slotFrame() {
+  SLOT.raf = 0;
+  if (!SLOT.on) return;
+  const vh = innerHeight, mid = vh / 2, span = vh * 0.75, rows = [];
+  let bestC = null, bestD = vh * 0.35;
+  for (const e of SLOT.items) {
+    const r = e.getBoundingClientRect();
+    if (r.bottom < -vh * 0.5 || r.top > vh * 1.5) { rows.push(null); continue; }
+    const c = (r.top + r.bottom) / 2, k = Math.min(1, vh / Math.max(1, r.height));
+    // Uzun bölümlerde (ör. ekrandan yüksek paneller) merkez yerine görünen kısmın ortası kullanılır
+    const vis = r.height > vh ? (Math.max(r.top, 0) + Math.min(r.bottom, vh)) / 2 : c;
+    const d = Math.max(-1, Math.min(1, (vis - mid) / span)), a = Math.abs(d);
+    const ease = a * a * (3 - 2 * a);  // ortada yumuşak, kenarlara doğru belirgin
+    const ok = r.height < vh * 0.9;
+    rows.push([e, (-d * 9 * k).toFixed(2) + "deg", (1 - 0.045 * ease).toFixed(4), (1 - 0.3 * ease).toFixed(3), vis, ok]);
+    const dc = Math.abs(vis - mid);
+    if (dc < bestD && ok) { bestD = dc; bestC = vis; }
+  }
+  for (const w of rows) {
+    if (!w) continue;
+    w[0].style.setProperty("--rx", w[1]); w[0].style.setProperty("--sc", w[2]); w[0].style.setProperty("--op", w[3]);
+  }
+  // Ortadaki satırın tamamı (yan yana kartlar) birlikte öne çıkar
+  const next = bestC == null ? [] : rows.filter((w) => w && w[5] && Math.abs(w[4] - bestC) < 8).map((w) => w[0]);
+  SLOT.focus.forEach((e) => { if (!next.includes(e)) e.classList.remove("slot-focus"); });
+  next.forEach((e) => e.classList.add("slot-focus"));
+  SLOT.focus = next;
+}
+function slotKick() { if (SLOT.on && !SLOT.raf) SLOT.raf = requestAnimationFrame(slotFrame); }
+function slotSync() {
+  const want = slotPage() && !reduceMotion() && !!$("view");
+  if (!want) { if (SLOT.on) { SLOT.on = false; slotClear(); } return; }
+  SLOT.on = true;
+  const v = $("view");
+  SLOT.items.forEach((e) => { if (!v.contains(e)) e.classList.remove("slot", "slot-focus"); });
+  SLOT.items = slotCollect();
+  SLOT.items.forEach((e) => e.classList.add("slot"));
+  SLOT.focus = SLOT.focus.filter((e) => v.contains(e));
+  v.classList.add("slotting");
+  slotKick();
+}
+(function setupSlot() {
+  const v = $("view");
+  if (!v) return;
+  addEventListener("scroll", slotKick, { passive: true });
+  addEventListener("resize", slotKick);
+  addEventListener("hashchange", () => setTimeout(slotSync, 0));
+  new MutationObserver(() => slotSync()).observe(v, { childList: true, subtree: false });
+  if (window.ResizeObserver) new ResizeObserver(slotKick).observe(v);
+  if (window.matchMedia) matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", slotSync);
+  slotSync();
+})();

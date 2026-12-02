@@ -87,6 +87,13 @@ h3 { font-size: 14px; margin: 0 0 6px; color: var(--text-2); font-weight: 600; }
 .guide-dlg ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--text-2); }
 .guide-dlg b { color: var(--text); }
 .guide-dlg p { margin: 0; }
+/* Slot kaydırma: hafif silindir kıvrımı, ortadaki bölüm öne çıkar (değerleri extras.js hesaplar) */
+#view.slotting .slot { transform: perspective(1400px) rotateX(var(--rx, 0deg)) scale(var(--sc, 1)); opacity: var(--op, 1); transform-origin: 50% 50%; backface-visibility: hidden; will-change: transform, opacity; transition: transform .22s cubic-bezier(.2, .7, .2, 1), opacity .22s ease, box-shadow .35s ease, border-color .35s ease, background-color .18s ease; }
+#view.slotting .card.slot:hover, #view.slotting .card.slot:focus-visible { transform: perspective(1400px) rotateX(var(--rx, 0deg)) translateY(-2px) scale(calc(var(--sc, 1) * 1.025)); }
+#view.slotting .guidebtn.slot:hover { transform: perspective(1400px) rotateX(var(--rx, 0deg)) scale(calc(var(--sc, 1) * 1.03)); }
+#view.slotting .card.slot-focus, #view.slotting .panel.slot-focus, #view.slotting .fold.slot-focus { border-color: var(--text-3); box-shadow: 0 14px 36px rgba(0, 0, 0, .11), 0 2px 6px rgba(0, 0, 0, .05); }
+#view.slotting .sec.slot-focus h2 { color: var(--text); }
+:root[data-theme="dark"] #view.slotting .slot-focus.card, :root[data-theme="dark"] #view.slotting .slot-focus.panel, :root[data-theme="dark"] #view.slotting .slot-focus.fold { box-shadow: 0 14px 36px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .04); }
 @media (prefers-reduced-motion: reduce) { .card, .plist a, .guidebtn { transition: none; } .card:hover, .plist a:hover { transform: none; } }
 @media (max-width: 520px) { .logo { height: 26px; } .tagline { font-size: 12px; } }
 .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
