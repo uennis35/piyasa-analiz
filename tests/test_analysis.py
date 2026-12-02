@@ -264,3 +264,89 @@ def test_sentiment_sources_and_fallback():
     pages["https://api.alternative.me/fng/?limit=2"] = '{"data":[{"value":"12","value_classification":"Extreme Fear"},{"value":"19"}]}'
     s = run.sentiment(now, get)
     assert s["crypto"]["source"] == "alternative.me" and s["crypto"]["prev"] == 19 and "crypto_error" in s
+
+
+# ---------------------------------------------------------------- öğrenen model
+def _toy_weights(t=0.05, ok_long=True, ok_short=False):
+    from analysis import model as M
+
+    n = len(M.feature_names("1d"))
+    params = {"mean": [0.0] * n, "std": [1.0] * n, "coef": [0.0] * (n - 1) + [2.0], "b": 0.0}  # yalnızca skor
+    stats = {"long": {"n": 500, "hit": 58.0, "base": 55.0, "ok": ok_long}, "short": {"n": 500, "hit": 48.0, "base": 45.0, "ok": ok_short}}
+    return {"trained_at": "x", "horizons": {"orta": {"interval": "1d", "fwd": 20, "t": t, "feats": M.feature_names("1d"),
+                                                     "groups": {"all": {"params": params, "stats": stats, "assets": 1}}}}}
+
+
+def test_model_prob_and_decide():
+    from analysis import model as M
+
+    w = _toy_weights()
+    hm = w["horizons"]["orta"]
+    params = hm["groups"]["all"]["params"]
+    x = [0.0] * (len(params["coef"]) - 1) + [0.5]
+    p = M.prob(params, x)
+    assert p == pytest.approx(1 / (1 + np.exp(-1.0)))
+    assert M.decide(hm, "stock", p)["signal"] == "long"  # grup modeli yoksa "all"
+    d = M.decide(hm, "stock", 1 - p)
+    assert d["signal"] == "wait" and d["unreliable"] == "short"  # short testte tutmadı -> Bekle
+    assert M.decide(hm, "stock", 0.52)["signal"] == "wait"  # eşiğin içinde
+    assert M.prob(params, [float("nan")] * len(params["coef"])) is None  # özelliklerin çoğu yok
+
+
+def test_model_features_are_causal():
+    from analysis import model as M
+
+    df = demo("BTC-USD", "", "1d")
+    changed = df.copy()
+    changed.iloc[400:, :] *= 2
+    a, b = M.features(df, "1d"), M.features(changed, "1d")
+    pd.testing.assert_frame_equal(a.iloc[:400], b.iloc[:400])
+    assert list(a.columns) == M.feature_names("1d")
+
+
+def test_build_asset_uses_model_signal_and_rank():
+    import run
+
+    w = _toy_weights()
+    a = run.build_asset({"symbol": "AAPL"}, frames_for("AAPL"), None, weights=w)
+    m = a["horizons"]["orta"]["model"]
+    assert a["horizons"]["orta"]["signal"] == m["signal"]
+    assert a["signal"] in ("long", "wait") and a["edge"] is not None
+    sig, edge = run.overall_signal({"kisa": {"model": {"p": 0.6, "signal": "long"}}, "orta": {"model": {"p": 0.3, "signal": "short"}}})
+    assert sig == "wait"  # vadeler çelişiyor
+
+
+def test_trainer_on_synthetic_archive(tmp_path):
+    """Eğitim betiği uçtan uca çalışmalı ve sitenin beklediği yapıyı yazmalı."""
+    import gzip
+    import json
+
+    from research import train
+
+    rows = []
+    for s in ("AAPL", "MSFT", "BTC-USD", "^GSPC"):
+        for iv in ("1d", "1wk", "1h"):
+            df = demo(s, "", iv)
+            for t, r in df.iterrows():
+                rows.append((iv, s, t.strftime("%Y-%m-%dT%H:%M:%SZ"), r.Open, r.High, r.Low, r.Close, 1000))
+    for iv in ("1d", "1wk", "1h"):
+        with gzip.open(tmp_path / f"{iv}.csv.gz", "wt") as fh:
+            fh.write("symbol,time,open,high,low,close,volume\n")
+            for r in rows:
+                if r[0] == iv:
+                    fh.write(",".join(map(str, r[1:])) + "\n")
+    from research import evaluate as E
+
+    saved = dict(E.SETUP)
+    E.SETUP.update({"1d": (20, "QS", "2000-01-01"), "1h": (24, "MS", "2000-01-01"), "1wk": (12, "YS", "2000-01-01")})
+    saved_min = train.MIN_ROWS
+    train.MIN_ROWS = 300
+    try:
+        out = tmp_path / "w.json"
+        assert train.main(str(tmp_path), str(out)) == 0
+    finally:
+        E.SETUP.clear(); E.SETUP.update(saved); train.MIN_ROWS = saved_min
+    w = json.loads(out.read_text())
+    assert set(w["horizons"]) == {"kisa", "orta", "uzun"}
+    g = w["horizons"]["orta"]["groups"]["all"]
+    assert len(g["params"]["coef"]) == len(w["horizons"]["orta"]["feats"]) and "long" in g["stats"]

@@ -99,3 +99,37 @@ def test_translations_complete_and_codes_covered():
         assert "lab_" + lab in en
     for n in ("strong_pos", "pos", "neutral", "neg", "strong_neg"):
         assert "nlab_" + n in en
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node kurulu değil")
+def test_js_model_features_and_signal_match_python():
+    """Canlı analizdeki model (analiz.js) ile saatlik analizdeki model (analysis/model.py) aynı sonucu vermeli."""
+    from analysis import model as M
+
+    weights = M.load_weights()
+    cases, expected = [], []
+    for sym, iv, horizon in (("BTC-USD", "1h", "kisa"), ("AAPL", "1d", "orta"), ("GC=F", "1wk", "uzun"), ("EURUSD=X", "1d", "orta")):
+        df = demo(sym, "", iv)
+        if sym == "EURUSD=X":
+            df = df.iloc[-150:]  # kısa geçmiş: bazı özellikler eksik
+        bars = {"high": df["High"].tolist(), "low": df["Low"].tolist(), "close": df["Close"].tolist()}
+        cases.append({"bars": bars, "interval": iv, "weights": weights, "horizon": horizon, "symbol": sym})
+        expected.append((M.features(df, iv), M.apply(weights, horizon, sym, df) if weights else None))
+    out = subprocess.run(["node", str(ROOT / "tests" / "model_parity.js")], input=json.dumps(cases),
+                         capture_output=True, text=True, check=True)
+    js = json.loads(out.stdout)
+    for (f, ap), j in zip(expected, js):
+        for k, name in enumerate(f.columns):
+            py = f[name].tolist()
+            jj = j["cols"][k]
+            assert len(py) == len(jj)
+            for a, b in zip(py, jj):
+                if a != a:
+                    assert b is None, name
+                else:
+                    assert b == pytest.approx(a, rel=1e-6, abs=1e-9), name
+        if weights:
+            assert j["apply"]["signal"] == ap["signal"]
+            assert (j["apply"]["p"] is None) == (ap["p"] is None)
+            if ap["p"] is not None:
+                assert j["apply"]["p"] == pytest.approx(ap["p"], abs=1e-4)
