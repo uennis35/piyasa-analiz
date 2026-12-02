@@ -81,6 +81,15 @@ function enrich(a) {
     num += st.rank_weights[k] * h.combined; den += st.rank_weights[k];
   }
   if (den) { a.composite = Math.round(num / den); a.signal = signalFor(a.composite); }
+  // Model varsa sinyal ondan gelir (run.py overall_signal ile aynı kural)
+  const ms = HZ.filter((k) => a.horizons[k] && a.horizons[k].model && a.horizons[k].model.p != null);
+  if (ms.length) {
+    let e = 0, w = 0;
+    for (const k of ms) { a.horizons[k].signal = a.horizons[k].model.signal; e += st.rank_weights[k] * (a.horizons[k].model.p - 0.5); w += st.rank_weights[k]; }
+    a.edge = Math.round(1000 * e / w) / 10;
+    const sigs = new Set(ms.map((k) => a.horizons[k].model.signal));
+    a.signal = sigs.has("long") && !sigs.has("short") && a.edge > 0 ? "long" : sigs.has("short") && !sigs.has("long") && a.edge < 0 ? "short" : "wait";
+  }
   return a;
 }
 function evidence(bt, score) {
@@ -140,7 +149,8 @@ function renderHome() {
   if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
   // en güçlü 5 alım / 5 satım
   const p = el("section", "panel"), head = el("div", "panel-head");
-  head.append(el("h2", "", t("picks_title")), el("span", "muted", t("picks_note", { n: LATEST.rank.coins.scanned, m: LATEST.rank.stocks.scanned })));
+  const byModel = LATEST.rank.coins.by === "model";
+  head.append(el("h2", "", t("picks_title")), el("span", "muted", t(byModel ? "picks_note_model" : "picks_note", { n: LATEST.rank.coins.scanned, m: LATEST.rank.stocks.scanned })));
   const grid = el("div", "picks");
   for (const [kind, side] of [["coins", "buy"], ["coins", "sell"], ["stocks", "buy"], ["stocks", "sell"]]) {
     const box = el("div"); box.append(el("h3", "", t(`picks_${kind}_${side}`)));
@@ -149,7 +159,7 @@ function renderHome() {
     for (const a of list) {
       const li = el("li"), aa = el("a"); aa.href = "#/a/" + a.file;
       const nm = el("span", "nm", a.name); nm.append(el("small", "", a.symbol.replace(/-USD$/, "")));
-      aa.append(nm, el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)), sigWithPill(a.composite, a.signal));
+      aa.append(nm, el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)), sigWithPill(a.composite, a.signal, a.edge));
       li.append(aa); ul.append(li);
     }
     box.append(ul); grid.append(box);
@@ -168,7 +178,11 @@ function renderHome() {
   }
   v.append(perfPanel());
 }
-function sigWithPill(score, sig) { const s = el("span"); s.append(pill(sig), el("span", "muted num", " " + sgn(score))); return s; }
+function sigWithPill(score, sig, edge) {
+  const s = el("span"); s.append(pill(sig), el("span", "muted num", " " + (edge != null ? sgn(edge) : sgn(score))));
+  if (edge != null) s.title = t("edge");
+  return s;
+}
 function card(a) {
   const c = el("a", "card"); c.href = "#/a/" + a.file;
   const top = el("div", "top"), nm = el("strong", "", a.name);
@@ -181,7 +195,8 @@ function card(a) {
   for (const k of HZ) {
     const r = el("div"); r.append(el("span", "muted", t("h_" + k)));
     const h = a.h[k];
-    r.append(h ? sigSpan(h.c) : el("span", "muted", "–"));
+    if (h && h.p != null) { const s = el("span"); s.append(el("span", "muted num", nf(100 * h.p, 0) + "% "), pill(h.s)); r.append(s); }
+    else r.append(h ? sigSpan(h.c) : el("span", "muted", "–"));
     minis.append(r);
   }
   c.append(top, el("div", "muted", a.symbol + " · " + t("g_" + a.group)), price, minis);
@@ -210,7 +225,37 @@ function fxPanel(fx) {
   p.append(head, s);
   return p;
 }
+function modelPanel(M) {
+  const p = el("section", "panel"), head = el("div", "panel-head");
+  head.append(el("h2", "", t("perfm_title")), el("span", "muted", t("perfm_trained", { time: time(M.trained_at) })));
+  p.append(head, el("p", "muted", t("perfm_note")));
+  const cell = (st) => {
+    const td = el("td", "num");
+    if (!st || st.hit == null) { td.textContent = "–"; return td; }
+    const b = el("b", st.ok ? (st.hit > st.base ? "up" : "") : "muted", nf(st.hit, 1) + "%");
+    td.append(b, el("small", "muted", t("perfm_always") + " " + nf(st.base, 1) + "% · n=" + st.n.toLocaleString(I18N.locale) + (st.ok ? "" : " · " + t("perfm_off"))));
+    return td;
+  };
+  for (const k of HZ) {
+    const hm = M.horizons[k];
+    if (!hm) continue;
+    p.append(el("h3", "", t("h_" + k) + " · " + t("hd_" + k) + " · " + fwdText(k)));
+    const tb = el("table"), hr = el("tr");
+    [t("perfm_market"), t("perfm_long"), t("perfm_short"), t("perfm_cover")].forEach((x) => hr.append(el("th", "", x)));
+    tb.append(hr);
+    for (const g of ["crypto", "stock", "index", "commodity", "fx", "all"]) {
+      const st = hm.groups[g];
+      if (!st) continue;
+      const tr = el("tr");
+      tr.append(el("td", "", t("g_" + g)), cell(st.long), cell(st.short), el("td", "num", nf(st.cover, 0) + "%"));
+      tb.append(tr);
+    }
+    const sc = el("div", "scroll"); sc.append(tb); p.append(sc);
+  }
+  return p;
+}
 function perfPanel() {
+  if (LATEST.model) return modelPanel(LATEST.model);
   const p = el("section", "panel"), head = el("div", "panel-head");
   head.append(el("h2", "", t("perf_title")));
   p.append(head, el("p", "muted", t("perf_note")));
@@ -292,13 +337,15 @@ function signalPanel(a) {
   const p = el("section", "panel signal");
   const l = el("div");
   l.append(el("h3", "", t("sig_title")), el("div", "bigsig " + a.signal, t("sig_" + a.signal)));
-  l.append(el("div", "muted", t("overall") + ": " + t("lab_" + labelFor(a.composite)) + " (" + sgn(a.composite) + ")"), meter(a.composite, t("overall")));
+  if (a.edge != null) l.append(el("div", "muted", t("edge") + ": " + sgn(a.edge)));
+  else l.append(el("div", "muted", t("overall") + ": " + t("lab_" + labelFor(a.composite)) + " (" + sgn(a.composite) + ")"), meter(a.composite, t("overall")));
   const btn = el("button", "btn primary", t("analyze_now")); btn.type = "button";
   const live = el("div", "live muted");
   btn.onclick = () => analyzeNow(a, btn, live);
   l.append(btn, live);
   const r = el("div");
-  r.append(el("p", "", t("sig_" + a.signal + "_x")));
+  const usesModel = HZ.some((k) => a.horizons[k] && a.horizons[k].model);
+  r.append(el("p", "", t((usesModel ? "sigm_" : "sig_") + a.signal + "_x")));
   const ul = el("ul", "ev");
   for (const k of HZ) {
     const h = a.horizons[k];
@@ -306,12 +353,21 @@ function signalPanel(a) {
     const li = el("li");
     li.append(el("b", "", t("h_" + k) + ": "), pill(h.signal), " " + t("tech") + " " + sgn(h.score) + (h.news != null ? " · " + t("news") + " " + sgn(h.news) : "") + " → " + t("combined") + " " + sgn(h.combined));
     ul.append(li);
+    if (h.model) { ul.append(el("li", "muted", modelText(h.model))); continue; }
     const e = h.evidence;
     if (e) ul.append(el("li", "muted", t("evidence", { h: t("h_" + k), lab: t("lab_" + e.label), mean: pct(e.mean), fwd: fwdText(k), up: nf(e.up, 1), bmean: pct(e.base.mean), bup: nf(e.base.up, 1) })));
   }
   r.append(ul, el("p", "muted", t("sig_disclaimer")));
   p.append(l, r);
   return p;
+}
+
+function modelText(m) {
+  if (m.p == null) return t("model_flat");
+  const head = t("model_p", { p: nf(100 * m.p, 0) }) + ". ";
+  if (m.signal !== "wait") return head + t("model_hit", { hit: nf(m.hit, 1), n: m.n.toLocaleString(I18N.locale), base: nf(m.base, 1) });
+  if (m.unreliable) return head + t("model_unrel", { sig: t("sig_" + m.unreliable).toLowerCase() });
+  return head + t("model_flat");
 }
 
 async function analyzeNow(a, btn, out) {
@@ -413,6 +469,7 @@ function horizonsGrid(a) {
     const ns = NEWS && a.news_target && NEWS.scores[a.news_target] && NEWS.scores[a.news_target][k];
     if (ns && ns.count) { const s = el("span"); s.append(newsSpan(ns), el("span", "muted", " · " + ns.count)); parts.append(el("span", "", t("news")), s); }
     p.append(parts, meter(h.combined, t("combined")));
+    if (h.model) { const mm = el("p", "muted", ""); mm.append(pill(h.model.signal), " " + modelText(h.model)); p.append(mm); }
     const ul = el("ul");
     h.reasons.forEach((r) => ul.append(el("li", "", t("r_" + r.k, r.v))));
     p.append(ul);
@@ -509,6 +566,7 @@ function sourcesPanel(a) {
     t("ind_ema") + " · " + t("weight", { w: w.trend }), t("ind_macd") + " · " + t("weight", { w: w.macd }),
     t("ind_rsi_l") + " · " + t("weight", { w: w.rsi }), t("ind_mom") + " · " + t("weight", { w: w.momentum }),
     t("ind_bb") + " · " + t("weight", { w: w.bollinger }),
+    t("ind_model"),
     t("src_combine", { k: Math.round(100 * st.tech_weight.kisa), o: Math.round(100 * st.tech_weight.orta), u: Math.round(100 * st.tech_weight.uzun) }),
   ]);
   if (NEWS) {
@@ -601,6 +659,7 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
     renderChromeText();
     route();
   });
+  get("data/model.json").then((m) => { if (m) { Analiz.setModel(m); if (CURRENT && CURRENT.live) renderAll(); } });
   // CoinMarketCap sunucudan (GitHub Actions) gelen istekleri reddedebiliyor; tarayıcıdan doğrudan denenir.
   get("https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest").then((r) => {
     const d = r && r.data;
