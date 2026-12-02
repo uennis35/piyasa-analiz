@@ -187,7 +187,7 @@ function sigWithPill(score, sig, edge) {
   return s;
 }
 // "**kalın** metin" -> <b>kalın</b> metin (çeviriler düz metin kalır)
-function rich(text) {
+function boldText(text) {
   const f = document.createDocumentFragment();
   text.split("**").forEach((part, i) => f.append(i % 2 ? el("b", "", part) : document.createTextNode(part)));
   return f;
@@ -198,7 +198,7 @@ function guidePanel() {
   const s = el("summary"); s.append(el("span", "", "ⓘ " + t("guide_title")));
   d.append(s);
   const ul = el("ul");
-  for (const k of ["guide_price", "guide_signal", "guide_prob", "guide_strength", "guide_fg", "guide_use"]) { const li = el("li"); li.append(rich(t(k, { L: t("sig_long"), S: t("sig_short"), W: t("sig_wait") }))); ul.append(li); }
+  for (const k of ["guide_price", "guide_signal", "guide_prob", "guide_strength", "guide_fg", "guide_use"]) { const li = el("li"); li.append(boldText(t(k, { L: t("sig_long"), S: t("sig_short"), W: t("sig_wait") }))); ul.append(li); }
   d.append(ul, el("p", "muted", t("guide_note")));
   d.ontoggle = () => store.set("guide", d.open ? "open" : "closed");
   return d;
