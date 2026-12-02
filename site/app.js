@@ -146,6 +146,7 @@ function renderChromeText() {
 // ---------------------------------------------------------------- ana ekran
 function renderHome() {
   const v = $("view"); v.replaceChildren();
+  v.append(guidePanel());
   if (typeof myWatchPanel === "function") v.append(myWatchPanel());
   if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
   // en güçlü 5 alım / 5 satım
@@ -160,7 +161,7 @@ function renderHome() {
     for (const a of list) {
       const li = el("li"), aa = el("a"); aa.href = "#/a/" + a.file;
       const nm = el("span", "nm", a.name); nm.append(el("small", "", a.symbol.replace(/-USD$/, "")));
-      aa.append(nm, el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)), sigWithPill(a.composite, a.signal, a.edge));
+      aa.append(nm, chgSpan(a.change_pct), sigWithPill(a.composite, a.signal, a.edge));
       li.append(aa); ul.append(li);
     }
     box.append(ul); grid.append(box);
@@ -180,23 +181,50 @@ function renderHome() {
   v.append(perfPanel());
 }
 function sigWithPill(score, sig, edge) {
-  const s = el("span"); s.append(pill(sig), el("span", "muted num", " " + (edge != null ? sgn(edge) : sgn(score))));
-  if (edge != null) s.title = t("edge");
+  const s = el("span");
+  if (edge != null) { s.append(pill(sig), el("span", "muted num", " " + nf(Math.abs(edge), 1))); s.title = t("strength_long", { v: nf(Math.abs(edge), 1) }); }
+  else s.append(pill(sig), el("span", "muted num", " " + sgn(score)));
   return s;
 }
+// "**kalın** metin" -> <b>kalın</b> metin (çeviriler düz metin kalır)
+function rich(text) {
+  const f = document.createDocumentFragment();
+  text.split("**").forEach((part, i) => f.append(i % 2 ? el("b", "", part) : document.createTextNode(part)));
+  return f;
+}
+function guidePanel() {
+  const d = el("details", "panel guide");
+  d.open = store.get("guide") !== "closed";
+  const s = el("summary"); s.append(el("span", "", "ⓘ " + t("guide_title")));
+  d.append(s);
+  const ul = el("ul");
+  for (const k of ["guide_price", "guide_signal", "guide_prob", "guide_strength", "guide_fg", "guide_use"]) { const li = el("li"); li.append(rich(t(k, { L: t("sig_long"), S: t("sig_short"), W: t("sig_wait") }))); ul.append(li); }
+  d.append(ul, el("p", "muted", t("guide_note")));
+  d.ontoggle = () => store.set("guide", d.open ? "open" : "closed");
+  return d;
+}
+// Kartlardaki vade satırları: başlık + olasılık (üstüne gelince açıklama)
+function miniHead() { const r = el("div", "mhead"); r.append(el("span", "", ""), el("span", "", t("chance_up"))); return r; }
+function probSpan(k, p, sig) {
+  const s = el("span"); s.title = t("prob_tip", { h: t("dur_" + k), p: nf(100 * p, 0) });
+  s.append(el("span", "muted num", nf(100 * p, 0) + "% "), pill(sig));
+  return s;
+}
+function chgSpan(v) { const c = el("span", "num " + (v > 0 ? "up" : v < 0 ? "down" : "muted"), pct(v)); c.title = t("chg_tip"); return c; }
 function card(a) {
   const c = el("a", "card"); c.href = "#/a/" + a.file;
   const top = el("div", "top"), nm = el("strong", "", a.name);
   if (a.user) nm.append(el("span", "badge", "★"));
   top.append(nm, pill(a.signal));
   const price = el("div", "price num", fmtP(a.price) + " ");
-  const chg = el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)); chg.style.fontSize = "13px";
+  const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
   price.append(chg);
   const minis = el("div", "minis");
+  if (HZ.some((k) => a.h[k] && a.h[k].p != null)) minis.append(miniHead());
   for (const k of HZ) {
     const r = el("div"); r.append(el("span", "muted", t("h_" + k)));
     const h = a.h[k];
-    if (h && h.p != null) { const s = el("span"); s.append(el("span", "muted num", nf(100 * h.p, 0) + "% "), pill(h.s)); r.append(s); }
+    if (h && h.p != null) r.append(probSpan(k, h.p, h.s));
     else r.append(h ? sigSpan(h.c) : el("span", "muted", "–"));
     minis.append(r);
   }
@@ -320,7 +348,7 @@ function renderAsset(a) {
   if (typeof starButton === "function") h.append(starButton(a));
   left.append(h, el("div", "muted", a.symbol + (a.group ? " · " + t("g_" + a.group) : "")));
   const right = el("div"), price = el("span", "price num", fmtP(a.price) + " ");
-  price.append(el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)));
+  price.append(chgSpan(a.change_pct));
   right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
     : a.generated_at ? t("updated", { time: time(a.generated_at) }) : ""));
   head.append(left, right); v.append(head);
@@ -339,7 +367,7 @@ function signalPanel(a) {
   const p = el("section", "panel signal");
   const l = el("div");
   l.append(el("h3", "", t("sig_title")), el("div", "bigsig " + a.signal, t("sig_" + a.signal)));
-  if (a.edge != null) l.append(el("div", "muted", t("edge") + ": " + sgn(a.edge)));
+  if (a.edge != null) l.append(el("div", "muted", t("strength_long", { v: nf(Math.abs(a.edge), 1) })));
   else l.append(el("div", "muted", t("overall") + ": " + t("lab_" + labelFor(a.composite)) + " (" + sgn(a.composite) + ")"), meter(a.composite, t("overall")));
   const btn = el("button", "btn primary", t("analyze_now")); btn.type = "button";
   const live = el("div", "live muted");

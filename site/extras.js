@@ -213,12 +213,13 @@ function myWatchPanel() {
     queueLive(it.s, (a) => {
       top.append(pill(a.signal));
       price.textContent = fmtP(a.price) + " ";
-      const chg = el("span", "num " + (a.change_pct > 0 ? "up" : a.change_pct < 0 ? "down" : "muted"), pct(a.change_pct)); chg.style.fontSize = "13px";
+      const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
       price.append(chg);
       info.replaceChildren();
+      if (HZ.some((k) => a.horizons[k] && a.horizons[k].model && a.horizons[k].model.p != null)) info.append(miniHead());
       for (const k of HZ) {
         const h = a.horizons[k], r = el("div"); r.append(el("span", "muted", t("h_" + k)));
-        if (h && h.model && h.model.p != null) { const s = el("span"); s.append(el("span", "muted num", nf(100 * h.model.p, 0) + "% "), pill(h.signal)); r.append(s); }
+        if (h && h.model && h.model.p != null) r.append(probSpan(k, h.model.p, h.signal));
         else r.append(h && h.score != null ? sigSpan(h.combined) : el("span", "muted", "–"));
         info.append(r);
       }
