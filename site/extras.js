@@ -334,7 +334,9 @@ function oMake() {
   document.body.append(o);
   return o;
 }
-const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+// Sekme arka plandayken tarayıcı kare çizmez: rAF ve animasyon sonu hiç gelmeyebilir; zamanlayıcı yedeği ile beklenir
+const twoFrames = () => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); });
+const waitAnim = (anim) => Promise.race([anim.finished, new Promise((r) => setTimeout(r, (anim.effect.getTiming().duration || 0) + 60))]).catch(() => {});
 function viewCircle(view, w, h) {
   const V = view.getBoundingClientRect(), cx = w / 2 - V.left, cy = h / 2 - V.top;
   return (r) => `circle(${r}px at ${cx}px ${cy}px)`;
@@ -348,8 +350,8 @@ async function oZoom(href) {
   // 1) küçülüp ortaya gel (eski içerik söner)
   const fadeFoot = foot && foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
   view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
-  await o.animate([{ transform: mtx(K.k0) }, { transform: mtx(K.k1) }],
-    { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
+  await waitAnim(o.animate([{ transform: mtx(K.k0) }, { transform: mtx(K.k1) }],
+    { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }));
   // 2) yeni sayfa açılır, yalnızca O'nun deliğinden görünür; O yuvarlak kalarak büyür
   OZ_BUSY = "nav";
   location.hash = href;
@@ -359,7 +361,7 @@ async function oZoom(href) {
   const opts = { duration: 640, easing: "cubic-bezier(.7, 0, .2, 1)", fill: "forwards" };
   const clip = view.animate([{ clipPath: circ(O_HOLE.r * K.k1.s) }, { clipPath: circ(K.R) }], opts);
   // büyürken giderek saydamlaşır: kenarlarda halka kalmadan "büyüyüp yok olur"
-  await o.animate([{ transform: mtx(K.k1), opacity: 1 }, { opacity: 1, offset: 0.35 }, { transform: mtx(K.k2), opacity: 0 }], opts).finished;
+  await waitAnim(o.animate([{ transform: mtx(K.k1), opacity: 1 }, { opacity: 1, offset: 0.35 }, { transform: mtx(K.k2), opacity: 0 }], opts));
   clip.cancel();
   if (fadeFoot) fadeFoot.cancel();
   o.remove();
@@ -377,11 +379,11 @@ async function oUnzoom(go, already) {
   const fadeFoot = foot && foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out", fill: "forwards" });
   const opts = { duration: 560, easing: "cubic-bezier(.6, 0, .3, 1)", fill: "forwards" };
   const clip = view.animate([{ clipPath: circ(K.R) }, { clipPath: circ(O_HOLE.r * K.k1.s) }], opts);
-  await o.animate([{ transform: mtx(K.k2), opacity: 0 }, { opacity: 1, offset: 0.65 }, { transform: mtx(K.k1), opacity: 1 }], opts).finished;
+  await waitAnim(o.animate([{ transform: mtx(K.k2), opacity: 0 }, { opacity: 1, offset: 0.65 }, { transform: mtx(K.k1), opacity: 1 }], opts));
   // 2) O logodaki yerine döner
   view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out", fill: "forwards" });
-  await o.animate([{ transform: mtx(K.k1) }, { transform: mtx(K.k0) }],
-    { duration: 360, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
+  await waitAnim(o.animate([{ transform: mtx(K.k1) }, { transform: mtx(K.k0) }],
+    { duration: 360, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }));
   // 3) önceki sayfa
   OZ_BUSY = "nav";
   go();
