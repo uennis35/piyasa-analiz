@@ -366,3 +366,7 @@ def test_rank_always_fills_both_sides():
     assert len(buy) == len(sell) == run.TOP_N and not set(buy) & set(sell)
     assert buy[:3] == ["S0", "S1", "S2"] and [x["pick"] for x in r["buy"][:3]] == ["signal"] * 3
     assert r["buy"][3]["pick"] == "lean" and sell[0] == "S10" and all(x["pick"] == "lean" for x in r["sell"])
+    # her şey tek yöne bakıyorsa bile karşı liste dolar: en zayıflar aday olarak gelir
+    allong = [asset(f"L{i}", e, "long") for i, e in enumerate([9, 8, 7, 6, 5, 4, 3, 2, 1, 0.5])]
+    r = run.rank(allong, [a["symbol"] for a in allong])
+    assert [x["symbol"] for x in r["sell"]] == ["L9", "L8", "L7", "L6", "L5"] and all(x["pick"] == "lean" for x in r["sell"])
