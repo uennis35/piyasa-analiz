@@ -350,3 +350,19 @@ def test_trainer_on_synthetic_archive(tmp_path):
     assert set(w["horizons"]) == {"kisa", "orta", "uzun"}
     g = w["horizons"]["orta"]["groups"]["all"]
     assert len(g["params"]["coef"]) == len(w["horizons"]["orta"]["feats"]) and "long" in g["stats"]
+
+
+def test_rank_always_fills_both_sides():
+    """Güvenilir Short sinyali hiç olmasa da satım listesi boş kalmaz; eğilimi en düşük olanlar 'lean' olarak gelir."""
+    import run
+
+    def asset(s, edge, sig):
+        return {"symbol": s, "composite": 0, "name": s, "section": None, "group": "stock", "user": False, "price": 1,
+                "change_pct": 0, "composite_label": "x", "signal": sig, "news_target": None, "horizons": {}, "edge": edge}
+
+    pool = [asset(f"S{i}", e, "long" if e > 4 else "wait") for i, e in enumerate([9, 7, 5, 3, 1, -1, -2, -3, -4, -6, -8, 2])]
+    r = run.rank(pool, [a["symbol"] for a in pool])
+    buy, sell = [x["symbol"] for x in r["buy"]], [x["symbol"] for x in r["sell"]]
+    assert len(buy) == len(sell) == run.TOP_N and not set(buy) & set(sell)
+    assert buy[:3] == ["S0", "S1", "S2"] and [x["pick"] for x in r["buy"][:3]] == ["signal"] * 3
+    assert r["buy"][3]["pick"] == "lean" and sell[0] == "S10" and all(x["pick"] == "lean" for x in r["sell"])
