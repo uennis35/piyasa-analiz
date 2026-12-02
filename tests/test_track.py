@@ -20,6 +20,9 @@ def test_records_once_per_day_and_resolves_after_horizon():
     s = track.summarize(recs, t0 + timedelta(days=1, hours=1))
     assert s["by_horizon"]["kisa"]["n"] == 1 and s["by_horizon"]["kisa"]["hit"] == 100.0 and s["total"]["open"] == 1
     assert s["since"] == "2026-12-01" and s["open"][0]["due"] == "2026-12-03"
+    ba = s["by_asset"]["BTC-USD"]
+    assert ba["n"] == 1 and ba["hit"] == 100.0 and ba["open"] == 1 and len(ba["items"]) == 2
+    assert ba["items"][0]["due"] == "2026-12-03" and ba["items"][1]["hit"] is True and "due" not in ba["items"][1]
 
 
 def test_short_signal_and_stock_horizon():
