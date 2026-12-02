@@ -3,6 +3,7 @@ name: Analizi guncelle ve siteyi yayinla
 on:
   schedule:
     - cron: "17 * * * *" # her saat
+    - cron: "47 * * * *" # GitHub zamanlanmış işleri yoğunlukta atlayabildiği için ikinci deneme
   push:
     branches: [main]
   workflow_dispatch:
