@@ -755,3 +755,22 @@ function slotSync() {
   if (window.matchMedia) matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", slotSync);
   slotSync();
 })();
+
+// ---------------------------------------------------------------- ayarlar menüsü (sağ üst dişli)
+(function setupSettings() {
+  const btn = $("setBtn"), pop = $("setPop");
+  if (!btn || !pop) return;
+  let timer = 0;
+  const isOpen = () => btn.getAttribute("aria-expanded") === "true";
+  function show(on) {
+    if (on === isOpen()) return;
+    btn.setAttribute("aria-expanded", on);
+    clearTimeout(timer);
+    if (on) { pop.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => pop.classList.add("open"))); }
+    else { pop.classList.remove("open"); timer = setTimeout(() => { if (!isOpen()) pop.hidden = true; }, reduceMotion() ? 0 : 230); }
+  }
+  btn.addEventListener("click", (e) => { e.stopPropagation(); show(!isOpen()); });
+  document.addEventListener("click", (e) => { if (isOpen() && !pop.contains(e.target) && !btn.contains(e.target)) show(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { show(false); btn.focus(); } });
+  addEventListener("hashchange", () => show(false));
+})();

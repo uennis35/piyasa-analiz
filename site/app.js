@@ -148,6 +148,7 @@ function renderChromeText() {
   $("theme").textContent = dark ? "☀ " + t("theme_light") : "☾ " + t("theme_dark");
   $("theme").setAttribute("aria-pressed", dark);
   $("lang").setAttribute("aria-label", t("language"));
+  if ($("setTitle")) { $("setTitle").textContent = t("settings"); $("setLangL").textContent = t("language"); $("setCcyL").textContent = t("currency"); $("setBtn").setAttribute("aria-label", t("settings")); $("setBtn").title = t("settings"); }
   $("q").placeholder = t("search_ph");
   $("go").textContent = t("analyze");
   $("disclaimer").textContent = t("disclaimer");
