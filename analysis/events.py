@@ -66,10 +66,15 @@ def event_for(item: dict, closes: dict[str, pd.Series], scores: dict[str, pd.Ser
     }
 
 
-def reaction_stats(items: list[dict]) -> dict:
-    """Haberin yönü ile sonraki 24 saatlik fiyat hareketinin uyuşma oranı (hedef bazında)."""
-    out = {}
+def reaction_stats(items: list[dict], unique: bool = False) -> dict:
+    """Haberin yönü ile sonraki 24 saatlik fiyat hareketinin uyuşma oranı (hedef bazında).
+    unique=True: aynı haber (id) bir kez sayılır (geçmiş + güncel liste birlikte verildiğinde)."""
+    out, seen = {}, set()
     for it in items:
+        if unique and it.get("id") is not None:
+            if it["id"] in seen:
+                continue
+            seen.add(it["id"])
         ev = it.get("event")
         if not ev or ev["matched"] is None:
             continue
