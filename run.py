@@ -30,6 +30,7 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "site" / "data"
 WATCHLIST = ROOT / "watchlist.json"
 CHART_BARS = 250
+SPARK_DAYS = 30
 MAX_WATCHLIST = 30
 TOP_N = 5
 SIGNAL_TH = 15
@@ -188,6 +189,8 @@ def summary(a: dict) -> dict:
         "file": safe(a["symbol"]),
         "h": {k: ({"t": v["score"], "c": v["combined"], "s": v["signal"],
                    "p": (v.get("model") or {}).get("p")} if "score" in v else None) for k, v in a["horizons"].items()},
+        # kartlardaki mini grafik: son 30 günlük kapanış
+        "spark": [v for v in ((a.get("chart") or {}).get("close") or [])[-SPARK_DAYS:] if v is not None],
     }
 
 
@@ -224,6 +227,18 @@ def rank(assets: list[dict], universe: list[str]) -> dict:
             break
         sell.append(pick(a, "lean")); used.add(a["symbol"])
     return {"buy": buy, "sell": sell, "scanned": len(pool), "by": "model" if by_model else "score"}
+
+
+def market_extra(by_sym: dict, sections: dict) -> dict:
+    """Piyasa sayfalarına: her saat taranıp bölümde olmayan coin ve hisseler (BIST: .IS, diğerleri ABD)."""
+    shown = {a["symbol"] for items in sections.values() for a in items}
+    out = {"crypto": [], "us": [], "bist": []}
+    for kind in ("coins", "stocks"):
+        for s, _ in RANK_UNIVERSE[kind]:
+            if s in by_sym and s not in shown:
+                sec = "crypto" if kind == "coins" else ("bist" if s.endswith(".IS") else "us")
+                out[sec].append(summary(by_sym[s]))
+    return out
 
 
 def fx_matrix(daily: dict) -> dict | None:
@@ -480,6 +495,7 @@ def main() -> int:
         "demo": args.demo,
         "errors": errors,
         "sections": sections,
+        "more": market_extra(by_sym, sections),
         "rank": {
             "coins": rank(assets, [s for s, _ in RANK_UNIVERSE["coins"]]),
             "stocks": rank(assets, [s for s, _ in RANK_UNIVERSE["stocks"]]),
