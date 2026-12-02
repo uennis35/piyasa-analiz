@@ -180,6 +180,20 @@ function renderHome() {
   }
   v.append(perfPanel());
 }
+// Tek piyasa görünümü (☰ menüden): yalnızca o piyasanın varlıkları
+function renderMarket(sec) {
+  const v = $("view"); v.replaceChildren();
+  const back = el("a", "back", t("back")); back.href = "#/"; v.append(back);
+  if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
+  const list = LATEST.sections[sec] || [];
+  const h = el("div", "sec market-head"); h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)), el("span", "muted", t("market_count", { n: list.length })));
+  v.append(h);
+  if (sec === "fx" && LATEST.fx) v.append(fxPanel(LATEST.fx));
+  if (!list.length) { v.append(el("p", "muted", t("picks_none"))); return; }
+  const cards = el("div", "cards");
+  list.forEach((a) => cards.append(card(a)));
+  v.append(cards);
+}
 function sigWithPill(score, sig, edge) {
   const s = el("span");
   if (edge != null) { s.append(pill(sig), el("span", "muted num", " " + nf(Math.abs(edge), 1))); s.title = t("strength_long", { v: nf(Math.abs(edge), 1) }); }
@@ -674,12 +688,14 @@ function route() {
     if (CURRENT && CURRENT.file === file) renderAsset(CURRENT); else openAsset(file);
   } else if ((m = h.match(/^#\/live\/(\d+)$/)) && LIVE[+m[1]]) { CURRENT = LIVE[+m[1]]; renderAsset(CURRENT); }
   else if ((m = h.match(/^#\/s\/(.+)$/))) openSymbol(decodeURIComponent(m[1]));
+  else if ((m = h.match(/^#\/m\/([a-z]+)$/)) && SECTIONS.includes(m[1])) { CURRENT = null; renderMarket(m[1]); }
   else { CURRENT = null; renderHome(); }
   window.scrollTo(0, 0);
 }
 function renderAll() {
   renderChromeText();
-  if (CURRENT) { if (CURRENT.live && !CURRENT.generated_at) enrich(CURRENT); renderAsset(CURRENT); } else renderHome();
+  if (CURRENT) { if (CURRENT.live && !CURRENT.generated_at) enrich(CURRENT); renderAsset(CURRENT); }
+  else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
 }
 addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; route(); });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => CURRENT && drawChart(CURRENT), 150); });

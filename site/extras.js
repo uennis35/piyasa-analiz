@@ -274,7 +274,8 @@ function menuText() {
   list.replaceChildren();
   for (const sec of ["crypto", "us", "bist", "commodities", "fx"]) {
     const li = el("li"), a = el("a", "", t("sec_" + sec));
-    a.href = "#/"; a.onclick = (e) => { e.preventDefault(); goSection(sec); };
+    a.href = "#/m/" + sec; a.onclick = () => setMenu(false);
+    if (location.hash === "#/m/" + sec) a.setAttribute("aria-current", "page");
     li.append(a); list.append(li);
   }
 }
@@ -289,19 +290,6 @@ function setMenu(open) {
     d.classList.remove("on"); s.classList.remove("on");
     setTimeout(() => { if (!d.classList.contains("on")) d.hidden = s.hidden = true; }, 230);
   }
-}
-function goSection(sec) {
-  setMenu(false);
-  const jump = () => {
-    const h = document.getElementById("sec-" + sec);
-    if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); return true; }
-    return false;
-  };
-  if ((location.hash || "#/") === "#/" && jump()) return;
-  location.hash = "#/";
-  let n = 0;
-  const tryJump = () => { if (!jump() && ++n < 40) setTimeout(tryJump, 100); };
-  setTimeout(tryJump, 50);
 }
 (function setupMenu() {
   if (!$("menuBtn")) return;

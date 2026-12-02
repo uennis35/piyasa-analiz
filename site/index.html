@@ -12,7 +12,7 @@
 <meta property="og:title" content="Worthvvhile">
 <meta property="og:description" content="worthvvhile - value your time, all in one place.">
 <meta property="og:image" content="icon-512.png">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Worthvvhile · value your time, all in one place.</title>
 <script>
@@ -38,7 +38,11 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
-main { max-width: 1120px; margin: 0 auto; padding: 16px 16px 48px; }
+body { overflow-x: clip; }
+main { width: 100%; box-sizing: border-box; margin: 0; padding: 16px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-right)) 48px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-left)); }
+*, *::before, *::after { box-sizing: border-box; }
+img, svg, canvas { max-width: 100%; }
+.meter .dot { box-sizing: content-box; }
 a { color: var(--s1); }
 h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
 h2 { font-size: 17px; margin: 0; }
@@ -90,6 +94,8 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .drawer ul { list-style: none; margin: 0; padding: 0; }
 .drawer li a { display: block; padding: 11px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 16px; }
 .drawer li a:hover, .drawer li a:focus-visible { background: var(--bg); }
+.drawer li a[aria-current="page"] { background: var(--bg); box-shadow: inset 3px 0 0 var(--text); }
+.market-head h2 { font-size: 24px; }
 @media (prefers-reduced-motion: reduce) { .scrim, .drawer { transition: none; } }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
 .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
