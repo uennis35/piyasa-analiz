@@ -313,67 +313,90 @@ function setMenu(open) {
 })();
 
 // ---------------------------------------------------------------- O harfi geçişi
-// Tıklanan bölüm, logodaki O harfinin içinde açılır: O önce küçülüp ortaya gelir, sonra büyüyerek ekranı
-// kaplar; delik ekranı doldurur, halkanın kenarları ekranın iki yanında ( ) gibi ince kalır.
+// İleri: logodaki O küçülüp ekranın ortasına gelir, sonra yuvarlak kalarak büyür; açılan sayfa O'nun
+// deliğinden görünür ve delik ekranı tamamen kaplayınca O kaybolur.
+// Geri: O büyük hâlinden küçülerek ortaya, oradan logodaki yerine döner; ardından önceki sayfa açılır.
 const O_PATH = "M204 128C183 124 164 108 156 89C147 65 153 37 171 19C206 -16 264 -1 279 46C282 56 282 73 280 82C270 115 236 136 204 128ZM232 98C261 85 261 45 232 31C224 27 210 27 201 31C178 42 173 73 191 91C202 102 218 105 232 98Z";
 const O_HOLE = { cx: 64.9, cy: 64.9, r: 36.8 };  // deliğin merkezi ve yarıçapı (130 birimlik kutuda)
-let OZ = null, OZ_BUSY = false;
+let OZ_BUSY = false;
 const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-function oFrameTransform() {
-  const w = innerWidth, h = innerHeight;
-  const sx = (w / 2 + 1) / O_HOLE.r, sy = (h * 2) / O_HOLE.r;
-  return { sx, sy, tx: w / 2 - O_HOLE.cx * sx, ty: h / 2 - O_HOLE.cy * sy };
-}
-const mtx = (m) => `matrix(${m.sx}, 0, 0, ${m.sy}, ${m.tx}, ${m.ty})`;
-function removeOFrame(fade) {
-  const o = OZ; OZ = null;
-  if (!o) return;
-  if (!fade || reduceMotion()) { o.remove(); return; }
-  o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease" }).onfinish = () => o.remove();
-}
-async function oZoom(href) {
-  if (OZ_BUSY) return;
+const mtx = (m) => `matrix(${m.s}, 0, 0, ${m.s}, ${m.tx}, ${m.ty})`;
+function oKeys() {
   const logo = document.querySelector(".logobar .logo");
-  if (reduceMotion() || !logo || !Element.prototype.animate) { location.hash = href; return; }
-  OZ_BUSY = true;
-  removeOFrame(false);
-  const view = $("view");
   const L = logo.getBoundingClientRect(), s0 = L.height / 130, w = innerWidth, h = innerHeight;
+  const at = (s) => ({ s, tx: w / 2 - O_HOLE.cx * s, ty: h / 2 - O_HOLE.cy * s });  // delik ekranın ortasında
+  const R = Math.hypot(w, h) / 2 + 6;  // deliğin ekranın tamamını kaplaması için gereken yarıçap
+  return { k0: { s: s0, tx: L.left + (152 / 1054) * L.width, ty: L.top }, k1: at(s0 * 0.72), k2: at(R / O_HOLE.r), R, w, h };
+}
+function oMake() {
   const o = el("div", "ozoom");
   o.innerHTML = '<svg viewBox="152 0 130 130" aria-hidden="true"><path fill="currentColor" d="' + O_PATH + '"/></svg>';
   document.body.append(o);
-  const ink = getComputedStyle(o).color;
-  const k0 = { sx: s0, sy: s0, tx: L.left + (152 / 1054) * L.width, ty: L.top };  // logodaki O harfinin yeri
-  const s1 = s0 * 0.72;
-  const k1 = { sx: s1, sy: s1, tx: w / 2 - O_HOLE.cx * s1, ty: h / 2 - O_HOLE.cy * s1 };
-  const k2 = oFrameTransform();
+  return o;
+}
+const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+function viewCircle(view, w, h) {
+  const V = view.getBoundingClientRect(), cx = w / 2 - V.left, cy = h / 2 - V.top;
+  return (r) => `circle(${r}px at ${cx}px ${cy}px)`;
+}
+async function oZoom(href) {
+  if (OZ_BUSY) return;
+  if (reduceMotion() || !document.querySelector(".logobar .logo") || !Element.prototype.animate) { location.hash = href; return; }
+  OZ_BUSY = true;
+  const view = $("view"), foot = document.querySelector("footer");
+  const K = oKeys(), o = oMake(), ink = getComputedStyle(o).color;
   // 1) küçülüp ortaya gel (eski içerik söner)
-  const foot = document.querySelector("footer");
   const fadeFoot = foot && foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
   view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
-  await o.animate([{ transform: mtx(k0), color: "#ffffff" }, { transform: mtx(k1), color: ink }],
+  await o.animate([{ transform: mtx(K.k0), color: "#ffffff" }, { transform: mtx(K.k1), color: ink }],
     { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
-  // 2) yeni bölüm açılır ve yalnızca O'nun deliğinden görünür
+  // 2) yeni sayfa açılır, yalnızca O'nun deliğinden görünür; O yuvarlak kalarak büyür
   OZ_BUSY = "nav";
   location.hash = href;
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await twoFrames();
   view.getAnimations().forEach((a) => a.cancel());
-  const V = view.getBoundingClientRect();
-  const cx = w / 2 - V.left, cy = h / 2 - V.top;
-  const ell = (rx, ry) => `ellipse(${rx}px ${ry}px at ${cx}px ${cy}px)`;
-  const opts = { duration: 620, easing: "cubic-bezier(.7, 0, .2, 1)", fill: "forwards" };
-  const clip = view.animate([{ clipPath: ell(O_HOLE.r * s1, O_HOLE.r * s1) }, { clipPath: ell(O_HOLE.r * k2.sx, O_HOLE.r * k2.sy) }], opts);
-  await o.animate([{ transform: mtx(k1), color: ink }, { transform: mtx(k2), color: ink }], opts).finished;
+  const circ = viewCircle(view, K.w, K.h);
+  const opts = { duration: 640, easing: "cubic-bezier(.7, 0, .2, 1)", fill: "forwards" };
+  const clip = view.animate([{ clipPath: circ(O_HOLE.r * K.k1.s) }, { clipPath: circ(K.R) }], opts);
+  await o.animate([{ transform: mtx(K.k1), color: ink }, { transform: mtx(K.k2), color: ink }], opts).finished;
   clip.cancel();
   if (fadeFoot) fadeFoot.cancel();
-  o.getAnimations().forEach((a) => a.cancel());
-  o.style.transform = mtx(oFrameTransform());
-  o.classList.add("frame");
-  OZ = o; OZ_BUSY = false;
+  o.remove();
+  OZ_BUSY = false;
+}
+async function oUnzoom(go) {
+  if (OZ_BUSY) return;
+  const home = (location.hash || "#/") === "#/";
+  if (home || reduceMotion() || !document.querySelector(".logobar .logo") || !Element.prototype.animate) { go(); return; }
+  OZ_BUSY = true;
+  const view = $("view"), foot = document.querySelector("footer");
+  const K = oKeys(), o = oMake(), ink = getComputedStyle(o).color;
+  const circ = viewCircle(view, K.w, K.h);
+  // 1) büyük O küçülerek ortaya gelir; sayfa onun deliğiyle birlikte daralır
+  const fadeFoot = foot && foot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out", fill: "forwards" });
+  const opts = { duration: 560, easing: "cubic-bezier(.6, 0, .3, 1)", fill: "forwards" };
+  const clip = view.animate([{ clipPath: circ(K.R) }, { clipPath: circ(O_HOLE.r * K.k1.s) }], opts);
+  await o.animate([{ transform: mtx(K.k2), color: ink }, { transform: mtx(K.k1), color: ink }], opts).finished;
+  // 2) O logodaki yerine döner
+  view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out", fill: "forwards" });
+  await o.animate([{ transform: mtx(K.k1), color: ink }, { transform: mtx(K.k0), color: "#ffffff" }],
+    { duration: 360, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished;
+  // 3) önceki sayfa
+  OZ_BUSY = "nav";
+  go();
+  await twoFrames();
+  clip.cancel();
+  view.getAnimations().forEach((a) => a.cancel());
+  view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+  if (fadeFoot) fadeFoot.cancel();
+  o.remove();
+  OZ_BUSY = false;
 }
 (function setupOZoom() {
   document.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const back = e.target.closest && e.target.closest("#view a.back");
+    if (back) { e.preventDefault(); oUnzoom(() => { location.hash = back.getAttribute("href") || "#/"; }); return; }
     const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/']");
     if (!a || !(a.closest("#view") || a.closest("#drawer"))) return;
     const href = a.getAttribute("href");
@@ -382,7 +405,11 @@ async function oZoom(href) {
     if (a.closest("#drawer")) setMenu(false);
     oZoom(href);
   });
-  // Başka yoldan (geri, arama, ana sayfa) gidilince çerçeve kaybolur
-  addEventListener("hashchange", () => { if (OZ_BUSY !== "nav") removeOFrame(true); });
-  addEventListener("resize", () => { if (OZ) OZ.style.transform = mtx(oFrameTransform()); });
+  // Üstteki ← Geri: önce O küçülüp logoya döner, sonra önceki sayfaya gidilir
+  document.addEventListener("click", (e) => {
+    const b = $("backBtn");
+    if (!b || !b.contains(e.target) || typeof b.onclick !== "function") return;
+    e.stopPropagation(); e.preventDefault();
+    oUnzoom(() => b.onclick());
+  }, true);
 })();
