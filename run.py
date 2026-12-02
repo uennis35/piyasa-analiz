@@ -192,18 +192,35 @@ def summary(a: dict) -> dict:
 
 
 def rank(assets: list[dict], universe: list[str]) -> dict:
-    """Model varsa: güvenilir Long sinyali olanlar model avantajına (edge) göre, Short olanlar tersine.
-    Model yoksa eski birleşik skor sıralaması."""
-    pool = [a for a in assets if a["symbol"] in set(universe)]
-    if any(a.get("edge") is not None for a in pool):
-        longs = sorted((a for a in pool if a["signal"] == "long"), key=lambda a: a["edge"], reverse=True)
-        shorts = sorted((a for a in pool if a["signal"] == "short"), key=lambda a: a["edge"])
-        return {"buy": [summary(a) for a in longs[:TOP_N]], "sell": [summary(a) for a in shorts[:TOP_N]],
-                "scanned": len(pool), "by": "model"}
-    pool.sort(key=lambda a: a["composite"], reverse=True)
-    buy = [summary(a) for a in pool[:TOP_N] if a["composite"] > 0]
-    sell = [summary(a) for a in reversed(pool[-TOP_N:]) if a["composite"] < 0]
-    return {"buy": buy, "sell": sell, "scanned": len(pool), "by": "score"}
+    """Her liste her zaman doludur (en fazla TOP_N, havuz küçükse yarısı).
+    Önce güvenilir sinyali olanlar (alım için Long, satım için Short) model avantajına (edge) göre;
+    yer kalırsa o yöne en çok eğilimli diğer varlıklar ("lean": sinyalleri Bekle olarak gösterilir).
+    Model yoksa aynı mantık birleşik skorla."""
+    uni = set(universe)
+    pool = [a for a in assets if a["symbol"] in uni]
+    by_model = any(a.get("edge") is not None for a in pool)
+
+    def score(a):
+        v = a.get("edge") if by_model else a.get("composite")
+        return 0.0 if v is None else float(v)
+
+    n_side = min(TOP_N, len(pool) // 2)
+    pick = lambda a, why: {**summary(a), "pick": why}  # noqa: E731
+    buy, used = [], set()
+    for a in sorted((a for a in pool if by_model and a["signal"] == "long"), key=score, reverse=True)[:TOP_N]:
+        buy.append(pick(a, "signal")); used.add(a["symbol"])
+    for a in sorted((a for a in pool if a["symbol"] not in used and not (by_model and a["signal"] == "short")), key=score, reverse=True):
+        if len(buy) >= n_side:
+            break
+        buy.append(pick(a, "lean")); used.add(a["symbol"])
+    sell = []
+    for a in sorted((a for a in pool if by_model and a["signal"] == "short" and a["symbol"] not in used), key=score)[:TOP_N]:
+        sell.append(pick(a, "signal")); used.add(a["symbol"])
+    for a in sorted((a for a in pool if a["symbol"] not in used and not (by_model and a["signal"] == "long")), key=score):
+        if len(sell) >= n_side:
+            break
+        sell.append(pick(a, "lean")); used.add(a["symbol"])
+    return {"buy": buy, "sell": sell, "scanned": len(pool), "by": "model" if by_model else "score"}
 
 
 def fx_matrix(daily: dict) -> dict | None:
