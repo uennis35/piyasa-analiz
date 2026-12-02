@@ -52,6 +52,7 @@ EXTRA = [  # endeks, emtia, döviz: (sembol, ad, tür, takma adlar)
     ("GBPTRY=X", "GBP/TRY", "x", ["sterlin", "sterlin tl"]), ("JPY=X", "USD/JPY", "x", ["yen"]),
     ("CHF=X", "USD/CHF", "x", ["frank"]), ("EURGBP=X", "EUR/GBP", "x", []),
 ]
+TOKENIZED = re.compile(r"xstock|tokeni[sz]ed|bstocks|wrapped|bridged|staked", re.I)  # hisse token'ları ve sarmalanmış coinler
 SKIP_NAME = re.compile(r"\b(warrants?|units?|rights?|notes? due|preferred|depositary shares? representing|% )\b", re.I)
 TRIM = re.compile(r"\s*-\s*(common stock|class [a-z] common stock|ordinary shares?|class [a-z] ordinary shares?|american depositary shares?.*|"
                   r"common shares?|shares of beneficial interest|units?)\b.*$", re.I)
@@ -89,7 +90,7 @@ def parse_coingecko(text: str) -> list:
     out = []
     for c in json.loads(text):
         sym = str(c.get("symbol", "")).upper()
-        if not re.fullmatch(r"[A-Z0-9]{2,10}", sym):
+        if not re.fullmatch(r"[A-Z0-9]{2,10}", sym) or TOKENIZED.search(str(c.get("name", ""))):
             continue
         out.append([sym + "-USD", c.get("name", sym), "c", int(c.get("market_cap_rank") or 999)])
     return out
