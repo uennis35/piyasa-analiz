@@ -24,6 +24,18 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Fiyat arsivini indir
         run: python -m research.snapshot "$RUNNER_TEMP/veri"
+      - name: Modeli egit
+        run: python -m research.train "$RUNNER_TEMP/veri" model/weights.json
+      - name: Model agirliklarini kaydet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add model/weights.json
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Model: haftalik yeniden egitim"
+            git pull -q --rebase origin main
+            git push -q origin HEAD:main
+          fi
       - name: veri dalina yaz
         run: |
           cd "$RUNNER_TEMP/veri"
