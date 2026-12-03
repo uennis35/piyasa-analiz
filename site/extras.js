@@ -168,7 +168,7 @@ async function openSymbol(sym) {
 // ---------------------------------------------------------------- kişisel izleme listesi
 const WKEY = "mywatch";
 function getWatch() { try { const w = JSON.parse(store.get(WKEY) || "[]"); return Array.isArray(w) ? w : []; } catch (e) { return []; } }
-function setWatch(w) { store.set(WKEY, JSON.stringify(w)); }
+function setWatch(w) { store.set(WKEY, JSON.stringify(w)); if (typeof syncSwAlerts === "function") syncSwAlerts(); }
 const watchKeyOf = (a) => a.watchKey || (a.source === "binance" ? cryptoKey(a.symbol) : a.symbol);
 const isWatched = (key) => getWatch().some((x) => x.s === key);
 function toggleWatch(key, name) {
@@ -296,6 +296,10 @@ function menuText() {
   a.href = "#/sicil"; a.onclick = () => setMenu(false);
   if (location.hash === "#/sicil") a.setAttribute("aria-current", "page");
   li.append(a); list.append(li);
+  const li2 = el("li"), a2 = el("a", "", t("pf_title"));
+  a2.href = "#/portfoy"; a2.onclick = () => setMenu(false);
+  if (location.hash === "#/portfoy") a2.setAttribute("aria-current", "page");
+  li2.append(a2); list.append(li2);
 }
 function setMenu(open) {
   const d = $("drawer"), s = $("scrim"), btn = $("menuBtn");
@@ -406,7 +410,7 @@ async function oUnzoom(go, already) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const back = e.target.closest && e.target.closest("#view a.back");
     if (back) { e.preventDefault(); oUnzoom(() => { location.hash = back.getAttribute("href") || "#/"; }); return; }
-    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil']");
+    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil'], a[href='#/portfoy']");
     if (!a || !(a.closest("#view") || a.closest("#drawer"))) return;
     const href = a.getAttribute("href");
     if (href === location.hash) return;
@@ -470,6 +474,7 @@ function applyLive(sym, price) {
   document.querySelectorAll("[data-live]").forEach((n) => { if (n.dataset.live === sym) paintLive(n, price, old); });
   checkAlerts(sym, price);
   if (typeof chartLive === "function") chartLive(sym, price);
+  if (getPf().some((x) => x.s === sym)) pfRefresh();
 }
 const liveSyms = (filter) => [...new Set([...document.querySelectorAll("[data-live]")].filter(filter).map((n) => n.dataset.live))];
 const inView = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
@@ -579,14 +584,18 @@ function toast(msg) {
     setTimeout(() => tt.remove(), 450);
   }, 7000);
 }
-function notify(body) {
+function notify(body, url) {
   toast(body);
-  try { if ("Notification" in window && Notification.permission === "granted") new Notification("Worthvvhile", { body, icon: "icon-192.png", tag: body }); } catch (e) { /* bazı tarayıcılar yalnızca service worker üzerinden izin verir */ }
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const opts = { body, icon: "icon-192.png", badge: "icon-192.png", tag: body, data: { url: url || "./" } };
+  // Telefonlarda bildirim yalnızca service worker üzerinden gösterilebilir
+  const viaSw = navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready.then((r) => r.showNotification("Worthvvhile", opts)) : Promise.reject();
+  viaSw.catch(() => { try { new Notification("Worthvvhile", opts); } catch (e) { /* desteklenmiyor */ } });
 }
 async function askNotify() {
   if (!("Notification" in window)) return false;
   if (Notification.permission !== "default") return Notification.permission === "granted";
-  try { return (await Notification.requestPermission()) === "granted"; } catch (e) { return false; }
+  try { const ok = (await Notification.requestPermission()) === "granted"; if (ok && typeof registerBgAlerts === "function") registerBgAlerts(); return ok; } catch (e) { return false; }
 }
 // Zil simgesi (vektör): boşken çizgi, uyarı kuruluyken dolu
 const BELL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 5.2 1.6 7.3 2.4 8H3.6c.8-.7 2.4-2.8 2.4-8Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>';
@@ -640,7 +649,7 @@ function checkAlerts(sym, price) {
     if (it.s !== sym || !it.alert) continue;
     const a = it.alert;
     if ((a.d > 0 && price >= a.t) || (a.d < 0 && price <= a.t)) {
-      notify(t("alert_hit", { name: String(it.n || it.s).replace(/[\s,.;:-]+$/, ""), price: nativeMoney(price, it.s), target: nativeMoney(a.t, it.s) }));
+      notify(t("alert_hit", { name: String(it.n || it.s).replace(/[\s,.;:-]+$/, ""), price: nativeMoney(price, it.s), target: nativeMoney(a.t, it.s) }), "./#/s/" + encodeURIComponent(it.s));
       delete it.alert; hit = true;
     }
   }
@@ -774,4 +783,335 @@ function slotSync() {
   document.addEventListener("click", (e) => { if (isOpen() && !pop.contains(e.target) && !btn.contains(e.target)) show(false); });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { show(false); btn.focus(); } });
   addEventListener("hashchange", () => show(false));
+})();
+
+// ---------------------------------------------------------------- portföy (yalnızca bu tarayıcıda saklanır)
+// Kayıt: { s: sembol, n: ad, g: grup, q: miktar, c: ortalama alış (varlığın kendi para biriminde) }
+function getPf() { try { const v = JSON.parse(store.get("pf")); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function setPf(v) { store.set("pf", JSON.stringify(v)); }
+function pfItem(sym) { return getPf().find((x) => x.s === sym) || null; }
+function pfSummary(sym) { return (LATEST && findSummary(LATEST, sym)) || knownSummary(sym); }
+function pfPrice(it) { const p = curPrice(it.s); return p != null ? p : null; }
+const PF_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+function pfButton(a) {
+  const b = el("button", "btn pfbtn"); b.type = "button";
+  const paint = () => { const it = pfItem(a.symbol); b.innerHTML = PF_ICON; b.append(" " + (it ? t("pf_in", { qty: nf(it.q, it.q < 1 ? 6 : 2) }) : t("pf_add"))); b.classList.toggle("on", !!it); };
+  paint();
+  b.onclick = () => openPfDialog({ s: a.symbol, n: a.name, g: a.group }, paint);
+  return b;
+}
+function openPfDialog(a, after) {
+  const it = pfItem(a.s), ccy = nativeCcy(a.s, a.g), sym = ccy ? CCY_SYM[ccy].trim() || ccy : "";
+  const d = el("dialog", "guide-dlg");
+  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
+  const form = el("form", "pf-form");
+  const field = (lab, val) => { const l = el("label", "pf-field"); const i = el("input"); i.type = "number"; i.step = "any"; i.min = "0"; i.required = true; i.inputMode = "decimal"; i.value = val; l.append(el("span", "muted", lab), i); return [l, i]; };
+  const cur = curPrice(a.s);
+  const [lq, iq] = field(t("pf_qty"), it ? it.q : "");
+  const [lc, ic] = field(t("pf_cost", { ccy: sym || "–" }), it ? it.c : cur != null ? +cur.toPrecision(8) : "");
+  const save = el("button", "btn primary", t("pf_save")); save.type = "submit";
+  form.append(lq, lc);
+  const row = el("div", "alert-row"); row.append(save);
+  if (it) { const del = el("button", "linkbtn", t("pf_remove")); del.type = "button"; del.onclick = () => { setPf(getPf().filter((y) => y.s !== a.s)); closeDialog(d); after && after(); pfRefresh(); }; row.append(del); }
+  form.append(row, el("p", "muted pf-note", t("pf_note")));
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const q = parseFloat(String(iq.value).replace(",", ".")), c = parseFloat(String(ic.value).replace(",", "."));
+    if (!(q > 0) || !(c > 0)) return;
+    const list = getPf().filter((y) => y.s !== a.s);
+    list.push({ s: a.s, n: a.n, g: a.g, q, c });
+    setPf(list); closeDialog(d); after && after(); pfRefresh();
+    toast(t("pf_saved"));
+  };
+  d.append(x, el("h2", "", (it ? t("pf_edit") : t("pf_add")) + " · " + String(a.n || a.s).replace(/[\s,.;:-]+$/, "")), form);
+  d.addEventListener("click", (e) => { if (e.target === d) closeDialog(d); });
+  d.addEventListener("cancel", (e) => { e.preventDefault(); closeDialog(d); });
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
+  if (d.animate && !reduceMotion()) d.animate([{ opacity: 0, transform: "translateY(10px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  setTimeout(() => iq.focus(), 50);
+}
+// Toplamlar seçili para biriminde; çevrilemeyen (ör. endeks puanı) kalemler toplama girmez
+function pfTotals() {
+  let val = 0, cost = 0, day = 0, ok = 0;
+  const rows = getPf().map((it) => {
+    const p = pfPrice(it), from = nativeCcy(it.s, it.g), sm = pfSummary(it.s);
+    const v = p != null ? it.q * p : null, c = it.q * it.c;
+    const cv = v != null ? convert(v, from) : null, cc = convert(c, from);
+    const chg = sm && sm.change_pct != null && p != null ? v - v / (1 + sm.change_pct / 100) : null;
+    if (cv != null && cc != null) { val += cv; cost += cc; ok++; if (chg != null) day += convert(chg, from) || 0; }
+    return { it, p, v, c, from, sm, pl: v != null ? v - c : null, plp: v != null ? 100 * (v / c - 1) : null };
+  });
+  return { rows, val, cost, day, ok, pl: val - cost, plp: cost ? 100 * (val / cost - 1) : null };
+}
+const pfMoney = (v) => (CCY_SYM[CCY] || CCY + " ") + fmtP(v);
+const plClass = (x) => "num " + (x > 0 ? "up" : x < 0 ? "down" : "muted");
+const plText = (v, p) => (v > 0 ? "+" : v < 0 ? "−" : "") + pfMoney(Math.abs(v)) + (p != null ? " (" + pct(Math.round(p * 100) / 100) + ")" : "");
+function pfStats(T) {
+  const box = el("div", "pf-stats");
+  const stat = (lab, val, cls) => { const d = el("div", "stat"); d.append(el("span", "muted", lab), el("b", cls || "num", val)); return d; };
+  box.append(stat(t("pf_value"), pfMoney(T.val)), stat(t("pf_invested"), pfMoney(T.cost)),
+    stat(t("pf_pl"), plText(T.pl, T.plp), plClass(T.pl)), stat(t("pf_today"), plText(T.day, null), plClass(T.day)));
+  return box;
+}
+function pfHomePanel() {
+  if (!getPf().length) return null;
+  const p = el("section", "panel pf-home"); p.id = "pfHome";
+  const head = el("div", "panel-head"), a = el("a", "muted", t("pf_open")); a.href = "#/portfoy";
+  head.append(el("h2", "", t("pf_title")), a);
+  p.append(head, pfStats(pfTotals()));
+  return p;
+}
+function renderPortfolio() {
+  const v = $("view"); v.replaceChildren();
+  const back = el("a", "back", t("back")); back.href = "#/"; v.append(back);
+  const h = el("div", "sec market-head"); h.append(el("h2", "", t("pf_title"))); v.append(h);
+  const T = pfTotals();
+  if (!T.rows.length) { const p = el("section", "panel"); p.append(el("p", "", t("pf_empty"))); v.append(p); return; }
+  const sp = el("section", "panel"); sp.id = "pfStats"; sp.append(pfStats(T)); v.append(sp);
+  const lp = el("section", "panel"), tb = el("table", "pf-table"), hr = el("tr");
+  ["pf_col_asset", "pf_col_qty", "pf_col_cost", "pf_col_price", "pf_col_value", "pf_col_pl", ""].forEach((k) => hr.append(el("th", "", k ? t(k) : "")));
+  tb.append(hr);
+  T.rows.forEach((r) => {
+    const tr = el("tr"); tr.dataset.pf = r.it.s;
+    const nm = el("td", "pf-name"), a = el("a", "", r.it.n || r.it.s); a.href = "#/s/" + encodeURIComponent(r.it.s); nm.append(a, el("small", "muted", " " + r.it.s.replace(/-USD$/, "")));
+    const price = el("td", "num");
+    const ps = el("span", "", money(r.p, r.it.s, r.it.g));
+    if (r.sm && typeof markLive === "function") { const live = el("span", "num"); live.textContent = money(r.p, r.it.s, r.it.g) + " "; ps.replaceChildren(live); markLive(live, r.sm, "price"); }
+    price.append(ps);
+    const ed = el("td"), eb = el("button", "btn ic-btn", "✎"); eb.type = "button"; eb.title = t("pf_edit"); eb.setAttribute("aria-label", t("pf_edit"));
+    eb.onclick = () => openPfDialog(r.it, () => renderPortfolio()); ed.append(eb);
+    tr.append(nm, el("td", "num", nf(r.it.q, r.it.q < 1 ? 6 : 2)), el("td", "num", money(r.it.c, r.it.s, r.it.g)), price,
+      el("td", "num pf-v", r.v != null ? money(r.v, r.it.s, r.it.g) : "–"), el("td", "pf-pl " + plClass(r.pl), r.plp != null ? pct(Math.round(r.plp * 100) / 100) : "–"), ed);
+    tb.append(tr);
+  });
+  const sc = el("div", "scroll"); sc.append(tb); lp.append(sc); v.append(lp);
+  v.append(el("p", "muted pf-note", t("pf_note")));
+}
+// Canlı fiyat geldikçe toplamları ve satırları yenile (kare başına en fazla bir kez)
+let PF_RAF = 0;
+function pfRefresh() {
+  if (PF_RAF) return;
+  PF_RAF = requestAnimationFrame(() => {
+    PF_RAF = 0;
+    const T = pfTotals();
+    const home = $("pfHome"); if (home) { const n = pfHomePanel(); if (n) home.replaceWith(n); else home.remove(); }
+    const st = $("pfStats"); if (st) st.replaceChildren(pfStats(T));
+    T.rows.forEach((r) => {
+      const tr = document.querySelector(`tr[data-pf="${CSS.escape(r.it.s)}"]`); if (!tr) return;
+      const v = tr.querySelector(".pf-v"), pl = tr.querySelector(".pf-pl");
+      if (v) v.textContent = r.v != null ? money(r.v, r.it.s, r.it.g) : "–";
+      if (pl) { pl.textContent = r.plp != null ? pct(Math.round(r.plp * 100) / 100) : "–"; pl.className = "pf-pl " + plClass(r.pl); }
+    });
+    if (location.hash === "#/portfoy" && $("pfStats") === null && getPf().length) renderPortfolio();
+    if (location.hash === "#/portfoy" && !getPf().length) renderPortfolio();
+  });
+}
+
+// ---------------------------------------------------------------- uygulama: yükleme ve arka plan uyarıları
+// Uyarı listesini service worker'ın okuyabileceği yere yaz (bildirim metni bu dilde, fiyat yeri {price})
+async function syncSwAlerts() {
+  if (!("caches" in window)) return;
+  try {
+    const alerts = getWatch().filter((it) => it.alert).map((it) => ({ s: it.s, t: it.alert.t, d: it.alert.d,
+      msg: t("alert_hit", { name: String(it.n || it.s).replace(/[\s,.;:-]+$/, ""), price: (nativeCcy(it.s, null) ? CCY_SYM[nativeCcy(it.s, null)] : "") + "{price}", target: nativeMoney(it.alert.t, it.s) }) }));
+    const c = await caches.open("pa-state");
+    await c.put("state/alerts.json", new Response(JSON.stringify({ alerts, bridge: window.PIYASA_KOPRU || "" }), { headers: { "Content-Type": "application/json" } }));
+  } catch (e) { /* özel modda önbellek olmayabilir */ }
+}
+// Uygulama kapalıyken tetiklenen uyarılar sayfa açılınca listeden düşülür
+async function absorbFired() {
+  if (!("caches" in window)) return;
+  try {
+    const c = await caches.open("pa-state"), r = await c.match("state/fired.json");
+    if (!r) return;
+    const fired = await r.json();
+    if (Array.isArray(fired) && fired.length) {
+      const w = getWatch();
+      fired.forEach((f) => { const it = w.find((x) => x.s === f.s); if (it && it.alert && it.alert.t === f.t) delete it.alert; });
+      store.set(WKEY, JSON.stringify(w));
+      if (typeof refreshWatchPanel === "function") refreshWatchPanel();
+    }
+    await c.delete("state/fired.json");
+  } catch (e) { /* yok */ }
+}
+async function registerBgAlerts() {
+  try {
+    if (!navigator.serviceWorker) return;
+    const reg = await navigator.serviceWorker.ready;
+    if (!reg.periodicSync) return;
+    if (navigator.permissions) {
+      const st = await navigator.permissions.query({ name: "periodic-background-sync" }).catch(() => null);
+      if (st && st.state === "denied") return;
+    }
+    await reg.periodicSync.register("pa-alerts", { minInterval: 60 * 60 * 1000 });
+  } catch (e) { /* tarayıcı desteklemiyor ya da uygulama yüklü değil */ }
+}
+const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let INSTALL_EVT = null;
+function paintInstallRow() {
+  const row = $("setInstall"); if (!row) return;
+  const btn = $("installBtn"), hint = $("installHint");
+  $("setInstallL").textContent = t("inst_app");
+  if (isStandalone()) { row.hidden = false; btn.hidden = true; hint.hidden = false; hint.textContent = t("inst_done"); return; }
+  if (INSTALL_EVT) { row.hidden = false; btn.hidden = false; btn.textContent = t("inst_btn"); hint.hidden = true; return; }
+  if (isIOS()) { row.hidden = false; btn.hidden = true; hint.hidden = false; hint.textContent = t("inst_ios"); return; }
+  row.hidden = true;
+}
+(function setupApp() {
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); INSTALL_EVT = e; paintInstallRow(); });
+  addEventListener("appinstalled", () => { INSTALL_EVT = null; paintInstallRow(); toast(t("inst_done")); registerBgAlerts(); });
+  const btn = $("installBtn");
+  if (btn) btn.onclick = async () => {
+    if (!INSTALL_EVT) return;
+    INSTALL_EVT.prompt();
+    try { await INSTALL_EVT.userChoice; } catch (e) { /* yok */ }
+    INSTALL_EVT = null; paintInstallRow();
+  };
+  paintInstallRow();
+  absorbFired().then(syncSwAlerts);
+  if ("Notification" in window && Notification.permission === "granted") registerBgAlerts();
+})();
+
+// ---------------------------------------------------------------- telefon: sürüklenebilir menü balonu
+// Telefonda ☰ düğmesi yerine ekranın kenarında duran bir balon. Her yöne sürüklenebilir; bırakılınca en yakın
+// kenara (sağ, sol, üst, alt) yapışır, ekranın ortasında kalmaz. Dokununca menü seçenekleri balonun yanında
+// küçük baloncuklar halinde açılır. Konum tarayıcıda hatırlanır.
+const FAB = { el: null, menu: null, open: false, pos: null, size: 54, m: 14 };
+const fabMode = () => !!(window.matchMedia && matchMedia("(hover: none) and (pointer: coarse) and (max-width: 900px)").matches);
+function fabBounds() {
+  const W = innerWidth, H = innerHeight, bar = $("logobar"), top = (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
+  return { W, H, minX: FAB.m, maxX: W - FAB.size - FAB.m, minY: Math.max(FAB.m, top), maxY: H - FAB.size - FAB.m - 6 };
+}
+// Konum kenar + o kenar boyunca oran olarak saklanır: ekran dönünce de doğru yerde kalır
+function fabPlace(edge, r, animate) {
+  const b = fabBounds(), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  let x, y;
+  if (edge === "left" || edge === "right") { x = edge === "left" ? b.minX : b.maxX; y = b.minY + cl(r, 0, 1) * (b.maxY - b.minY); }
+  else { y = edge === "top" ? b.minY : b.maxY; x = b.minX + cl(r, 0, 1) * (b.maxX - b.minX); }
+  FAB.pos = { edge, r, x, y };
+  const el = FAB.el;
+  el.classList.toggle("snap", !!animate);
+  el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  el.dataset.edge = edge;
+}
+function fabSnap(x, y) {
+  const b = fabBounds(), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  x = cl(x, b.minX, b.maxX); y = cl(y, b.minY, b.maxY);
+  const d = { left: x - b.minX, right: b.maxX - x, top: y - b.minY, bottom: b.maxY - y };
+  const edge = Object.keys(d).reduce((a, k) => (d[k] < d[a] ? k : a), "right");
+  const r = edge === "left" || edge === "right" ? (y - b.minY) / Math.max(1, b.maxY - b.minY) : (x - b.minX) / Math.max(1, b.maxX - b.minX);
+  fabPlace(edge, r, true);
+  store.set("fabpos", JSON.stringify({ edge, r }));
+  if (navigator.vibrate) try { navigator.vibrate(6); } catch (e) { /* yok */ }
+}
+function fabItems() {
+  return [...document.querySelectorAll("#drawerList a")].map((a) => ({ href: a.getAttribute("href"), text: a.textContent, cur: a.getAttribute("aria-current") === "page" }));
+}
+function fabClose() {
+  if (!FAB.open) return;
+  FAB.open = false;
+  FAB.el.setAttribute("aria-expanded", "false"); FAB.el.classList.remove("on");
+  FAB.el.setAttribute("aria-label", t("menu_open"));
+  const m = FAB.menu;
+  m.classList.remove("on");
+  const pills = [...m.querySelectorAll(".fab-pill")];
+  if (reduceMotion() || !m.animate) { m.hidden = true; return; }
+  pills.forEach((p, i) => p.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: p.dataset.from }], { duration: 140, delay: (pills.length - 1 - i) * 12, easing: "ease-in", fill: "forwards" }));
+  setTimeout(() => { if (!FAB.open) m.hidden = true; }, 140 + pills.length * 12 + 20);
+}
+function fabOpen() {
+  const { x, y, edge } = FAB.pos, b = fabBounds(), S = FAB.size, m = FAB.menu, items = fabItems();
+  FAB.open = true;
+  FAB.el.setAttribute("aria-expanded", "true"); FAB.el.classList.add("on");
+  FAB.el.setAttribute("aria-label", t("menu_close"));
+  const list = m.querySelector(".fab-list"); list.replaceChildren();
+  items.forEach((it) => {
+    const a = el("a", "fab-pill", it.text); a.href = it.href;
+    if (it.cur) a.setAttribute("aria-current", "page");
+    a.onclick = () => fabClose();
+    list.append(a);
+  });
+  m.hidden = false; m.classList.add("on");
+  // Baloncuklar ekranın içine doğru dizilir: yan kenarda dikey sütun, üst/alt kenarda balonun üstünde/altında
+  const GAP = 8, PH = 42, n = items.length, colH = n * PH + (n - 1) * GAP;
+  list.style.cssText = "";
+  const cx = x + S / 2, cy = y + S / 2;
+  let top, alignRight;
+  if (edge === "left" || edge === "right") {
+    top = Math.max(b.minY - 4, Math.min(b.H - colH - FAB.m - 6, cy - colH / 2));
+    alignRight = edge === "right";
+    list.style.top = top + "px";
+    if (alignRight) list.style.right = (b.W - x + 10) + "px"; else list.style.left = (x + S + 10) + "px";
+  } else {
+    top = edge === "bottom" ? y - 12 - colH : y + S + 12;
+    top = Math.max(b.minY - 4, Math.min(b.H - colH - FAB.m, top));
+    alignRight = false;
+    list.style.top = top + "px";
+    list.classList.add("center");
+    const w = list.offsetWidth;  // üst/alt kenarda sütun balonun hizasında ortalanır
+    list.style.left = Math.max(FAB.m, Math.min(b.W - w - FAB.m, cx - w / 2)) + "px";
+  }
+  if (edge === "left" || edge === "right") list.classList.remove("center");
+  list.classList.toggle("right", alignRight);
+  const pills = [...list.children];
+  pills.forEach((p, i) => {
+    const r = p.getBoundingClientRect();
+    const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+    p.dataset.from = `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) scale(.3)`;
+    if (!reduceMotion() && p.animate) p.animate([{ opacity: 0, transform: p.dataset.from }, { opacity: 1, transform: "none" }], { duration: 280, delay: i * 28, easing: "cubic-bezier(.2, .9, .25, 1.15)", fill: "backwards" });
+  });
+  const first = list.querySelector("[aria-current]") || list.firstChild; if (first) first.focus({ preventScroll: true });
+}
+(function setupFab() {
+  if (!$("drawerList")) return;
+  const btn = el("button", "fab"); btn.type = "button"; btn.id = "fab";
+  btn.setAttribute("aria-haspopup", "true"); btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-label", t("menu_open"));
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg>';
+  const menu = el("div", "fab-menu"); menu.hidden = true;
+  const scrim = el("div", "fab-scrim"); scrim.onclick = () => fabClose();
+  const list = el("nav", "fab-list"); list.setAttribute("aria-label", t("menu_title"));
+  menu.append(scrim, list);
+  document.body.append(menu, btn);
+  FAB.el = btn; FAB.menu = menu;
+  let saved = null; try { saved = JSON.parse(store.get("fabpos")); } catch (e) { saved = null; }
+  const restore = () => { const s = saved && saved.edge ? saved : { edge: "bottom", r: 1 }; fabPlace(s.edge, s.r, false); };
+  const apply = () => {
+    const on = fabMode();
+    document.documentElement.classList.toggle("fab-on", on);
+    btn.hidden = !on;
+    if (!on) fabClose(); else if (FAB.pos) fabPlace(FAB.pos.edge, FAB.pos.r, false); else restore();
+  };
+  // Sürükleme: 6 pikselden az hareket dokunma sayılır
+  let drag = null;
+  btn.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: FAB.pos.x, oy: FAB.pos.y, moved: false };
+    try { btn.setPointerCapture(e.pointerId); } catch (err) { /* yok */ }
+  });
+  btn.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if (!drag.moved) { drag.moved = true; fabClose(); btn.classList.remove("snap"); btn.classList.add("dragging"); }
+    const b = fabBounds(), x = Math.max(4, Math.min(b.W - FAB.size - 4, drag.ox + dx)), y = Math.max(4, Math.min(b.H - FAB.size - 4, drag.oy + dy));
+    FAB.pos = { ...FAB.pos, x, y };
+    btn.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved; drag = null; btn.classList.remove("dragging");
+    if (moved) fabSnap(FAB.pos.x, FAB.pos.y);
+    else if (FAB.open) fabClose(); else fabOpen();
+  };
+  btn.addEventListener("pointerup", end);
+  btn.addEventListener("pointercancel", (e) => { if (drag && drag.moved) fabSnap(FAB.pos.x, FAB.pos.y); drag = null; btn.classList.remove("dragging"); });
+  btn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); FAB.open ? fabClose() : fabOpen(); } });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && FAB.open) { fabClose(); btn.focus(); } });
+  addEventListener("hashchange", () => fabClose());
+  let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { apply(); if (FAB.open) { fabClose(); } }, 120); });
+  if (window.matchMedia) matchMedia("(hover: none) and (pointer: coarse) and (max-width: 900px)").addEventListener?.("change", apply);
+  apply();
 })();
