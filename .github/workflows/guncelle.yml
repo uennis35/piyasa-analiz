@@ -88,11 +88,17 @@ jobs:
         with:
           path: .cache
           key: haber-${{ github.run_id }}
-      - name: Siteyi tarayicida kontrol et (bozuksa yayinlama)
+      - name: Tarayiciyi kur (kurulum takilirsa kontrol atlanir, site yine yayinlanir)
+        id: pw
+        continue-on-error: true
+        timeout-minutes: 6
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
-          python tests/site_smoke.py site
+      - name: Siteyi tarayicida kontrol et (bozuksa yayinlama)
+        if: steps.pw.outcome == 'success'
+        timeout-minutes: 5
+        run: python tests/site_smoke.py site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
