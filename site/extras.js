@@ -1041,6 +1041,7 @@ function fabOpen() {
     const a = el("a", "fab-pill", it.text); a.href = it.href;
     if (it.cur) a.setAttribute("aria-current", "page");
     a.onclick = () => fabClose();
+    a.style.setProperty("--wd", (3.2 + Math.random() * 1.2).toFixed(2) + "s"); a.style.setProperty("--wo", (-Math.random() * 4).toFixed(2) + "s");
     list.append(a);
   });
   m.hidden = false; m.classList.add("on");
