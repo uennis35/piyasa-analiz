@@ -60,7 +60,7 @@ def main(folder="site"):
         pg.wait_for_timeout(400)
         check(pg.locator("#drawerList a").count() >= 6, "☰ menü açılıyor ve öğeleri var")
         check(pg.locator("#fab").is_hidden(), "bilgisayarda telefon balonu gizli")
-        for route in ("#/sicil", "#/portfoy", "#/m/crypto"):
+        for route in ("#/sicil", "#/portfoy", "#/m/crypto", "#/tarayici", "#/takvim"):
             pg.goto(base + route)
             pg.wait_for_timeout(800)
             check(pg.locator("#view").inner_text().strip() != "", f"{route} sayfası boş değil")
