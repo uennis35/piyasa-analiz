@@ -91,7 +91,7 @@ function openItem(it) {
 
 // ---------------------------------------------------------------- öneri listesi arayüzü
 let SUG = [], SUG_I = -1;
-function hideSuggest() { const ul = $("suggest"); if (ul) { ul.hidden = true; ul.replaceChildren(); } SUG = []; SUG_I = -1; }
+function hideSuggest() { const ul = $("suggest"); if (ul) { ul.hidden = true; ul.replaceChildren(); } SUG = []; SUG_I = -1; $("q").setAttribute("aria-expanded", "false"); }
 function renderSuggest() {
   const ul = $("suggest"), q = $("q").value;
   if (!q.trim()) return hideSuggest();
@@ -109,11 +109,13 @@ function renderSuggest() {
     ul.append(li);
   });
   ul.hidden = false;
+  $("q").setAttribute("aria-expanded", "true");
 }
 (function setupSearch() {
   const q = $("q");
   q.setAttribute("role", "combobox");
   q.setAttribute("aria-controls", "suggest");
+  q.setAttribute("aria-expanded", "false");
   q.addEventListener("focus", () => { loadDir().then(() => { if (document.activeElement === q) renderSuggest(); }); });
   q.addEventListener("input", () => { SUG_I = -1; loadDir(); renderSuggest(); if (DIR_LOADING) DIR_LOADING.then(() => { if (document.activeElement === q) renderSuggest(); }); });
   q.addEventListener("blur", () => setTimeout(hideSuggest, 150));
@@ -306,6 +308,12 @@ function menuText() {
   a2.href = "#/portfoy"; a2.onclick = () => setMenu(false);
   if (location.hash === "#/portfoy") a2.setAttribute("aria-current", "page");
   li2.append(a2); list.append(li2);
+  for (const [h, k] of [["#/tarayici", "nav_screener"], ["#/takvim", "nav_calendar"]]) {
+    const lx = el("li"), ax = el("a", "", t(k));
+    ax.href = h; ax.onclick = () => setMenu(false);
+    if (location.hash === h) ax.setAttribute("aria-current", "page");
+    lx.append(ax); list.append(lx);
+  }
 }
 function setMenu(open) {
   const d = $("drawer"), s = $("scrim"), btn = $("menuBtn");
@@ -416,7 +424,7 @@ async function oUnzoom(go, already) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const back = e.target.closest && e.target.closest("#view a.back");
     if (back) { e.preventDefault(); oUnzoom(() => { location.hash = back.getAttribute("href") || "#/"; }); return; }
-    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil'], a[href='#/portfoy']");
+    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil'], a[href='#/portfoy'], a[href='#/tarayici'], a[href='#/takvim']");
     if (!a || !(a.closest("#view") || a.closest("#drawer"))) return;
     const href = a.getAttribute("href");
     if (href === location.hash) return;
