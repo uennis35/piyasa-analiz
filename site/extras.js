@@ -997,6 +997,14 @@ function fabPlace(edge, r, animate) {
   el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   el.dataset.edge = edge;
 }
+// Balon gibi esneme: bırakınca ya da dokununca zar bir an sünüp yerine oturur
+function fabJelly(kind) {
+  const sk = FAB.el && FAB.el.querySelector(".fab-skin");
+  if (!sk || !sk.animate || reduceMotion()) return;
+  const side = FAB.pos && (FAB.pos.edge === "left" || FAB.pos.edge === "right");
+  const k = kind === "tap" ? [[0.93, 0.93], [1.05, 1.05], [0.99, 0.99]] : side ? [[0.88, 1.1], [1.06, 0.95], [0.98, 1.02]] : [[1.1, 0.88], [0.95, 1.06], [1.02, 0.98]];
+  sk.animate([{ transform: "none" }, ...k.map(([a, b]) => ({ transform: `scale(${a}, ${b})` })), { transform: "none" }], { duration: kind === "tap" ? 360 : 560, easing: "ease-out" });
+}
 function fabSnap(x, y) {
   const b = fabBounds(), cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   x = cl(x, b.minX, b.maxX); y = cl(y, b.minY, b.maxY);
@@ -1004,6 +1012,7 @@ function fabSnap(x, y) {
   const edge = Object.keys(d).reduce((a, k) => (d[k] < d[a] ? k : a), "right");
   const r = edge === "left" || edge === "right" ? (y - b.minY) / Math.max(1, b.maxY - b.minY) : (x - b.minX) / Math.max(1, b.maxX - b.minX);
   fabPlace(edge, r, true);
+  setTimeout(() => fabJelly("snap"), 240);
   store.set("fabpos", JSON.stringify({ edge, r }));
   if (navigator.vibrate) try { navigator.vibrate(6); } catch (e) { /* yok */ }
 }
@@ -1069,7 +1078,7 @@ function fabOpen() {
   if (!$("drawerList")) return;
   const btn = el("button", "fab"); btn.type = "button"; btn.id = "fab";
   btn.setAttribute("aria-haspopup", "true"); btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-label", t("menu_open"));
-  btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg>';
+  btn.innerHTML = '<span class="fab-skin" aria-hidden="true"></span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg>';
   const menu = el("div", "fab-menu"); menu.hidden = true;
   const scrim = el("div", "fab-scrim"); scrim.onclick = () => fabClose();
   const list = el("nav", "fab-list"); list.setAttribute("aria-label", t("menu_title"));
@@ -1104,7 +1113,7 @@ function fabOpen() {
     if (!drag || e.pointerId !== drag.id) return;
     const moved = drag.moved; drag = null; btn.classList.remove("dragging");
     if (moved) fabSnap(FAB.pos.x, FAB.pos.y);
-    else if (FAB.open) fabClose(); else fabOpen();
+    else { fabJelly("tap"); if (FAB.open) fabClose(); else fabOpen(); }
   };
   btn.addEventListener("pointerup", end);
   btn.addEventListener("pointercancel", (e) => { if (drag && drag.moved) fabSnap(FAB.pos.x, FAB.pos.y); drag = null; btn.classList.remove("dragging"); });
