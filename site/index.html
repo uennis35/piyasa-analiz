@@ -412,6 +412,90 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
   .fgbar { flex: none; }
   .picks { grid-template-columns: 1fr; }
 }
+
+/* ================================================================ Baloncuk görünümü (tüm site)
+   Her şey aynı sabun zarından: yarı saydam dolgu, siyah ince kenar, parlak nokta ve içte gölge.
+   Üstüne gelince (telefonda dokununca) zar hafifçe dalgalanır. :is(…, #_b#_b) yalnızca özgüllüğü
+   yükseltir: eski kuralların arka plan ve gölge ayarlarını ezmek için. */
+:root {
+  --bub-rim: rgba(11, 11, 11, .72);
+  --bub-gloss: radial-gradient(ellipse 26px 8px at 22px 7px, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 72%);
+  --bub-sheen: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 34%);
+  --bub-in: inset 0 1px 1px rgba(255, 255, 255, .9), inset -3px -5px 10px rgba(11, 11, 11, .07), inset 3px 4px 9px rgba(255, 255, 255, .5);
+  --bub-out: 0 3px 10px rgba(0, 0, 0, .06);
+}
+:root[data-theme="dark"] {
+  --bub-rim: rgba(240, 239, 236, .5);
+  --bub-gloss: radial-gradient(ellipse 26px 8px at 22px 7px, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 72%);
+  --bub-sheen: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 34%);
+  --bub-in: inset 0 1px 1px rgba(255, 255, 255, .12), inset -3px -5px 10px rgba(0, 0, 0, .45), inset 3px 4px 9px rgba(255, 255, 255, .04);
+  --bub-out: 0 3px 12px rgba(0, 0, 0, .35);
+}
+/* Büyük yüzeyler: panel, açılır kutular, menü çekmecesi */
+:is(.panel, .setpop, .suggest, .guide-dlg, .drawer, .seg, #_b#_b) { background-image: var(--bub-sheen); border: 1px solid var(--bub-rim); box-shadow: var(--bub-in), var(--bub-out); }
+:is(.panel, #_b#_b) { border-radius: 22px; }
+:is(.setpop, .suggest, .guide-dlg, #_b#_b) { border-radius: 20px; }
+:is(.drawer, #_b#_b) { border: 0; border-right: 1px solid var(--bub-rim); border-radius: 0 24px 24px 0; }
+:is(.seg, #_b#_b) { border-radius: 999px; }
+/* Tıklanan her şey: varlık kartları ve satırları, düğmeler, çipler, menü öğeleri, giriş kutuları */
+:is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .search input, .alert-row input, .seg button[aria-pressed="true"], details.fold > summary, .toast, .pill, #_b#_b) {
+  background-image: var(--bub-gloss); border: 1px solid var(--bub-rim); box-shadow: var(--bub-in), var(--bub-out);
+}
+:is(.card, #_b#_b) { --br: 20px; border-radius: 20px; }
+:is(.plist a, details.fold > summary, #_b#_b) { --br: 14px; border-radius: 14px; }
+:is(.btn, select, .guidebtn, .ch-chips .chip, .suggest li, .drawer li a, .search input, .alert-row input, .seg button, .toast, .pill, #_b#_b) { --br: 999px; border-radius: 999px; }
+:is(.ch-zoom button, .wb, .wx, #_b#_b) { --br: 10px; border-radius: 10px; }
+:is(.search input, .alert-row input, #_b#_b) { padding-left: 16px; padding-right: 16px; }
+:is(.ch-chips .chip, .suggest li, .drawer li a, .card, .plist a, #_b#_b):not([aria-pressed="true"]):not([aria-current="page"]):not(:hover) { background-color: color-mix(in srgb, var(--surface) 88%, transparent); }
+:is(.seg button:not([aria-pressed="true"]), #_b#_b) { border: 1px solid transparent; }
+:is(.pill, #_b#_b) { border-color: color-mix(in srgb, var(--bub-rim) 55%, transparent); background-image: radial-gradient(ellipse 14px 5px at 12px 5px, rgba(255, 255, 255, .8), rgba(255, 255, 255, 0) 72%); box-shadow: var(--bub-in); }
+/* Varlık satırları ayrı baloncuklar: çizgi yerine aralık */
+:is(.plist li, #_b#_b) { border-bottom: 0; margin: 0 0 6px; }
+:is(.plist a, #_b#_b) { padding: 8px 12px; }
+:is(.drawer li a, #_b#_b) { margin: 0 0 6px; }
+:is(.drawer li.sep, #_b#_b) { border-top: 0; }
+/* Seçili / üstüne gelince: zar biraz koyulaşır */
+:is(.card:hover, .plist a:hover, .btn:hover, select:hover, .guidebtn:hover, .ch-chips .chip:hover, .drawer li a:hover, .suggest li:hover, .suggest li.on, details.fold > summary:hover, #_b#_b) { border-color: var(--text); box-shadow: var(--bub-in), 0 8px 22px rgba(0, 0, 0, .12); }
+:is(.drawer li a[aria-current="page"], #_b#_b) { box-shadow: var(--bub-in), inset 0 0 0 1px var(--text); border-color: var(--text); }
+/* Dalgalanma */
+@keyframes bub-wob {
+  0%, 100% { border-radius: var(--br); scale: 1 1; }
+  25% { border-radius: calc(var(--br) + 5px) calc(var(--br) - 3px) calc(var(--br) + 3px) calc(var(--br) - 4px) / calc(var(--br) - 3px) calc(var(--br) + 4px) calc(var(--br) - 2px) calc(var(--br) + 5px); scale: 1.012 .985; }
+  50% { border-radius: calc(var(--br) - 4px) calc(var(--br) + 4px) calc(var(--br) - 3px) calc(var(--br) + 3px) / calc(var(--br) + 4px) calc(var(--br) - 3px) calc(var(--br) + 5px) calc(var(--br) - 2px); scale: .992 1.014; }
+  75% { border-radius: calc(var(--br) + 3px) calc(var(--br) - 2px) calc(var(--br) + 4px) calc(var(--br) - 3px) / calc(var(--br) - 2px) calc(var(--br) + 3px) calc(var(--br) - 4px) calc(var(--br) + 4px); scale: 1.006 .994; }
+}
+@media (hover: hover) {
+  :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary):hover { animation: bub-wob 1.7s ease-in-out infinite; }
+}
+@media (hover: none) {
+  :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary):active { animation: bub-wob .6s ease-out; }
+}
+/* Bilgisayardaki ☰ ve dişli: yuvarlak baloncuk; ☰ yerinde durur, yalnızca çok yavaş nefes alır */
+:is(.menubtn, .gearbtn, #_b#_b) { --br: 50%; width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; background-image: radial-gradient(ellipse 13px 6px at 13px 10px, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 72%); }
+:root[data-theme="dark"] :is(.menubtn, .gearbtn) { background-image: radial-gradient(ellipse 13px 6px at 13px 10px, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 72%); }
+@keyframes bub-idle {
+  0%, 100% { border-radius: 50%; }
+  25% { border-radius: 51.5% 48.5% 51% 49% / 49% 51.5% 48.5% 51%; }
+  50% { border-radius: 48.5% 51.5% 49% 51% / 51% 48.5% 51.5% 49%; }
+  75% { border-radius: 51% 49% 51.5% 48.5% / 48.5% 51% 49% 51.5%; }
+}
+@keyframes bub-wob-round {
+  0%, 100% { border-radius: 50%; scale: 1 1; }
+  25% { border-radius: 54% 46% 53% 47% / 46% 54% 47% 53%; scale: 1.03 .97; }
+  50% { border-radius: 46% 54% 47% 53% / 53% 46% 54% 47%; scale: .98 1.03; }
+  75% { border-radius: 53% 47% 54% 46% / 47% 53% 46% 54%; scale: 1.01 .99; }
+}
+.menubtn { animation: bub-idle 7s ease-in-out infinite; }
+@media (hover: hover) { :is(.menubtn, .gearbtn):hover { animation: bub-wob-round 1.6s ease-in-out infinite; } }
+@media (hover: none) { :is(.menubtn, .gearbtn):active { animation: bub-wob-round .6s ease-out; } }
+/* Telefon balonu ve menü baloncukları: gökkuşağı yerine siyah kenar */
+.fab-skin { border: 1.5px solid var(--bub-rim); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), inset -5px -7px 14px rgba(11, 11, 11, .1), inset 4px 5px 10px rgba(255, 255, 255, .45), 0 8px 22px rgba(0, 0, 0, .16); }
+.fab-skin::before, .fab-pill::before { display: none; }
+.fab-pill { border: 1px solid var(--bub-rim); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), inset -4px -6px 12px rgba(11, 11, 11, .08), inset 4px 4px 10px rgba(255, 255, 255, .45), 0 6px 18px rgba(0, 0, 0, .16); }
+:root[data-theme="dark"] .fab-skin { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .12), inset -5px -7px 14px rgba(0, 0, 0, .45), 0 8px 22px rgba(0, 0, 0, .4); }
+:root[data-theme="dark"] .fab-pill { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .12), inset -4px -6px 12px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .4); }
+:root[data-theme="dark"] .fab-skin::after, :root[data-theme="dark"] .fab-pill::after { opacity: .3; }
+@media (prefers-reduced-motion: reduce) { .menubtn, :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary, .menubtn, .gearbtn):is(:hover, :active) { animation: none; } }
 </style>
 </head>
 <body>
