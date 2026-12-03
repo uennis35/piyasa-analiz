@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis import backtest, events, fetch, indicators as ind, info, model
+from analysis import backtest, events, fetch, indicators as ind, info, model, share
 from analysis.signals import analyze, label_for, score_series
 from config import COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
@@ -549,6 +549,11 @@ def main() -> int:
             print("bilgi kartı:", len(facts["items"]), "varlık")
         except Exception as e:
             print("uyarı: bilgi kartı güncellenemedi:", e)
+    try:  # paylaşım kartları (bağlantı önizlemesi); bozulsa da analiz yayınlanır
+        n = share.build([(safe(a["symbol"]), summary(a), (a.get("chart") or {}).get("close") or []) for a in assets], ROOT / "site")
+        print("paylaşım kartı:", n)
+    except Exception as e:
+        print("uyarı: paylaşım kartları üretilemedi:", e)
     print(f"yazıldı: {len(assets)} varlık, {len(errors)} hata")
     return 0
 
