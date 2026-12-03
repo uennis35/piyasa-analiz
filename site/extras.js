@@ -286,6 +286,12 @@ function menuText() {
   $("drawerTitle").textContent = t("menu_title");
   $("drawerClose").setAttribute("aria-label", t("menu_close"));
   list.replaceChildren();
+  // Ana sayfa dışındayken en üstte ana sayfaya dönüş
+  if ((location.hash || "#/") !== "#/") {
+    const lh = el("li", "home"), ah = el("a", "", t("nav_home"));
+    ah.href = "#/"; ah.onclick = () => setMenu(false);
+    lh.append(ah); list.append(lh);
+  }
   for (const sec of ["crypto", "us", "bist", "commodities", "fx"]) {
     const li = el("li"), a = el("a", "", t("sec_" + sec));
     a.href = "#/m/" + sec; a.onclick = () => setMenu(false);
