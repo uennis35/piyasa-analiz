@@ -320,16 +320,29 @@ svg text.lbl { fill: var(--text-2); }
 .ic-btn { padding: 2px 8px; font-size: 13px; }
 @media (max-width: 640px) { .pf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Telefon: sürüklenebilir menü balonu (☰ yerine) */
-.fab { position: fixed; left: 0; top: 0; z-index: 55; width: 54px; height: 54px; border-radius: 50%; border: 1px solid var(--line); background: var(--text); color: var(--bg); display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .12); touch-action: none; -webkit-tap-highlight-color: transparent; cursor: grab; will-change: transform; }
+.fab { position: fixed; left: 0; top: 0; z-index: 55; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent; cursor: grab; will-change: transform; }
 .fab[hidden] { display: none; }
 .fab.snap { transition: transform .32s cubic-bezier(.2, .9, .25, 1.1); }
-.fab.dragging { cursor: grabbing; box-shadow: 0 14px 34px rgba(0, 0, 0, .3); }
-.fab svg { width: 22px; height: 22px; overflow: visible; }
+.fab.dragging { cursor: grabbing; }
+/* Sabun balonu: yarı saydam zar, yavaşça dönen gökkuşağı yansıması, parlak nokta ve çok hafif dalgalanan kenarlar */
+.fab-skin { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--surface) 52%, transparent); -webkit-backdrop-filter: blur(5px) saturate(1.5); backdrop-filter: blur(5px) saturate(1.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .42), inset 0 0 0 1.5px color-mix(in srgb, var(--text) 10%, transparent), inset -5px -7px 14px rgba(110, 150, 255, .22), inset 6px 5px 12px rgba(255, 140, 210, .16), 0 8px 22px rgba(0, 0, 0, .16); animation: fab-wobble 5.8s ease-in-out infinite; transition: scale .25s ease; }
+.fab-skin::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: conic-gradient(from 20deg, rgba(255, 120, 200, .55), rgba(140, 200, 255, .5), rgba(150, 255, 210, .45), rgba(255, 225, 130, .5), rgba(200, 150, 255, .5), rgba(255, 120, 200, .55)); -webkit-mask: radial-gradient(circle, transparent 52%, rgba(0, 0, 0, .55) 70%, #000 92%); mask: radial-gradient(circle, transparent 52%, rgba(0, 0, 0, .55) 70%, #000 92%); animation: fab-film 11s linear infinite; }
+.fab-skin::after { content: ""; position: absolute; left: 18%; top: 13%; width: 30%; height: 20%; border-radius: 50%; background: radial-gradient(ellipse at 40% 45%, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 70%); transform: rotate(-28deg); }
+.fab.dragging .fab-skin { scale: 1.07; }
+.fab.on .fab-skin { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+@keyframes fab-wobble {
+  0%, 100% { border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%; }
+  20% { border-radius: 52% 48% 51% 49% / 48% 52% 49% 51%; }
+  40% { border-radius: 48% 52% 49% 51% / 51% 48% 52% 49%; }
+  60% { border-radius: 51% 49% 52% 48% / 49% 51% 48% 52%; }
+  80% { border-radius: 49% 51% 48% 52% / 52% 49% 51% 48%; }
+}
+@keyframes fab-film { to { transform: rotate(360deg); } }
+.fab svg { position: relative; width: 22px; height: 22px; overflow: visible; }
 .fab svg path { stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; transform-origin: 12px 12px; transition: transform .25s ease, opacity .2s ease; }
 .fab.on svg .l1 { transform: translateY(5px) rotate(45deg); }
 .fab.on svg .l2 { opacity: 0; }
 .fab.on svg .l3 { transform: translateY(-5px) rotate(-45deg); }
-.fab:active { transform-origin: center; }
 .fab-menu { position: fixed; inset: 0; z-index: 54; }
 .fab-menu[hidden] { display: none; }
 .fab-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .28); opacity: 0; transition: opacity .2s ease; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
@@ -341,7 +354,7 @@ svg text.lbl { fill: var(--text-2); }
 .fab-pill:active { transform: scale(.97); }
 .fab-pill[aria-current="page"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 html.fab-on #menuBtn { display: none; }
-@media (prefers-reduced-motion: reduce) { .fab.snap, .fab svg path, .fab-scrim { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fab.snap, .fab svg path, .fab-scrim, .fab-skin { transition: none; } .fab-skin, .fab-skin::before { animation: none; } }
 .horizons { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .h .verdict { font-size: 19px; font-weight: 650; margin: 6px 0 0; }
 .h .parts { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; font-size: 13px; margin: 4px 0; }
