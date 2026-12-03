@@ -88,6 +88,11 @@ jobs:
         with:
           path: .cache
           key: haber-${{ github.run_id }}
+      - name: Siteyi tarayicida kontrol et (bozuksa yayinlama)
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/site_smoke.py site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
