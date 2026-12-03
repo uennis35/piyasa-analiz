@@ -426,8 +426,8 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
 }
 :root[data-theme="dark"] {
   --bub-rim: rgba(240, 239, 236, .5);
-  --bub-gloss: radial-gradient(ellipse 26px 8px at 22px 7px, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 72%);
-  --bub-sheen: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 34%);
+  --bub-gloss: none;
+  --bub-sheen: none;
   --bub-in: inset 0 1px 1px rgba(255, 255, 255, .12), inset -3px -5px 10px rgba(0, 0, 0, .45), inset 3px 4px 9px rgba(255, 255, 255, .04);
   --bub-out: 0 3px 12px rgba(0, 0, 0, .35);
 }
@@ -458,21 +458,30 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
 :is(.card:hover, .plist a:hover, .btn:hover, select:hover, .guidebtn:hover, .ch-chips .chip:hover, .drawer li a:hover, .suggest li:hover, .suggest li.on, details.fold > summary:hover, #_b#_b) { border-color: var(--text); box-shadow: var(--bub-in), 0 8px 22px rgba(0, 0, 0, .12); }
 :is(.drawer li a[aria-current="page"], #_b#_b) { box-shadow: var(--bub-in), inset 0 0 0 1px var(--text); border-color: var(--text); }
 /* Dalgalanma */
-@keyframes bub-wob {
-  0%, 100% { border-radius: var(--br); scale: 1 1; }
-  25% { border-radius: calc(var(--br) + 5px) calc(var(--br) - 3px) calc(var(--br) + 3px) calc(var(--br) - 4px) / calc(var(--br) - 3px) calc(var(--br) + 4px) calc(var(--br) - 2px) calc(var(--br) + 5px); scale: 1.012 .985; }
-  50% { border-radius: calc(var(--br) - 4px) calc(var(--br) + 4px) calc(var(--br) - 3px) calc(var(--br) + 3px) / calc(var(--br) + 4px) calc(var(--br) - 3px) calc(var(--br) + 5px) calc(var(--br) - 2px); scale: .992 1.014; }
-  75% { border-radius: calc(var(--br) + 3px) calc(var(--br) - 2px) calc(var(--br) + 4px) calc(var(--br) - 3px) / calc(var(--br) - 2px) calc(var(--br) + 3px) calc(var(--br) - 4px) calc(var(--br) + 4px); scale: 1.006 .994; }
+@keyframes bub-wob {  /* sabit, küçük genlik: her karede kenarlar aynı miktarda oynar */
+  0%, 100% { border-radius: calc(var(--br) + 2px) var(--br) calc(var(--br) - 2px) var(--br) / var(--br) calc(var(--br) + 2px) var(--br) calc(var(--br) - 2px); }
+  25% { border-radius: var(--br) calc(var(--br) + 2px) var(--br) calc(var(--br) - 2px) / calc(var(--br) - 2px) var(--br) calc(var(--br) + 2px) var(--br); }
+  50% { border-radius: calc(var(--br) - 2px) var(--br) calc(var(--br) + 2px) var(--br) / var(--br) calc(var(--br) - 2px) var(--br) calc(var(--br) + 2px); }
+  75% { border-radius: var(--br) calc(var(--br) - 2px) var(--br) calc(var(--br) + 2px) / calc(var(--br) + 2px) var(--br) calc(var(--br) - 2px) var(--br); }
 }
+@keyframes bub-wob-cap {  /* kapsüllerde kenar yuvarlaklığı değişemediği için yakınlaşmanın çevresinde aynı küçük esneme */
+  0%, 100% { scale: 1.035 1.025; }
+  50% { scale: 1.025 1.035; }
+}
+:is(.btn, select, .guidebtn, .ch-chips .chip, .suggest li, .drawer li a, .seg button, .panel) { transition: scale .2s ease, transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+/* Fareyle: yakınlaşır ve hafifçe dalgalanır (kartlar ve satırlar zaten büyüyor) */
 @media (hover: hover) {
-  :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary):hover { animation: bub-wob 1.7s ease-in-out infinite; }
+  :is(.card, .plist a, .ch-zoom button, .wb, .wx, details.fold > summary):hover { animation: bub-wob 2.6s ease-in-out infinite; }
+  :is(.btn, select, .guidebtn, .ch-chips .chip, .suggest li, .drawer li a, .seg button):not(.menubtn):hover { scale: 1.03; animation: bub-wob-cap 2.2s ease-in-out infinite; }
+  /* Varlık sayfasındaki baloncuklar (bilgi, sinyal, vade, sicil, kaynaklar) da aynı: grafik paneli hariç, kaydırmayı bozmasın */
+  .panel:not(.chart-panel):not(:has(.card, .plist a, .chart-wrap)):hover { --br: 22px; scale: 1.008; border-color: var(--text); animation: bub-wob 3s ease-in-out infinite; }
 }
 @media (hover: none) {
-  :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary):active { animation: bub-wob .6s ease-out; }
+  :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary):active { scale: .97; }
 }
 /* Bilgisayardaki ☰ ve dişli: yuvarlak baloncuk; ☰ yerinde durur, yalnızca çok yavaş nefes alır */
-:is(.menubtn, .gearbtn, #_b#_b) { --br: 50%; width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; background-image: radial-gradient(ellipse 13px 6px at 13px 10px, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 72%); }
-:root[data-theme="dark"] :is(.menubtn, .gearbtn) { background-image: radial-gradient(ellipse 13px 6px at 13px 10px, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 72%); }
+:is(.menubtn, .gearbtn, #_b#_b) { transition: scale .2s ease; --br: 50%; width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; background-image: radial-gradient(ellipse 13px 6px at 13px 10px, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 72%); }
+:root[data-theme="dark"] :is(.menubtn, .gearbtn, .pill, .btn, .card, .plist a, .panel, #_b#_b#_b) { background-image: none; }
 @keyframes bub-idle {
   0%, 100% { border-radius: 50%; }
   25% { border-radius: 51.5% 48.5% 51% 49% / 49% 51.5% 48.5% 51%; }
@@ -480,22 +489,22 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
   75% { border-radius: 51% 49% 51.5% 48.5% / 48.5% 51% 49% 51.5%; }
 }
 @keyframes bub-wob-round {
-  0%, 100% { border-radius: 50%; scale: 1 1; }
-  25% { border-radius: 54% 46% 53% 47% / 46% 54% 47% 53%; scale: 1.03 .97; }
-  50% { border-radius: 46% 54% 47% 53% / 53% 46% 54% 47%; scale: .98 1.03; }
-  75% { border-radius: 53% 47% 54% 46% / 47% 53% 46% 54%; scale: 1.01 .99; }
+  0%, 100% { border-radius: 52% 50% 48% 50% / 50% 52% 50% 48%; }
+  25% { border-radius: 50% 52% 50% 48% / 48% 50% 52% 50%; }
+  50% { border-radius: 48% 50% 52% 50% / 50% 48% 50% 52%; }
+  75% { border-radius: 50% 48% 50% 52% / 52% 50% 48% 50%; }
 }
 .menubtn { animation: bub-idle 7s ease-in-out infinite; }
-@media (hover: hover) { :is(.menubtn, .gearbtn):hover { animation: bub-wob-round 1.6s ease-in-out infinite; } }
-@media (hover: none) { :is(.menubtn, .gearbtn):active { animation: bub-wob-round .6s ease-out; } }
+@media (hover: hover) { :is(.menubtn, .gearbtn):hover { scale: 1.06; animation: bub-wob-round 2.4s ease-in-out infinite; } }
+@media (hover: none) { :is(.menubtn, .gearbtn):active { scale: .95; } }
 /* Telefon balonu ve menü baloncukları: gökkuşağı yerine siyah kenar */
 .fab-skin { border: 1.5px solid var(--bub-rim); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), inset -5px -7px 14px rgba(11, 11, 11, .1), inset 4px 5px 10px rgba(255, 255, 255, .45), 0 8px 22px rgba(0, 0, 0, .16); }
 .fab-skin::before, .fab-pill::before { display: none; }
 .fab-pill { border: 1px solid var(--bub-rim); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9), inset -4px -6px 12px rgba(11, 11, 11, .08), inset 4px 4px 10px rgba(255, 255, 255, .45), 0 6px 18px rgba(0, 0, 0, .16); }
 :root[data-theme="dark"] .fab-skin { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .12), inset -5px -7px 14px rgba(0, 0, 0, .45), 0 8px 22px rgba(0, 0, 0, .4); }
 :root[data-theme="dark"] .fab-pill { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .12), inset -4px -6px 12px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .4); }
-:root[data-theme="dark"] .fab-skin::after, :root[data-theme="dark"] .fab-pill::after { opacity: .3; }
-@media (prefers-reduced-motion: reduce) { .menubtn, :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary, .menubtn, .gearbtn):is(:hover, :active) { animation: none; } }
+:root[data-theme="dark"] .fab-skin::after, :root[data-theme="dark"] .fab-pill::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .menubtn, :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary, .menubtn, .gearbtn, .panel):is(:hover, :active) { animation: none; scale: none; } }
 </style>
 </head>
 <body>
