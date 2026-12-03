@@ -153,6 +153,10 @@ function renderChromeText() {
   $("q").placeholder = t("search_ph");
   $("go").textContent = t("analyze");
   $("disclaimer").textContent = t("disclaimer");
+  const cr = $("credits");
+  if (cr) {
+    cr.replaceChildren(t("credit_data") + " ", link("CoinGecko", "https://www.coingecko.com"), ", ", link("Binance", "https://www.binance.com"), ", ", link("Yahoo Finance", "https://finance.yahoo.com"), ", ", link("CoinMarketCap", "https://coinmarketcap.com"), ". " + t("credit_note"));
+  }
   if (typeof trackNav === "function") trackNav();
   $("updated").textContent = LATEST ? t("updated", { time: time(LATEST.generated_at) }) : "";
   const fg = $("fg"); fg.replaceChildren();
@@ -512,6 +516,7 @@ function renderAsset(a) {
   if (a.live) h.append(el("span", "badge", t("live")));
   if (typeof starButton === "function") h.append(starButton(a));
   if (typeof pfButton === "function") h.append(pfButton(a));
+  if (typeof shareButton === "function") h.append(shareButton(a));
   left.append(h, el("div", "muted", a.symbol + (a.group ? " · " + t("g_" + a.group) : "")));
   const right = el("div"), price = el("span", "price num", money(a.price, a.symbol, a.group) + " ");
   price.append(chgSpan(a.change_pct));
@@ -519,7 +524,7 @@ function renderAsset(a) {
   right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
     : a.generated_at ? t("updated", { time: time(a.generated_at) }) : ""));
   head.append(left, right); v.append(head);
-  v.append(infoPanel(a), signalPanel(a), assetTrackPanel(a), chartPanel(a), horizonsGrid(a), newsPanel(a), sourcesPanel(a));
+  v.append(infoPanel(a), signalPanel(a), assetTrackPanel(a), chartPanel(a), typeof comparePanel === "function" ? comparePanel(a) : "", horizonsGrid(a), newsPanel(a), sourcesPanel(a));
   requestAnimationFrame(() => drawChart(a));
 }
 
@@ -595,7 +600,9 @@ function infoPanel(a) {
       const dd = el("dd", "num"); dd.append(val); if (extra) dd.append(" ", extra);
       dl.append(dt, dd);
     });
-    const src = el("p", "muted info-src", t("info_src", { src: coin ? "CoinGecko" : "Yahoo Finance", time: time(d.at) }));
+    // CoinGecko ücretsiz planı bağlantılı "Data provided by CoinGecko" atfı istiyor
+    const src = el("p", "muted info-src");
+    src.append(t("credit_data") + " ", coin ? link("CoinGecko", "https://www.coingecko.com") : link("Yahoo Finance", "https://finance.yahoo.com"), " · " + time(d.at));
     p.replaceChildren(head, dl, src);
     p.hidden = false;
     p.animate && !reduceMotion() && p.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
@@ -1230,6 +1237,8 @@ function route() {
   else if ((m = h.match(/^#\/m\/([a-z]+)$/)) && SECTIONS.includes(m[1])) { CURRENT = null; renderMarket(m[1]); }
   else if (h === "#/sicil") { CURRENT = null; renderTrack(); }
   else if (h === "#/portfoy") { CURRENT = null; renderPortfolio(); }
+  else if (h === "#/tarayici" && typeof renderScreener === "function") { CURRENT = null; renderScreener(); }
+  else if (h === "#/takvim" && typeof renderCalendar === "function") { CURRENT = null; renderCalendar(); }
   else { CURRENT = null; renderHome(); }
   window.scrollTo(0, 0);
 }
@@ -1238,6 +1247,8 @@ function renderAll() {
   if (CURRENT) { if (CURRENT.live && !CURRENT.generated_at) enrich(CURRENT); renderAsset(CURRENT); }
   else if (location.hash === "#/sicil") renderTrack();
   else if (location.hash === "#/portfoy") renderPortfolio();
+  else if (location.hash === "#/tarayici" && typeof renderScreener === "function") renderScreener();
+  else if (location.hash === "#/takvim" && typeof renderCalendar === "function") renderCalendar();
   else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
 }
 addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; if (typeof interceptRoute === "function" && interceptRoute(location.hash)) return; route(); });
