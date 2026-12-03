@@ -124,6 +124,7 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .star:hover { transform: scale(1.2); }
 .card .star { font-size: 18px; margin-left: 4px; padding: 0 2px; }
 .plist .star, .suggest .star { font-size: 17px; margin: 0; padding: 0 2px; }
+.star { min-width: 28px; min-height: 28px; }
 .suggest .nmw { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wcard { position: relative; }
 .wx { position: absolute; top: 6px; right: 6px; font-size: 12px; color: var(--text-3); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; cursor: pointer; }
@@ -402,7 +403,14 @@ summary { cursor: pointer; color: var(--text-2); }
 .sources { font-size: 13.5px; }
 .sources ul { margin: 4px 0 12px; padding-left: 18px; color: var(--text-2); }
 .sources a { word-break: break-all; }
-footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
+footer { color: var(--text-2); font-size: 12.5px; margin-top: 24px; }
+footer .muted, footer a { color: var(--text-2); }
+/* Veriler gelene kadar alt bilgi ekranın altında kalsın: yüklenince sayfa zıplamasın */
+#view { min-height: 70vh; }
+/* Korku/açgözlülük kutuları sonradan gelir: yerleri baştan ayrılsın, düğme aşağı kaymasın */
+.tools { flex-direction: column; }
+.fg { min-height: 29px; justify-content: center; }
+#theme { min-height: 32px; }
 /* Dar ekran: başlık araçları alt satıra iner, hiçbir şey ekran dışına taşmaz */
 @media (max-width: 640px) {
   .topbar { flex-direction: column; align-items: stretch; }
@@ -506,6 +514,55 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
 :root[data-theme="dark"] .fab-skin::after, :root[data-theme="dark"] .fab-pill::after { display: none; }
 /* Sinyal sicili listeleri: geniş ekranda bir satırda iki varlık (ad ile sinyal arası kısalır) */
 @media (min-width: 900px) { :is(ul.plist.trk:has(> li > a), #_b#_b) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; } :is(ul.plist.trk:has(> li > a) > li, #_b#_b) { margin: 0; } }
+/* Sinyal tarayıcı */
+.scr-desc { margin: -4px 0 12px; }
+.scr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.scr-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.scr-count { font-size: 12.5px; margin-bottom: 6px; }
+.scr-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 14px; }
+.scr-table th { text-align: left; font-weight: 500; color: var(--text-2); font-size: 12.5px; padding: 4px 8px; white-space: nowrap; }
+.scr-table th.num, .scr-table td.num { text-align: right; }
+.scr-table td { padding: 8px; white-space: nowrap; }
+.scr-table tr:not(:first-child) { cursor: pointer; }
+.scr-table tr:not(:first-child) td { background: color-mix(in srgb, var(--surface) 88%, transparent); border-top: 1px solid var(--bub-rim); border-bottom: 1px solid var(--bub-rim); }
+.scr-table tr:not(:first-child) td:first-child { border-left: 1px solid var(--bub-rim); border-radius: 14px 0 0 14px; }
+.scr-table tr:not(:first-child) td:last-child { border-right: 1px solid var(--bub-rim); border-radius: 0 14px 14px 0; }
+.scr-table tr:not(:first-child):hover td, .scr-table tr:focus-visible td { border-color: var(--text); }
+.scr-table tr:focus-visible { outline: none; }
+.scr-name a { color: inherit; font-weight: 600; text-decoration: none; }
+.scr-name small { font-size: 12px; }
+.scr-table .hz .pill { font-size: 11px; }
+.scr-table td:nth-child(2), .scr-table th:nth-child(2), .scr-table .hz { text-align: center; }
+@media (max-width: 720px) { .scr-table tr:not(:first-child) td:nth-child(4) { border-right: 1px solid var(--bub-rim); border-radius: 0 14px 14px 0; } .scr-table tr:not(:first-child):hover td:nth-child(4) { border-color: var(--text); } .scr-table .hz { display: none; } .scr-name small { display: block; } .scr-table td { white-space: normal; } }
+@media (max-width: 480px) { .scr-table td:nth-child(3), .scr-table th:nth-child(3) { display: none; } .scr-table td { padding: 7px 6px; font-size: 13px; } .scr-table { table-layout: fixed; } .scr-table th:nth-child(2) { width: 68px; } .scr-table th:nth-child(4) { width: 70px; } .scr-name a { overflow-wrap: anywhere; } }
+.cmp-legend .lg::before { display: none; }
+/* Karşılaştırma */
+.cmp-ctr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cmp-ctr select { max-width: 260px; }
+.cmp-box { position: relative; min-height: 120px; }
+.cmp-svg { width: 100%; height: auto; display: block; }
+.cmp-svg text { font-size: 11px; fill: var(--text-3); }
+.cmp-tip { position: absolute; top: 6px; left: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--bub-rim); background: color-mix(in srgb, var(--surface) 92%, transparent); pointer-events: none; }
+.cmp-tip .c1 { color: var(--s1); } .cmp-tip .c2 { color: var(--s2); }
+.cmp-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 13px; }
+.cmp-legend .lg i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--c); margin-right: 6px; vertical-align: middle; }
+.cmp-note { font-size: 12px; margin: 8px 0 0; }
+/* Ekonomik takvim */
+.cal-past { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; margin-bottom: 10px; cursor: pointer; }
+.cal-month { font-size: 14px; color: var(--text-2); margin: 18px 0 8px; text-transform: capitalize; }
+.cal-item { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: start; padding: 12px 16px; margin-bottom: 8px; }
+.cal-item.past { opacity: .55; }
+.cal-item.next { border-color: var(--text); }
+.cal-when { display: flex; flex-direction: column; gap: 2px; }
+.cal-when b { font-size: 16px; }
+.cal-when span { font-size: 12px; }
+.cal-what { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; }
+.cal-what > b { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14.5px; }
+.cal-rel { font-size: 11.5px; font-weight: 500; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--bub-rim); color: var(--text-2); }
+.cal-rel.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.cal-src { font-size: 12px; }
+.cal-note { font-size: 12px; margin-top: 14px; }
+@media (max-width: 520px) { .cal-item { grid-template-columns: 1fr; gap: 6px; } .cal-when { flex-direction: row; gap: 8px; align-items: baseline; } }
 /* Koyu dolgulu ana düğmede (Analiz et) parlama yok */
 :is(.btn.primary, #_b#_b#_b) { background-image: none; box-shadow: var(--bub-out); }
 @media (prefers-reduced-motion: reduce) { .menubtn, :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary, .menubtn, .gearbtn, .panel):is(:hover, :active) { animation: none; scale: none; } }
@@ -534,13 +591,14 @@ footer { color: var(--text-3); font-size: 12.5px; margin-top: 24px; }
   <div id="searchMsg" class="banner" aria-live="polite"></div>
   <div id="banner"></div>
   <div id="view"><p class="muted" id="loading">Loading…</p></div>
-  <footer><p id="disclaimer"></p><p class="muted" id="updated"></p></footer>
+  <footer><p id="disclaimer"></p><p class="muted credits" id="credits"></p><p class="muted" id="updated"></p></footer>
 </main>
 <script>window.PIYASA_KOPRU = "https://piyasa-kopru.utkuemen36.workers.dev";</script>
-<script src="i18n.js"></script>
-<script src="analiz.js"></script>
-<script src="app.js"></script>
-<script src="extras.js"></script>
+<script src="i18n.js" defer></script>
+<script src="analiz.js" defer></script>
+<script src="app.js" defer></script>
+<script src="extras.js" defer></script>
+<script src="tools.js" defer></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
