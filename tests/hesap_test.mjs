@@ -98,6 +98,12 @@ r = await call("POST", "/api/ai/portfolio", { items: [{ name: "Apple", symbol: "
 assert.equal(r.status, 200); assert.equal(r.body.text, "- Not.");
 assert.match(sent.at(-1).body.contents[0].parts[0].text, /Apple \| AAPL/);
 r = await call("POST", "/api/ai/portfolio", { items: [] }, tok3, { ...env, GEMINI_API_KEY: "k" }); assert.equal(r.status, 400);
+// Workers AI (anahtarsız)
+const seen = [];
+const envAI = { ...env, AI: { run: async (model, inp) => { seen.push(model); if (model.includes("70b")) throw new Error("busy"); return { response: "- CF not." }; } } };
+r = await call("GET", "/api/health", null, null, envAI); assert.equal(r.body.ai, true);
+r = await call("POST", "/api/ai/portfolio", { items: [{ name: "Apple" }], lang: "tr" }, tok3, envAI);
+assert.equal(r.status, 200); assert.equal(r.body.text, "- CF not."); assert.equal(seen.length, 2, "ilk model hata verince ikinciye geçmeli");
 globalThis.fetch = realFetch;
 
 // hesap silme
