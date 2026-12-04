@@ -482,7 +482,7 @@ footer .muted, footer a { color: var(--text-2); }
   :is(.card, .plist a, .ch-zoom button, .wb, .wx, details.fold > summary):hover { animation: bub-wob 2.6s ease-in-out infinite; }
   :is(.btn, select, .guidebtn, .ch-chips .chip, .suggest li, .drawer li a, .seg button):not(.menubtn):hover { scale: 1.03; animation: bub-wob-cap 2.2s ease-in-out infinite; }
   /* Varlık sayfasındaki baloncuklar (bilgi, sinyal, vade, sicil, kaynaklar) da aynı: grafik paneli hariç, kaydırmayı bozmasın */
-  .panel:not(.chart-panel):not(:has(.card, .plist a, .chart-wrap)):hover { --br: 22px; scale: 1.008; border-color: var(--text); animation: bub-wob 3s ease-in-out infinite; }
+  .panel:not(.chart-panel):not(.scr-panel):not(:has(.card, .plist a, .chart-wrap)):hover { --br: 22px; scale: 1.008; border-color: var(--text); animation: bub-wob 3s ease-in-out infinite; }
 }
 @media (hover: none) {
   :is(.card, .plist a, .btn, select, .guidebtn, .ch-chips .chip, .ch-zoom button, .wb, .wx, .suggest li, .drawer li a, .seg button, details.fold > summary):active { scale: .97; }
@@ -523,7 +523,11 @@ footer .muted, footer a { color: var(--text-2); }
 .scr-table th { text-align: left; font-weight: 500; color: var(--text-2); font-size: 12.5px; padding: 4px 8px; white-space: nowrap; }
 .scr-table th.num, .scr-table td.num { text-align: right; }
 .scr-table td { padding: 8px; white-space: nowrap; }
-.scr-table tr:not(:first-child) { cursor: pointer; }
+.scr-table tr:not(:first-child) { cursor: pointer; transform-origin: 50% 50%; transition: transform .24s cubic-bezier(.2, .8, .2, 1); will-change: transform; backface-visibility: hidden; }
+/* Yalnızca üzerine gelinen satır büyür: sadece transform değişir, ekran kartında çizilir, akıcı kalır */
+@media (hover: hover) { .scr-table tr:not(:first-child):hover { transform: scale(1.018); } }
+@media (min-width: 721px) { .scr-panel .scroll { overflow: visible; } }
+@media (prefers-reduced-motion: reduce) { .scr-table tr:not(:first-child) { transition: none; } }
 .scr-table tr:not(:first-child) td { background: color-mix(in srgb, var(--surface) 88%, transparent); border-top: 1px solid var(--bub-rim); border-bottom: 1px solid var(--bub-rim); }
 .scr-table tr:not(:first-child) td:first-child { border-left: 1px solid var(--bub-rim); border-radius: 14px 0 0 14px; }
 .scr-table tr:not(:first-child) td:last-child { border-right: 1px solid var(--bub-rim); border-radius: 0 14px 14px 0; }
