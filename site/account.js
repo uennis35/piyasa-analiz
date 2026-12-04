@@ -27,6 +27,7 @@ const ACC_TXT = {
     pfx_add_title: "Add or update a holding", pfx_asset: "Asset", pfx_asset_ph: "Type a name or symbol", pfx_qty: "Quantity", pfx_cost: "Buy price (optional)",
     pfx_add: "Save to portfolio", pfx_unknown: "Pick an asset from the list (assets tracked on this site).", pfx_bad_qty: "Enter a quantity above zero.",
     pfx_mix: "Portfolio mix", pfx_other: "Other", pfx_total: "Total", pfx_mix_note: "By current value in {ccy}. Holdings whose value can't be converted are left out.",
+    pfx_est: "* No live price: shown at your buy cost.",
     pfx_notes: "Notes and warnings", pfx_notes_none: "Nothing stands out right now.",
     pfx_w_conc: "{name} is {p}% of your portfolio. A move in one asset swings the whole portfolio.",
     pfx_w_market: "{p}% of your portfolio is in {m}. One market's mood drives most of your result.",
@@ -60,6 +61,7 @@ const ACC_TXT = {
     pfx_add_title: "Varlık ekle veya güncelle", pfx_asset: "Varlık", pfx_asset_ph: "Ad veya sembol yaz", pfx_qty: "Miktar", pfx_cost: "Alış fiyatı (isteğe bağlı)",
     pfx_add: "Portföye kaydet", pfx_unknown: "Listeden bir varlık seç (sitede takip edilen varlıklar).", pfx_bad_qty: "Sıfırdan büyük bir miktar gir.",
     pfx_mix: "Portföy dağılımı", pfx_other: "Diğer", pfx_total: "Toplam", pfx_mix_note: "Güncel değere göre, {ccy} cinsinden. Değeri çevrilemeyen varlıklar dahil değil.",
+    pfx_est: "* Güncel fiyatı yok: alış maliyetiyle gösteriliyor.",
     pfx_notes: "Notlar ve uyarılar", pfx_notes_none: "Şu an göze çarpan bir şey yok.",
     pfx_w_conc: "{name} portföyünün %{p}'i. Tek bir varlıktaki hareket bütün portföyü sallar.",
     pfx_w_market: "Portföyünün %{p}'i {m} piyasasında. Sonucunun çoğunu tek bir piyasanın havası belirliyor.",
@@ -93,6 +95,7 @@ const ACC_TXT = {
     pfx_add_title: "Añadir o actualizar una posición", pfx_asset: "Activo", pfx_asset_ph: "Escribe un nombre o símbolo", pfx_qty: "Cantidad", pfx_cost: "Precio de compra (opcional)",
     pfx_add: "Guardar en la cartera", pfx_unknown: "Elige un activo de la lista (activos seguidos en el sitio).", pfx_bad_qty: "Introduce una cantidad mayor que cero.",
     pfx_mix: "Composición de la cartera", pfx_other: "Otros", pfx_total: "Total", pfx_mix_note: "Por valor actual en {ccy}. Se omiten posiciones que no se pueden convertir.",
+    pfx_est: "* Sin precio actual: se muestra a tu coste de compra.",
     pfx_notes: "Notas y avisos", pfx_notes_none: "Nada destaca ahora mismo.",
     pfx_w_conc: "{name} es el {p}% de tu cartera. Un movimiento en un activo mueve toda la cartera.",
     pfx_w_market: "El {p}% de tu cartera está en {m}. El ánimo de un solo mercado decide casi todo tu resultado.",
@@ -126,6 +129,7 @@ const ACC_TXT = {
     pfx_add_title: "Position hinzufügen oder ändern", pfx_asset: "Wert", pfx_asset_ph: "Name oder Symbol eingeben", pfx_qty: "Menge", pfx_cost: "Kaufpreis (optional)",
     pfx_add: "Im Portfolio speichern", pfx_unknown: "Wähle einen Wert aus der Liste (auf der Seite verfolgte Werte).", pfx_bad_qty: "Gib eine Menge über null ein.",
     pfx_mix: "Portfolio-Aufteilung", pfx_other: "Sonstige", pfx_total: "Gesamt", pfx_mix_note: "Nach aktuellem Wert in {ccy}. Nicht umrechenbare Positionen fehlen.",
+    pfx_est: "* Kein aktueller Kurs: zum Kaufpreis angezeigt.",
     pfx_notes: "Hinweise und Warnungen", pfx_notes_none: "Derzeit fällt nichts auf.",
     pfx_w_conc: "{name} macht {p} % deines Portfolios aus. Eine Bewegung in einem Wert bewegt das ganze Portfolio.",
     pfx_w_market: "{p} % deines Portfolios liegen in {m}. Die Stimmung eines Marktes bestimmt den Großteil deines Ergebnisses.",
@@ -159,6 +163,7 @@ const ACC_TXT = {
     pfx_add_title: "Ajouter ou modifier une position", pfx_asset: "Actif", pfx_asset_ph: "Nom ou symbole", pfx_qty: "Quantité", pfx_cost: "Prix d'achat (facultatif)",
     pfx_add: "Enregistrer dans le portefeuille", pfx_unknown: "Choisissez un actif dans la liste (actifs suivis par le site).", pfx_bad_qty: "Saisissez une quantité supérieure à zéro.",
     pfx_mix: "Répartition du portefeuille", pfx_other: "Autres", pfx_total: "Total", pfx_mix_note: "Selon la valeur actuelle en {ccy}. Les positions non convertibles sont exclues.",
+    pfx_est: "* Pas de cours actuel : affiché au prix d'achat.",
     pfx_notes: "Notes et alertes", pfx_notes_none: "Rien de particulier pour l'instant.",
     pfx_w_conc: "{name} représente {p} % de votre portefeuille. Un seul actif fait bouger l'ensemble.",
     pfx_w_market: "{p} % de votre portefeuille est en {m}. L'humeur d'un seul marché décide de l'essentiel.",
@@ -192,6 +197,7 @@ const ACC_TXT = {
     pfx_add_title: "Aggiungi o aggiorna una posizione", pfx_asset: "Asset", pfx_asset_ph: "Scrivi un nome o simbolo", pfx_qty: "Quantità", pfx_cost: "Prezzo di acquisto (facoltativo)",
     pfx_add: "Salva nel portafoglio", pfx_unknown: "Scegli un asset dall'elenco (asset seguiti dal sito).", pfx_bad_qty: "Inserisci una quantità maggiore di zero.",
     pfx_mix: "Composizione del portafoglio", pfx_other: "Altri", pfx_total: "Totale", pfx_mix_note: "Per valore attuale in {ccy}. Esclusi gli asset non convertibili.",
+    pfx_est: "* Nessun prezzo attuale: mostrato al costo d'acquisto.",
     pfx_notes: "Note e avvisi", pfx_notes_none: "Al momento non c'è nulla di rilevante.",
     pfx_w_conc: "{name} è il {p}% del tuo portafoglio. Un movimento di un solo asset muove tutto.",
     pfx_w_market: "Il {p}% del portafoglio è in {m}. L'umore di un solo mercato decide gran parte del risultato.",
@@ -225,6 +231,7 @@ const ACC_TXT = {
     pfx_add_title: "添加或更新持仓", pfx_asset: "资产", pfx_asset_ph: "输入名称或代码", pfx_qty: "数量", pfx_cost: "买入价（可选）",
     pfx_add: "保存到投资组合", pfx_unknown: "请从列表中选择资产（本站跟踪的资产）。", pfx_bad_qty: "请输入大于零的数量。",
     pfx_mix: "投资组合构成", pfx_other: "其他", pfx_total: "合计", pfx_mix_note: "按当前价值以 {ccy} 计算，无法换算的资产未计入。",
+    pfx_est: "* 无实时价格：按买入成本显示。",
     pfx_notes: "提示与警示", pfx_notes_none: "目前没有明显问题。",
     pfx_w_conc: "{name} 占你投资组合的 {p}%，单一资产的波动会影响整个组合。",
     pfx_w_market: "你投资组合的 {p}% 在{m}，结果主要取决于这一个市场。",
@@ -506,14 +513,26 @@ function pfxAddPanel() {
 const PFX_COLORS = ["--pf1", "--pf2", "--pf3", "--pf4", "--pf5", "--pf6", "--pf7", "--pf8"];
 function pfxSlices() {
   const T = pfTotals();
-  const rows = T.rows.map((r) => ({ r, val: r.v != null ? convert(r.v, r.from) : null })).filter((x) => x.val != null && x.val > 0);
+  // Güncel fiyat yoksa (ör. sitede takip edilmeyen bir sembol) halkadan düşmesin: maliyetle göster
+  const rows = T.rows.map((r) => {
+    let val = r.v != null ? convert(r.v, r.from) : null, est = false;
+    if (val == null && r.c > 0) { val = convert(r.c, r.from); est = val != null; }
+    if (val == null && r.c > 0) { val = r.c; est = true; }
+    return { r, val, est };
+  }).filter((x) => x.val != null && x.val > 0);
   rows.sort((a, b) => b.val - a.val);
   const total = rows.reduce((s, x) => s + x.val, 0);
-  let slices = rows.map((x) => ({ key: x.r.it.s, name: String(x.r.it.n || x.r.it.s).replace(/[\s,.;:-]+$/, ""), val: x.val }));
-  if (slices.length > 8) { const rest = slices.slice(7); slices = slices.slice(0, 7).concat([{ key: "_other", name: t("pfx_other"), val: rest.reduce((s, x) => s + x.val, 0) }]); }
+  const slices = rows.map((x) => ({ key: x.r.it.s, name: String(x.r.it.n || x.r.it.s).replace(/[\s,.;:-]+$/, ""), val: x.val, est: x.est }));
   // Renk varlığa bağlı kalsın (sıralama değişince boyası değişmesin): portföydeki ekleniş sırasına göre
   const order = getPf().map((x) => x.s);
-  slices.forEach((s) => { s.color = s.key === "_other" ? "--text-3" : PFX_COLORS[order.indexOf(s.key) % PFX_COLORS.length]; });
+  slices.forEach((s) => { s.color = PFX_COLORS[order.indexOf(s.key) % PFX_COLORS.length]; });
+  // 8'den fazla varlıkta renkler tekrar eder: halkada yan yana iki dilim aynı renge düşmesin
+  if (slices.length > PFX_COLORS.length) {
+    slices.forEach((s, i) => {
+      const prev = slices[(i - 1 + slices.length) % slices.length].color, next = i === slices.length - 1 ? slices[0].color : null;
+      if (s.color === prev || s.color === next) s.color = PFX_COLORS.find((c) => c !== prev && c !== next && c !== (slices[i + 1] || {}).color) || s.color;
+    });
+  }
   return { slices, total, T };
 }
 function pfxDonut() {
@@ -532,16 +551,19 @@ function pfxDonut() {
   const legend = el("ul", "pfx-legend");
   const center = svgEl("text", { x: C, y: C - 4, "text-anchor": "middle", class: "pfx-c1" }), center2 = svgEl("text", { x: C, y: C + 16, "text-anchor": "middle", class: "pfx-c2" });
   const showTotal = () => { center.textContent = t("pfx_total"); center2.textContent = pfMoney(total); };
+  // Çok küçük paylar da görünsün: her dilime en az ~4° yer ver (yüzde yazısı gerçek payı gösterir)
+  const minShare = slices.length > 1 ? Math.min(0.012, 0.5 / slices.length) : 0;
+  const disp = slices.map((s) => Math.max(s.val / total, minShare)), dispSum = disp.reduce((x, y) => x + y, 0);
   let a = 0;
-  const parts = slices.map((s) => {
-    const share = s.val / total, a1 = a + share * 2 * Math.PI;
+  const parts = slices.map((s, i) => {
+    const share = s.val / total, a1 = a + (disp[i] / dispSum) * 2 * Math.PI;
     const mid = (a + a1) / 2;
     const path = svgEl("path", { d: slices.length === 1 ? `M${C} ${C - R}A${R} ${R} 0 1 1 ${C - 0.01} ${C - R}L${C - 0.01} ${C - r0}A${r0} ${r0} 0 1 0 ${C} ${C - r0}Z` : arc(a, a1), fill: `var(${s.color})`, class: "pfx-slice", tabindex: "0" });
     path.style.setProperty("--dx", (Math.sin(mid) * 6).toFixed(2) + "px"); path.style.setProperty("--dy", (-Math.cos(mid) * 6).toFixed(2) + "px");
     const tt = document.createElementNS(NS2, "title"); tt.textContent = `${s.name}: ${pct(Math.round(share * 1000) / 10).replace("+", "")} · ${pfMoney(s.val)}`; path.append(tt);
     const li = el("li"), sw = el("i"); sw.style.background = `var(${s.color})`;
-    li.append(sw, el("span", "pfx-name", s.name), el("b", "num", nf(share * 100, 1) + "%"), el("span", "muted num", pfMoney(s.val)));
-    const on = (v) => { path.classList.toggle("on", v); li.classList.toggle("on", v); if (v) { center.textContent = s.name; center2.textContent = nf(share * 100, 1) + "%"; } else showTotal(); };
+    li.append(sw, el("span", "pfx-name", s.name + (s.est ? " *" : "")), el("b", "num", (share < 0.001 ? "<0.1" : nf(share * 100, 1)) + "%"), el("span", "muted num", pfMoney(s.val)));
+    const on = (v) => { path.classList.toggle("on", v); li.classList.toggle("on", v); if (v) { center.textContent = s.name; center2.textContent = (share < 0.001 ? "<0.1" : nf(share * 100, 1)) + "%"; } else showTotal(); };
     [path, li].forEach((n) => { n.addEventListener("pointerenter", () => on(true)); n.addEventListener("pointerleave", () => on(false)); });
     path.addEventListener("focus", () => on(true)); path.addEventListener("blur", () => on(false));
     legend.append(li);
@@ -550,7 +572,7 @@ function pfxDonut() {
   });
   svg.append(...parts, center, center2); showTotal();
   box.append(svg, legend);
-  p.append(box, el("p", "muted pfx-note", t("pfx_mix_note", { ccy: CCY })));
+  p.append(box, el("p", "muted pfx-note", t("pfx_mix_note", { ccy: CCY }) + (slices.some((s) => s.est) ? " " + t("pfx_est") : "")));
   return p;
 }
 function pfxWarnings() {
@@ -559,7 +581,7 @@ function pfxWarnings() {
   if (!(total > 0)) return out;
   const shareOf = (sym) => { const s = slices.find((x) => x.key === sym); return s ? s.val / total : 0; };
   // tek varlığa yoğunlaşma
-  slices.filter((s) => s.key !== "_other" && s.val / total > 0.4).forEach((s) => out.push(["warn", t("pfx_w_conc", { name: s.name, p: nf(100 * s.val / total, 0) })]));
+  slices.filter((s) => s.val / total > 0.4).forEach((s) => out.push(["warn", t("pfx_w_conc", { name: s.name, p: nf(100 * s.val / total, 0) })]));
   // tek piyasaya yoğunlaşma
   const byMkt = {};
   T.rows.forEach((r) => { const sec = (pfSummary(r.it.s) || {}).section || r.it.g; const sh = shareOf(r.it.s); if (sec && sh) byMkt[sec] = (byMkt[sec] || 0) + sh; });
