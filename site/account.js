@@ -264,12 +264,15 @@ let ACC_HEALTH = null;
 const accHealth = () => (ACC_HEALTH = ACC_HEALTH || (ACC_API ? fetch(ACC_API + "/api/health").then((r) => r.json()).then((h) => { ACC.ok = !!h.db; ACC.ai = !!h.ai; ACC.mail = !!h.mail; return ACC.ok; }).catch(() => (ACC.ok = false)) : Promise.resolve((ACC.ok = false))));
 
 // Yerel listeler <-> hesap: aynı varlık iki yerde de varsa hesaptaki kalır, diğerleri birleşir
+// Marjin pozisyonları da "pf" listesinde durur (m: 1, kendi id'si var); aynı varlığın spotu ve marjini ayrı kayıttır
+const accKey = (x) => (x && x.m ? "m:" + (x.id || x.s + x.side + x.lev) : x && x.s);
 function accMerge(local, remote) {
-  const out = [...(remote || [])], seen = new Set(out.map((x) => x && x.s));
-  (local || []).forEach((x) => { if (x && !seen.has(x.s)) { out.push(x); seen.add(x.s); } });
+  const out = [...(remote || [])], seen = new Set(out.map(accKey));
+  (local || []).forEach((x) => { if (x && !seen.has(accKey(x))) { out.push(x); seen.add(accKey(x)); } });
   return out;
 }
-const accLocal = () => ({ watch: getWatch(), pf: getPf() });
+function pfRaw() { try { const v = JSON.parse(store.get("pf")); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+const accLocal = () => ({ watch: getWatch(), pf: pfRaw() });
 let ACC_APPLYING = false;
 function accApply(data) {
   ACC_APPLYING = true;
@@ -523,9 +526,12 @@ function pfxSlices() {
   rows.sort((a, b) => b.val - a.val);
   const total = rows.reduce((s, x) => s + x.val, 0);
   const slices = rows.map((x) => ({ key: x.r.it.s, name: String(x.r.it.n || x.r.it.s).replace(/[\s,.;:-]+$/, ""), val: x.val, est: x.est }));
-  // Renk varlığa bağlı kalsın (sıralama değişince boyası değişmesin): portföydeki ekleniş sırasına göre
-  const order = getPf().map((x) => x.s);
-  slices.forEach((s) => { s.color = PFX_COLORS[order.indexOf(s.key) % PFX_COLORS.length]; });
+  pfxColorize(slices, getPf().map((x) => x.s));
+  return { slices, total, T };
+}
+// Renk varlığa bağlı kalsın (sıralama değişince boyası değişmesin): portföydeki ekleniş sırasına göre
+function pfxColorize(slices, order) {
+  slices.forEach((s) => { const i = order.indexOf(s.key); s.color = PFX_COLORS[(i < 0 ? 0 : i) % PFX_COLORS.length]; });
   // 8'den fazla varlıkta renkler tekrar eder: halkada yan yana iki dilim aynı renge düşmesin
   if (slices.length > PFX_COLORS.length) {
     slices.forEach((s, i) => {
@@ -533,10 +539,10 @@ function pfxSlices() {
       if (s.color === prev || s.color === next) s.color = PFX_COLORS.find((c) => c !== prev && c !== next && c !== (slices[i + 1] || {}).color) || s.color;
     });
   }
-  return { slices, total, T };
+  return slices;
 }
-function pfxDonut() {
-  const { slices, total } = pfxSlices();
+function pfxDonut(S) {
+  const { slices, total } = S || pfxSlices();
   if (!slices.length || !(total > 0)) return null;
   const p = el("section", "panel pfx-mix");
   p.append(el("h2", "", t("pfx_mix")));
