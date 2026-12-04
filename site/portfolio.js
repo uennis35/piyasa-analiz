@@ -494,3 +494,6 @@ pfRefresh = function () {  // eslint-disable-line no-global-assign
   PFM_REFRESH();
   const st = $("pfmStats"); if (st && PFM_TAB !== "spot") st.replaceChildren(pfmStatsBox(PFM_TAB, pfmTotals()));
 };
+
+// Veri bu dosyadan önce geldiyse sayfa eski görünümle çizilmiş olabilir: portföydeysek yeniden çiz
+if (location.hash.startsWith("#/portfoy") && $("view") && LATEST) renderPortfolio();
