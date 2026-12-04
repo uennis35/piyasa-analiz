@@ -619,7 +619,7 @@ footer .muted, footer a { color: var(--text-2); }
 .pfx-slice.on, .pfx-slice:focus-visible { transform: translate(var(--dx), var(--dy)); outline: none; }
 .pfx-mix-box:has(.pfx-slice.on) .pfx-slice:not(.on) { opacity: .45; }
 .pfx-c1, .pfx-c2 { pointer-events: none; } .pfx-c1 { font-size: 12px; fill: var(--text-2); } .pfx-c2 { font-size: 16px; font-weight: 700; fill: var(--text); }
-.pfx-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 240px; flex: 1; }
+.pfx-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 12px; min-width: 240px; flex: 1; align-content: center; }
 .pfx-legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 999px; font-size: 13.5px; transition: background-color .18s ease; }
 .pfx-legend li.on { background: color-mix(in srgb, var(--text) 7%, transparent); }
 .pfx-legend i { width: 12px; height: 12px; border-radius: 4px; }
