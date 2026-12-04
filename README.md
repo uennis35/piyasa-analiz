@@ -40,8 +40,9 @@ Worker kurulmadıysa site eskisi gibi çalışır, hesap sayfası "şu an kullan
 1. Cloudflare → **Storage & Databases → D1** → **Create** → adı `piyasa-hesap`.
 2. **Workers & Pages → Create → Worker** → adı `piyasa-hesap` → **Deploy** → **Edit code** → `worker/hesap.mjs` içeriğini yapıştır → **Deploy**.
 3. Worker → **Settings → Bindings → Add → D1 database** → değişken adı `DB`, veritabanı `piyasa-hesap`. Tablolar ilk istekte kendiliğinden kurulur.
-4. İsteğe bağlı, **Settings → Variables and Secrets** (tür: Secret):
-   - `GEMINI_API_KEY`: portföy için yapay zekâ önerileri (aistudio.google.com, ücretsiz katman; kullanıcı başına günde 10).
+4. Yapay zekâ notları: Worker → **Settings → Bindings → Add → Workers AI** → değişken adı `AI` (anahtar gerekmez, ücretsiz kotası var; kullanıcı başına günde 10 not).
+   İsteğe bağlı, **Settings → Variables and Secrets** (tür: Secret):
+   - `GEMINI_API_KEY`: varsa notlar Workers AI yerine Gemini ile yazılır (aistudio.google.com).
    - `RESEND_API_KEY` ve `MAIL_FROM` (ör. `Worthvvhile <noreply@alanadin.com>`): şifre sıfırlama e-postası. Yoksa sıfırlama kapalıdır.
 5. Kontrol: `https://piyasa-hesap.<hesabın>.workers.dev/api/health` → `{"ok":true,"db":true,...}`.
 
