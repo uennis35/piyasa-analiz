@@ -178,6 +178,7 @@ function renderScreener() {
     const l = el("label", "scr-sel"), s = el("select"); l.append(el("span", "muted", label), s);
     opts.forEach(([k, lab]) => { const o = el("option", "", lab); o.value = k; if (SCR[key] === k) o.selected = true; s.append(o); });
     s.onchange = () => { SCR[key] = s.value; save(); };
+    bubbleSelect(s);
     return l;
   };
   bar.append(seg,
@@ -357,3 +358,65 @@ function shareButton(a) {
   };
   return b;
 }
+
+// ---------------------------------------------------------------- baloncuk seçme kutusu
+// Yerel <select> gizlenir ama yerinde kalır (değeri ve onchange'i aynen çalışır); üstüne "Tümü / Long / Short / Wait"
+// gibi balon görünümlü bir düğme ve aşağı açılan bir liste konur. Ok açılınca yukarı döner.
+const BSEL_OPEN = new Set();
+const BSEL_CHEV = '<svg class="bsel-chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function bubbleSelect(sel) {
+  if (!sel || sel.dataset.bsel) return;
+  sel.dataset.bsel = "1";
+  const wrap = el("span", "bsel"), btn = el("button", "seg bsel-btn"), val = el("span", "bsel-val"), list = el("ul", "bsel-list");
+  const lid = "bsel-" + Math.random().toString(36).slice(2, 8);
+  btn.type = "button"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", lid);
+  list.id = lid; list.setAttribute("role", "listbox"); list.hidden = true; list.tabIndex = -1;
+  btn.append(val); btn.insertAdjacentHTML("beforeend", BSEL_CHEV);
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.append(sel, btn, list);
+  sel.classList.add("bsel-native"); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+  let active = -1;
+  const opts = () => [...sel.options];
+  const paint = () => {
+    const o = sel.options[sel.selectedIndex];
+    val.textContent = o ? o.textContent : "";
+    const lab = sel.getAttribute("aria-label") || (sel.closest("label") && sel.closest("label").firstChild && sel.closest("label").firstChild.textContent) || "";
+    btn.setAttribute("aria-label", (lab ? lab + ": " : "") + val.textContent);
+  };
+  const build = () => {
+    list.replaceChildren(...opts().map((o, i) => {
+      const li = el("li", "bsel-opt", o.textContent); li.setAttribute("role", "option"); li.id = lid + "-" + i;
+      li.setAttribute("aria-selected", i === sel.selectedIndex);
+      li.onpointerenter = () => mark(i);
+      li.onclick = (e) => { e.preventDefault(); pick(i); };
+      return li;
+    }));
+  };
+  const mark = (i) => { active = i; [...list.children].forEach((li, j) => li.classList.toggle("on", j === i)); if (i >= 0) list.setAttribute("aria-activedescendant", lid + "-" + i); };
+  const open = () => {
+    BSEL_OPEN.forEach((f) => f !== close && f());
+    paint(); build(); list.hidden = false; wrap.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+    mark(sel.selectedIndex); BSEL_OPEN.add(close);
+    const cur = list.children[sel.selectedIndex]; if (cur) cur.scrollIntoView({ block: "nearest" });
+    if (!reduceMotion() && list.animate) list.animate([{ opacity: 0, transform: "translateY(-4px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 170, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  };
+  function close() { if (list.hidden) return; list.hidden = true; wrap.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); BSEL_OPEN.delete(close); }
+  const pick = (i) => {
+    if (i >= 0 && i !== sel.selectedIndex) { sel.selectedIndex = i; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    paint(); close(); btn.focus();
+  };
+  btn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); list.hidden ? open() : close(); };
+  btn.onkeydown = (e) => {
+    const n = sel.options.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (list.hidden) { open(); return; } mark(((active < 0 ? sel.selectedIndex : active) + (e.key === "ArrowDown" ? 1 : n - 1)) % n); const li = list.children[active]; if (li) li.scrollIntoView({ block: "nearest" }); }
+    else if ((e.key === "Enter" || e.key === " ") && !list.hidden) { e.preventDefault(); pick(active); }
+    else if (e.key === "Escape" && !list.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === "Tab") close();
+  };
+  sel.addEventListener("change", paint);
+  new MutationObserver(() => { paint(); if (!list.hidden) build(); }).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true });
+  paint();
+}
+document.addEventListener("pointerdown", (e) => { if (!(e.target.closest && e.target.closest(".bsel"))) BSEL_OPEN.forEach((f) => f()); });
+addEventListener("hashchange", () => BSEL_OPEN.forEach((f) => f()));
+bubbleSelect($("lang")); bubbleSelect($("ccy"));
