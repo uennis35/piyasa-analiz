@@ -610,6 +610,36 @@ footer .muted, footer a { color: var(--text-2); }
 .acc-top h2 { margin: 0 0 6px; font-size: 17px; }
 .acc-top p { margin: 0 0 10px; }
 .acc-danger h2 { color: var(--down); }
+/* Portföy: Toplam / Spot / Marjin sekmeleri, marjin pozisyonları ve varlık notları */
+.market-head:has(.pfm-tabs) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.pfm-tabs button { font-size: 13.5px; padding: 6px 14px; }
+.pfm-table td .pfm-side { display: inline-block; font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px; }
+.pfm-side.long { color: var(--up); background: var(--up-bg); } .pfm-side.short { color: var(--down); background: var(--down-bg); }
+.pfm-act { display: flex; gap: 4px; justify-content: flex-end; }
+.pfm-form { grid-template-columns: 2fr auto 0.8fr 1fr 1.2fr auto; }
+@media (max-width: 860px) { .pfm-form { grid-template-columns: 1fr 1fr; } .pfm-form .acc-field:first-child { grid-column: 1 / -1; } .pfm-form .pfm-btns { grid-column: 1 / -1; } }
+.pfx-form > *, .pfm-form > * { min-width: 0; }
+.pfx-form .acc-field input { width: 100%; box-sizing: border-box; min-width: 0; }
+.pfm-sideseg { align-self: flex-start; }
+.pfm-sideseg button { font-size: 13px; padding: 7px 14px; }
+.pfm-sideseg .pfm-long[aria-pressed="true"] { color: var(--up); } .pfm-sideseg .pfm-short[aria-pressed="true"] { color: var(--down); }
+.pfm-btns { display: flex; gap: 8px; align-items: end; }
+.pfm-preview { font-size: 13px; margin: 10px 0 0; }
+.pfm-preview:empty { display: none; }
+.pfn-h { margin: 18px 0 2px; font-size: 15px; }
+.pfn-sub { font-size: 12.5px; margin: 0 0 10px; }
+.pfn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.pfn-card { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--surface); }
+.pfn-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.pfn-card-h b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pfn-over { font-size: 12px; margin: 0 0 8px; }
+.pfn-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 520px) { .pfn-cols { grid-template-columns: 1fr; } }
+.pfn-col-h { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.pfn-col.pro .pfn-col-h { color: var(--up); } .pfn-col.con .pfn-col-h { color: var(--down); }
+.pfn-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.pfn-col li { font-size: 13px; line-height: 1.4; padding-left: 10px; position: relative; }
+.pfn-col li::before { content: ""; position: absolute; left: 0; top: .55em; width: 4px; height: 4px; border-radius: 50%; background: var(--text-3); }
 /* Portföy ekleri */
 .pfx-form { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; }
 @media (max-width: 720px) { .pfx-form { grid-template-columns: 1fr 1fr; } .pfx-form .acc-field:first-child { grid-column: 1 / -1; } .pfx-form .btn { grid-column: 1 / -1; justify-self: start; } }
@@ -672,6 +702,7 @@ footer .muted, footer a { color: var(--text-2); }
 <script src="extras.js" defer></script>
 <script src="tools.js" defer></script>
 <script src="account.js" defer></script>
+<script src="portfolio.js" defer></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
