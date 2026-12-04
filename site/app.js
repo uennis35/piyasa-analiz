@@ -1239,6 +1239,7 @@ function route() {
   else if (h === "#/portfoy") { CURRENT = null; renderPortfolio(); }
   else if (h === "#/tarayici" && typeof renderScreener === "function") { CURRENT = null; renderScreener(); }
   else if (h === "#/takvim" && typeof renderCalendar === "function") { CURRENT = null; renderCalendar(); }
+  else if (h.startsWith("#/hesap") && typeof renderAccount === "function") { CURRENT = null; renderAccount(); }
   else { CURRENT = null; renderHome(); }
   window.scrollTo(0, 0);
 }
@@ -1249,6 +1250,7 @@ function renderAll() {
   else if (location.hash === "#/portfoy") renderPortfolio();
   else if (location.hash === "#/tarayici" && typeof renderScreener === "function") renderScreener();
   else if (location.hash === "#/takvim" && typeof renderCalendar === "function") renderCalendar();
+  else if (location.hash.startsWith("#/hesap") && typeof renderAccount === "function") renderAccount();
   else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
 }
 addEventListener("hashchange", () => { if (!location.hash.startsWith("#/a/") || !CURRENT || CURRENT.file !== decodeURIComponent(location.hash.slice(4))) CURRENT = null; if (typeof interceptRoute === "function" && interceptRoute(location.hash)) return; route(); });
