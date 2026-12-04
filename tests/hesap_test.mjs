@@ -104,6 +104,11 @@ const envAI = { ...env, AI: { run: async (model, inp) => { seen.push(model); if 
 r = await call("GET", "/api/health", null, null, envAI); assert.equal(r.body.ai, true);
 r = await call("POST", "/api/ai/portfolio", { items: [{ name: "Apple" }], lang: "tr" }, tok3, envAI);
 assert.equal(r.status, 200); assert.equal(r.body.text, "- CF not."); assert.equal(seen.length, 2, "ilk model hata verince ikinciye geçmeli");
+// Gemini kotası dolu (429) -> Workers AI'a düşmeli
+globalThis.fetch = async () => new Response("{}", { status: 429 });
+r = await call("POST", "/api/ai/portfolio", { items: [{ name: "Apple" }], lang: "tr" }, tok3, { ...envAI, GEMINI_API_KEY: "k" });
+assert.equal(r.status, 200); assert.equal(r.body.text, "- CF not.");
+globalThis.fetch = realFetch;
 globalThis.fetch = realFetch;
 
 // hesap silme
