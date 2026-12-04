@@ -32,6 +32,24 @@ Bir sembolün listede kalıcı olması ve her saat güncellenmesi için: Actions
 Cloudflare → Workers & Pages → `piyasa-kopru` → **Edit code** → `worker/yahoo-kopru.mjs` içeriğini yapıştır → **Deploy**.
 Köprü yalnızca `https://uennis35.github.io` adresinden gelen istekleri kabul eder ve Yahoo yanıtlarını birkaç dakika önbellekte tutar.
 
+## Hesaplar (kullanıcı adı + şifre)
+
+İzleme listesi ve portföy, giriş yapan kullanıcı için `worker/hesap.mjs` (Cloudflare Worker + D1) üzerinde saklanır.
+Worker kurulmadıysa site eskisi gibi çalışır, hesap sayfası "şu an kullanılamıyor" der.
+
+1. Cloudflare → **Storage & Databases → D1** → **Create** → adı `piyasa-hesap`.
+2. **Workers & Pages → Create → Worker** → adı `piyasa-hesap` → **Deploy** → **Edit code** → `worker/hesap.mjs` içeriğini yapıştır → **Deploy**.
+3. Worker → **Settings → Bindings → Add → D1 database** → değişken adı `DB`, veritabanı `piyasa-hesap`. Tablolar ilk istekte kendiliğinden kurulur.
+4. İsteğe bağlı, **Settings → Variables and Secrets** (tür: Secret):
+   - `GEMINI_API_KEY`: portföy için yapay zekâ önerileri (aistudio.google.com, ücretsiz katman; kullanıcı başına günde 10).
+   - `RESEND_API_KEY` ve `MAIL_FROM` (ör. `Worthvvhile <noreply@alanadin.com>`): şifre sıfırlama e-postası. Yoksa sıfırlama kapalıdır.
+5. Kontrol: `https://piyasa-hesap.<hesabın>.workers.dev/api/health` → `{"ok":true,"db":true,...}`.
+
+Adres farklıysa `site/index.html` içindeki `window.PIYASA_HESAP` satırını düzelt.
+Güvenlik: şifreler PBKDF2-SHA256 (100.000 tur, kullanıcıya özel tuz) ile saklanır, oturum anahtarının yalnızca özeti tutulur,
+giriş/kayıt/sıfırlama için hız sınırı vardır, istekler yalnızca `https://uennis35.github.io` adresinden kabul edilir.
+E-posta eklemeyen kullanıcı, şifresini unutursa sıfırlayamayacağına dair uyarıyı onaylamadan kayıt olamaz.
+
 ## Bölümler
 
 Kripto · ABD endeksleri · Borsa İstanbul · Emtia (altın, gümüş, platin, paladyum, bakır, Brent, WTI, doğalgaz) ·
