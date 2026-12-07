@@ -506,8 +506,8 @@ function pfxAddPanel() {
     if (!(q > 0)) { msg.textContent = t("pfx_bad_qty"); msg.className = "acc-msg err"; return; }
     let c = parseFloat(String(ic.value).replace(",", "."));
     if (!(c > 0)) c = curPrice(a.symbol) || 0;
-    const list = getPf().filter((y) => y.s !== a.symbol);
-    list.push({ s: a.symbol, n: a.name, g: a.group, q, c });
+    const old = pfItem(a.symbol), list = getPf().filter((y) => y.s !== a.symbol);
+    list.push({ s: a.symbol, n: a.name, g: a.group, q, c, d: old ? old.d : pfToday() });
     setPf(list); toast(t("pf_saved")); renderPortfolio();
   };
   p.append(f, dl, msg);
