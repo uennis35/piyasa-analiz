@@ -214,6 +214,7 @@ function renderHome() {
     const h = el("div", "sec"); h.id = "sec-" + sec; h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)));
     v.append(h);
     if (sec === "fx" && LATEST.fx) v.append(fxPanel(LATEST.fx));
+    if (sec === "crypto") v.append(mcapPanel());
     const cards = el("div", "cards");
     list.forEach((a) => cards.append(card(a)));
     v.append(cards);
@@ -290,6 +291,7 @@ function renderMarket(sec) {
   const h = el("div", "sec market-head"); h.append(el("h2", "", t(sec === "watch" ? "sec_ghwatch" : "sec_" + sec)), el("span", "muted", t("market_count", { n: total })));
   v.append(h);
   if (sec === "fx" && LATEST.fx) v.append(fxPanel(LATEST.fx));
+  if (sec === "crypto") v.append(mcapPanel());
   const more = (LATEST.more && LATEST.more[sec]) || [];
   if (!list.length && !more.length) { v.append(el("p", "muted", t("picks_none"))); return; }
   const cards = el("div", "cards");
@@ -376,6 +378,71 @@ function card(a) {
   c.append(minis);
   return c;
 }
+// ---------------------------------------------------------------- toplam kripto piyasa değeri (CoinGecko /global, saatlik toplanır)
+let MCAP_P = null;
+const loadMcap = () => (MCAP_P = MCAP_P || fetch("data/crypto_mcap.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+const MCAP_RANGES = [["1w", 7], ["1m", 30], ["3m", 91], ["1y", 365]];
+function mcapPanel() {
+  const p = el("section", "panel mcap"); p.hidden = true;
+  loadMcap().then((M) => {
+    if (!M || !M.total || !document.body.contains(p)) return;
+    const head = el("div", "panel-head"), stats = el("div", "mcap-stats");
+    head.append(el("h2", "", t("mcap_title")));
+    const big = el("b", "num mcap-big", compactMoney(M.total, "USD"));
+    const chg = M.chg24 != null ? chgSpan(Math.round(M.chg24 * 100) / 100) : "";
+    const s1 = el("div", "mcap-main"); s1.append(big, " ", chg, el("span", "muted", " " + t("mcap_chg")));
+    const st = (lab, val) => { const d = el("span", "muted"); d.append(lab + " ", el("b", "num", val)); return d; };
+    stats.append(s1);
+    if (M.vol24 != null) stats.append(st(t("mcap_vol"), compactMoney(M.vol24, "USD")));
+    if (M.btc_dom != null) stats.append(st(t("mcap_dom"), nf(M.btc_dom, 1) + "%"));
+    let rng = store.get("mcapRng") || "3m";
+    const box = el("div", "mcap-chart"), note = el("p", "muted mcap-note");
+    const seg = segGroup(t("ch_range"), MCAP_RANGES.map(([k]) => [k, t("rng_" + k)]), rng, (k) => { rng = k; store.set("mcapRng", k); draw(); });
+    head.append(seg);
+    const src = el("p", "muted info-src"); src.append(t("credit_data") + " ", link("CoinGecko", "https://www.coingecko.com"), " · " + time(M.generated_at));
+    const draw = () => {
+      const days = (MCAP_RANGES.find((x) => x[0] === rng) || MCAP_RANGES[2])[1];
+      const cut = Date.now() - days * 864e5;
+      let pts = (rng === "1w" && M.hourly && M.hourly.length > 24 ? M.hourly.map(([d, v]) => [d, v, 0]) : (M.daily || []))
+        .map(([d, v, e]) => ({ t: Date.parse(d), v, e: !!e })).filter((x) => x.t >= cut && x.v > 0);
+      box.replaceChildren(); note.textContent = "";
+      if (pts.length < 2) { box.append(el("p", "muted", t("insufficient"))); return; }
+      const W = 600, H = 170, mn = Math.min(...pts.map((x) => x.v)), mx = Math.max(...pts.map((x) => x.v)), pad = (mx - mn) * 0.08 || mx * 0.01;
+      const lo = mn - pad, hi = mx + pad, t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+      const X = (x) => ((x - t0) / (t1 - t0 || 1)) * W, Y = (v) => H - ((v - lo) / (hi - lo)) * H;
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": t("mcap_title") });
+      [0.25, 0.5, 0.75].forEach((f) => svg.append(svgEl("line", { x1: 0, x2: W, y1: H * f, y2: H * f, stroke: "var(--grid)", "stroke-width": 1, "vector-effect": "non-scaling-stroke" })));
+      const line = (arr, dash) => svgEl("polyline", { points: arr.map((x) => X(x.t).toFixed(1) + "," + Y(x.v).toFixed(1)).join(" "), fill: "none", stroke: "var(--s1)", "stroke-width": 2,
+        "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round", "stroke-linecap": "round", ...(dash ? { "stroke-dasharray": "4 4", opacity: 0.75 } : {}) });
+      const lastEst = pts.map((x) => x.e).lastIndexOf(true);
+      if (lastEst >= 0) { svg.append(line(pts.slice(0, lastEst + 2), true)); note.textContent = t("mcap_est"); }
+      if (lastEst + 1 < pts.length - 1) svg.append(line(pts.slice(Math.max(0, lastEst + 1)), false));
+      const cross = svgEl("line", { y1: 0, y2: H, stroke: "var(--text-3)", "stroke-width": 1, "vector-effect": "non-scaling-stroke", visibility: "hidden" });
+      svg.append(cross);
+      const axis = el("div", "mcap-axis num muted"); axis.append(el("span", "", compactMoney(hi, "USD")), el("span", "", compactMoney(lo, "USD")));
+      const dot = el("i", "mcap-dot"), tip = el("div", "mcap-tip num"); dot.hidden = tip.hidden = true;
+      const wrap = el("div", "mcap-plot"); wrap.append(svg, dot, tip, axis);
+      const dfmt = (ms) => new Date(ms).toLocaleString(I18N.locale, rng === "1w" ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" });
+      const move = (ev) => {
+        const r = svg.getBoundingClientRect(), cx = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left) / r.width * W;
+        let i = 0, best = Infinity; pts.forEach((x, j) => { const d = Math.abs(X(x.t) - cx); if (d < best) { best = d; i = j; } });
+        const q = pts[i], px = X(q.t) / W * r.width, py = Y(q.v) / H * r.height;
+        cross.setAttribute("x1", X(q.t)); cross.setAttribute("x2", X(q.t)); cross.setAttribute("visibility", "visible");
+        dot.hidden = tip.hidden = false; dot.style.left = px + "px"; dot.style.top = py + "px";
+        tip.textContent = dfmt(q.t) + " · " + compactMoney(q.v, "USD") + (q.e ? " *" : "");
+        tip.style.left = Math.min(Math.max(px, 70), r.width - 70) + "px";
+      };
+      const leave = () => { cross.setAttribute("visibility", "hidden"); dot.hidden = tip.hidden = true; };
+      wrap.addEventListener("pointermove", move); wrap.addEventListener("pointerleave", leave);
+      box.append(wrap);
+    };
+    p.replaceChildren(head, stats, box, note, src);
+    p.hidden = false;
+    draw();
+  });
+  return p;
+}
+
 function fxPanel(fx) {
   const p = el("section", "panel"), head = el("div", "panel-head");
   head.append(el("h3", "", t("fx_matrix")), el("span", "muted", t("fx_note")));
@@ -660,12 +727,18 @@ function signalPanel(a) {
   if (a.edge != null) l.append(el("div", "muted", t("strength_long", { v: nf(Math.abs(a.edge), 1) })));
   else l.append(el("div", "muted", t("overall") + ": " + t("lab_" + labelFor(a.composite)) + " (" + sgn(a.composite) + ")"), meter(a.composite, t("overall")));
   const btn = el("button", "btn primary", t("analyze_now")); btn.type = "button";
-  const live = el("div", "live muted");
+  const live = el("div", "live muted"); live.setAttribute("role", "status");
+  if (a.live_at && a.live_prev) {
+    const same = a.live_prev === a.signal;
+    live.classList.remove("muted"); live.classList.add("live-done");
+    live.textContent = "✓ " + t(same ? "live_done" : "live_changed", { time: time(a.live_at), sig: t("sig_" + a.signal), old: t("sig_" + a.live_prev) });
+  }
   btn.onclick = () => analyzeNow(a, btn, live);
   l.append(btn, live);
   const r = el("div");
   const usesModel = HZ.some((k) => a.horizons[k] && a.horizons[k].model);
   r.append(el("p", "", t((usesModel ? "sigm_" : "sig_") + a.signal + "_x")));
+  if (usesModel) r.append(el("p", "muted sig-legend", t("sig_legend")));
   const ul = el("ul", "ev");
   for (const k of HZ) {
     const h = a.horizons[k];
@@ -673,13 +746,26 @@ function signalPanel(a) {
     const li = el("li");
     li.append(el("b", "", t("h_" + k) + ": "), pill(h.signal), " " + t("tech") + " " + sgn(h.score) + (h.news != null ? " · " + t("news") + " " + sgn(h.news) : "") + " → " + t("combined") + " " + sgn(h.combined));
     ul.append(li);
-    if (h.model) { ul.append(el("li", "muted", modelText(h.model))); continue; }
+    if (h.model) {
+      ul.append(el("li", "muted", modelText(h.model)));
+      const cf = conflictText(h);
+      if (cf) ul.append(el("li", "conflict", cf));
+      continue;
+    }
     const e = h.evidence;
     if (e) ul.append(el("li", "muted", t("evidence", { h: t("h_" + k), lab: t("lab_" + e.label), mean: pct(e.mean), fwd: fwdText(k), up: nf(e.up, 1), bmean: pct(e.base.mean), bup: nf(e.base.up, 1) })));
   }
   r.append(ul, el("p", "muted", t("sig_disclaimer")));
   p.append(l, r);
   return p;
+}
+
+// Model etiketi ile trend skoru ters yönü gösteriyorsa kısa bir açıklama (ör. Long ama birleşik skor −52)
+function conflictText(h) {
+  const m = h && h.model, c = h && h.combined;
+  if (!m || c == null || (m.signal === "long" ? c > -10 : m.signal === "short" ? c < 10 : true)) return "";
+  const rev = h.backtest && h.backtest.ic != null && h.backtest.ic <= -0.05;  // bucketChart'taki "ters çalıştı" notuyla aynı eşik
+  return t("conflict_" + m.signal) + (rev ? " " + t("conflict_rev") : "");
 }
 
 function modelText(m) {
@@ -701,8 +787,14 @@ async function analyzeNow(a, btn, out) {
     if (!fresh) throw err || new Error("no_bridge");
     const merged = enrich({ ...a, ...fresh, symbol: sym, name: a.name, group: a.group, section: a.section, news_target: a.news_target,
       generated_at: a.generated_at, live_at: new Date().toISOString(), file: a.file });
+    merged.live_prev = a.signal;
     CURRENT = merged;
     renderAsset(merged);
+    const sp = document.querySelector("#view .panel.signal");
+    if (sp) {
+      sp.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+      sp.animate && !reduceMotion() && sp.animate([{ boxShadow: "0 0 0 3px var(--up)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1400, easing: "ease-out" });
+    }
   } catch (e) {
     btn.disabled = false;
     out.textContent = t("live_failed", { err: e.message || e });
@@ -1053,13 +1145,17 @@ function horizonsGrid(a) {
     const h = a.horizons[k] || { error: "no_data" }, p = el("section", "panel h");
     p.append(el("h2", "", t("h_" + k)), el("div", "muted", t("hd_" + k)));
     if (h.score == null) { p.append(el("p", "muted", t("insufficient"))); box.append(p); continue; }
-    const v = el("div", "verdict"); v.append(sigSpan(h.combined)); p.append(v);
+    if (h.model) { const md = el("div", "hmodel"); md.append(el("span", "muted", t("model_decision") + " "), pill(h.model.signal)); p.append(md); }
+    const v = el("div", "verdict"); if (h.model) v.append(el("span", "vlab muted", t("trend_score") + " ")); v.append(sigSpan(h.combined)); p.append(v);
     const parts = el("div", "parts");
     parts.append(el("span", "", t("tech")), sigSpan(h.score));
     const ns = NEWS && a.news_target && NEWS.scores[a.news_target] && NEWS.scores[a.news_target][k];
     if (ns && ns.count) { const s = el("span"); s.append(newsSpan(ns), el("span", "muted", " · " + ns.count)); parts.append(el("span", "", t("news")), s); }
     p.append(parts, meter(h.combined, t("combined")));
-    if (h.model) { const mm = el("p", "muted", ""); mm.append(pill(h.model.signal), " " + modelText(h.model)); p.append(mm); }
+    if (h.model) {
+      const mm = el("p", "muted", ""); mm.append(pill(h.model.signal), " " + modelText(h.model)); p.append(mm);
+      const cf = conflictText(h); if (cf) p.append(el("p", "conflict", cf));
+    }
     const ul = el("ul");
     h.reasons.forEach((r) => ul.append(el("li", "", t("r_" + r.k, r.v))));
     p.append(ul);
