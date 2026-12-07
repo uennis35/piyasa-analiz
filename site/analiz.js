@@ -273,7 +273,8 @@
     const g = hm.groups[group] || hm.groups.all;
     if (p == null || !g) return { signal: "wait", p: null };
     const out = { p: Number(p.toFixed(4)), signal: "wait", group: hm.groups[group] ? group : "all" };
-    const side = p >= 0.5 + hm.t ? "long" : p <= 0.5 - hm.t ? "short" : null;
+    const th = g.t != null ? g.t : hm.t;  // grup kendi eşiğini taşıyabilir
+    const side = p >= 0.5 + th ? "long" : p <= 0.5 - th ? "short" : null;
     if (side) {
       const st = g.stats[side];
       Object.assign(out, { hit: st.hit, base: st.base, n: st.n });
