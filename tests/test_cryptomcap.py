@@ -71,3 +71,25 @@ def test_source_down_keeps_previous(tmp_path):
 def test_no_data_at_all_returns_none(tmp_path):
     bad, _ = fake(fail_global=True)
     assert C.update(tmp_path / "m.json", NOW, bad, sleep=lambda s: None) is None
+
+
+def test_backfill_spreads_over_runs_and_survives_rate_limit(tmp_path):
+    state = {"fail": True}
+
+    def get(url):
+        if url == C.GLOBAL_URL:
+            return glob()
+        if url == C.TOP_URL:
+            return [{"id": "a", "market_cap": 1e12}, {"id": "b", "market_cap": 1e12}, {"id": "c", "market_cap": 1e12}]
+        if "/c/" in url and state["fail"]:
+            raise OSError("HTTP Error 429: Too Many Requests")
+        return chart(365, 1e12)
+    path = tmp_path / "m.json"
+    out = C.update(path, NOW, get, sleep=lambda s: None)  # a, b indirildi
+    assert not any(d[2] for d in out["daily"]) and "backfill" not in out
+    out = C.update(path, NOW + timedelta(hours=1), get, sleep=lambda s: None)  # c: 429
+    assert not any(d[2] for d in out["daily"])
+    state["fail"] = False
+    out = C.update(path, NOW + timedelta(hours=2), get, sleep=lambda s: None)  # c tamam -> birleştir
+    est = [d for d in out["daily"] if d[2] == 1]
+    assert len(est) >= 300 and est[0][1] == 3_000_000_000_000
