@@ -110,7 +110,7 @@ def decide(hmodel: dict, group: str, p: float | None) -> dict:
     g = hmodel["groups"].get(group) or hmodel["groups"].get("all")
     if p is None or g is None:
         return {"signal": "wait", "p": None}
-    t = hmodel["t"]
+    t = g.get("t", hmodel["t"])  # grup kendi eşiğini taşıyabilir (research/train.py)
     out = {"p": round(p, 4), "signal": "wait", "group": group if group in hmodel["groups"] else "all"}
     side = "long" if p >= 0.5 + t else "short" if p <= 0.5 - t else None
     if side:
