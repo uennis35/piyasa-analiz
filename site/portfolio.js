@@ -205,15 +205,18 @@ const pfmLabel = (it) => `${String(it.n || it.s).replace(/[\s,.;:-]+$/, "")} · 
 // Toplamlar: seçili para biriminde
 function pfmTotals() {
   const S = pfTotals();
-  let spot = 0, spotCost = 0, mEq = 0, mMargin = 0, mPl = 0, expo = 0;
+  let spot = 0, spotCost = 0, mEq = 0, mMargin = 0, mPl = 0, expo = 0, mDay = 0;
   S.rows.forEach((r) => { const v = r.v != null ? convert(r.v, r.from) : null, c = convert(r.c, r.from); if (v != null) { spot += v; expo += v; } if (c != null && v != null) spotCost += c; });
   const rows = pfmList().map((it) => {
     const k = pfmCalc(it), cv = (x) => (x == null ? null : convert(x, k.from));
     const eq = cv(k.equity), mg = cv(k.margin), pl = cv(k.pl), nt = cv(k.notional);
     if (eq != null) mEq += eq; if (mg != null) mMargin += mg; if (pl != null) mPl += pl; if (nt != null) expo += k.dir * nt;
+    const sm = pfSummary(it.s);  // bugünkü değişim: bugün açıldıysa girişten, değilse önceki kapanıştan
+    const day = k.p == null ? null : it.d && it.d === pfToday() ? k.pl : sm && sm.change_pct != null ? k.dir * it.q * (k.p - k.p / (1 + sm.change_pct / 100)) : null;
+    if (day != null) mDay += cv(day) || 0;
     return { it, k, eq, mg, pl, nt };
   });
-  return { S, rows, spot, spotPl: spot - spotCost, mEq, mMargin, mPl, total: spot + mEq, totalPl: spot - spotCost + mPl, expo };
+  return { S, rows, spot, spotCost, spotPl: spot - spotCost, mEq, mMargin, mPl, mDay, total: spot + mEq, totalPl: spot - spotCost + mPl, totalDay: S.day + mDay, expo };
 }
 
 // ---------------------------------------------------------------- sekmeli sayfa
@@ -362,7 +365,7 @@ function pfmForm() {
     const lev = parseFloat(String(il.value).replace(",", ".")); if (!(lev >= 1 && lev <= 200)) { msg.textContent = t("pfm_bad_lev"); msg.className = "acc-msg err"; return; }
     let c = parseFloat(String(ie.value).replace(",", ".")); if (!(c > 0)) c = curPrice(a.symbol) || 0;
     if (!(c > 0)) { msg.textContent = t("pfx_unknown"); msg.className = "acc-msg err"; return; }
-    const item = { m: 1, id: cur ? cur.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), s: a.symbol, n: a.name, g: a.group, side, lev: Math.round(lev * 100) / 100, q, c };
+    const item = { m: 1, id: cur ? cur.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), s: a.symbol, n: a.name, g: a.group, side, lev: Math.round(lev * 100) / 100, q, c, d: cur ? cur.d : pfToday() };
     pfmSave(cur ? pfmList().map((y) => (y.id === cur.id ? item : y)) : pfmList().concat([item]));
     PFM_EDIT = null; toast(t("pfm_saved")); renderPortfolio();
   };
@@ -496,4 +499,26 @@ pfRefresh = function () {  // eslint-disable-line no-global-assign
 };
 
 // Veri bu dosyadan önce geldiyse sayfa eski görünümle çizilmiş olabilir: portföydeysek yeniden çiz
+// Ana sayfa özeti: marjin pozisyonu varsa toplamı (spot + marjin) gösterir
+const PFM_HOME0 = pfHomePanel;
+pfHomePanel = function () {  // eslint-disable-line no-global-assign
+  if (!pfmList().length) return PFM_HOME0();
+  const T = pfmTotals(), invested = T.spotCost + T.mMargin;
+  const p = el("section", "panel pf-home"); p.id = "pfHome";
+  const head = el("div", "panel-head"), a = el("a", "muted", t("pf_open")); a.href = "#/portfoy";
+  head.append(el("h2", "", t("pf_title")), a);
+  const box = el("div", "pf-stats");
+  box.append(pfmStat(t("pfm_total_value"), pfMoney(T.total)), pfmStat(t("pf_invested"), pfMoney(invested)),
+    pfmStat(t("pfm_total_pl"), plText(T.totalPl, invested ? 100 * T.totalPl / invested : null), plClass(T.totalPl)),
+    pfmStat(t("pf_today"), plText(T.totalDay, null), plClass(T.totalDay)));
+  box.lastChild.title = t("pf_today_tip");
+  p.append(head, box);
+  return p;
+};
+// Veri bu dosyadan önce geldiyse ana sayfa özeti eski (marjini spot sayan) hesapla çizilmiş olabilir
+if ((location.hash === "" || location.hash === "#/") && $("view") && LATEST) {
+  const old = $("pfHome"), n = pfHomePanel();
+  if (old) { if (n) old.replaceWith(n); else old.remove(); }
+  else if (n) { const g = $("view").querySelector(".guidebtn"); if (g) g.after(n); }
+}
 if (location.hash.startsWith("#/portfoy") && $("view") && LATEST) renderPortfolio();
