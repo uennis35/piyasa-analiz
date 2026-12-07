@@ -801,6 +801,8 @@ function slotSync() {
 
 // ---------------------------------------------------------------- portföy (yalnızca bu tarayıcıda saklanır)
 // Kayıt: { s: sembol, n: ad, g: grup, q: miktar, c: ortalama alış (varlığın kendi para biriminde) }
+// Eklenme günü (yerel, YYYY-MM-DD): bugün eklenen kalemin "bugün" değişimi giriş fiyatından hesaplanır
+const pfToday = () => new Date().toLocaleDateString("sv");
 function getPf() { try { const v = JSON.parse(store.get("pf")); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
 function setPf(v) { store.set("pf", JSON.stringify(v)); }
 function pfItem(sym) { return getPf().find((x) => x.s === sym) || null; }
@@ -833,7 +835,7 @@ function openPfDialog(a, after) {
     const q = parseFloat(String(iq.value).replace(",", ".")), c = parseFloat(String(ic.value).replace(",", "."));
     if (!(q > 0) || !(c > 0)) return;
     const list = getPf().filter((y) => y.s !== a.s);
-    list.push({ s: a.s, n: a.n, g: a.g, q, c });
+    list.push({ s: a.s, n: a.n, g: a.g, q, c, d: it ? it.d : pfToday() });
     setPf(list); closeDialog(d); after && after(); pfRefresh();
     toast(t("pf_saved"));
   };
@@ -853,7 +855,8 @@ function pfTotals() {
     const p = pfPrice(it), from = nativeCcy(it.s, it.g), sm = pfSummary(it.s);
     const v = p != null ? it.q * p : null, c = it.q * it.c;
     const cv = v != null ? convert(v, from) : null, cc = convert(c, from);
-    const chg = sm && sm.change_pct != null && p != null ? v - v / (1 + sm.change_pct / 100) : null;
+    // Bugün eklendiyse dünkü kapanıştan değil, giriş fiyatından (aksi halde maliyet ≈ değerken "bugün" büyük eksi görünür)
+    const chg = p == null ? null : it.d && it.d === pfToday() ? v - c : sm && sm.change_pct != null ? v - v / (1 + sm.change_pct / 100) : null;
     if (cv != null && cc != null) { val += cv; cost += cc; ok++; if (chg != null) day += convert(chg, from) || 0; }
     return { it, p, v, c, from, sm, pl: v != null ? v - c : null, plp: v != null ? 100 * (v / c - 1) : null };
   });
@@ -867,6 +870,7 @@ function pfStats(T) {
   const stat = (lab, val, cls) => { const d = el("div", "stat"); d.append(el("span", "muted", lab), el("b", cls || "num", val)); return d; };
   box.append(stat(t("pf_value"), pfMoney(T.val)), stat(t("pf_invested"), pfMoney(T.cost)),
     stat(t("pf_pl"), plText(T.pl, T.plp), plClass(T.pl)), stat(t("pf_today"), plText(T.day, null), plClass(T.day)));
+  box.lastChild.title = t("pf_today_tip");
   return box;
 }
 function pfHomePanel() {
