@@ -273,6 +273,20 @@ svg text.lbl { fill: var(--text-2); }
 .ch-zoom button:hover { color: var(--text); border-color: var(--text-3); }
 /* Bilgi kartı (piyasa değeri, hacim, arz…) */
 .info-panel h2 { display: flex; align-items: center; gap: 8px; }
+.mcap .panel-head { flex-wrap: wrap; gap: 10px; }
+.mcap-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin: 2px 0 10px; font-size: 13.5px; }
+.mcap-big { font-size: 22px; }
+.mcap-plot { position: relative; height: 170px; margin-right: 58px; touch-action: pan-y; }
+.mcap-plot svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mcap-axis { position: absolute; top: 0; bottom: 0; left: 100%; display: flex; flex-direction: column; justify-content: space-between; padding-left: 8px; font-size: 11.5px; white-space: nowrap; }
+.mcap-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--s1); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+.mcap-tip { position: absolute; top: -6px; transform: translate(-50%, -100%); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; font-size: 12px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.mcap-note { font-size: 12px; margin: 8px 0 0; }
+.live-done { color: var(--up); font-size: 13px; margin-top: 8px; }
+.sig-legend { font-size: 12.5px; }
+.conflict { font-size: 12.5px; line-height: 1.45; background: var(--flat-bg); border-left: 3px solid var(--s1); border-radius: 6px; padding: 7px 10px; margin: 6px 0; color: var(--text-2); list-style: none; }
+.hmodel { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 13px; }
+.verdict .vlab { font-size: 12.5px; font-weight: 500; }
 .rankpill { font-size: 12px; font-weight: 600; color: var(--text-2); background: var(--flat-bg); border-radius: 6px; padding: 2px 7px; }
 .info-grid dt, .info-grid dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--grid); font-size: 14px; }
 .info-grid { display: grid; grid-template-columns: repeat(var(--ic, 2), minmax(0, auto) minmax(0, 1fr)); margin: 4px 0 0; }
