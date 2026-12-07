@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis import backtest, events, fetch, indicators as ind, info, model, share
+from analysis import backtest, cryptomcap, events, fetch, indicators as ind, info, model, share
 from analysis.signals import analyze, label_for, score_series
 from config import COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
@@ -294,7 +294,7 @@ def model_summary(weights: dict | None) -> dict | None:
         return None
     return {"trained_at": weights["trained_at"],
             "horizons": {k: {"interval": h["interval"], "fwd": h["fwd"], "t": h["t"],
-                             "groups": {g: {**v["stats"], "assets": v["assets"]} for g, v in h["groups"].items()}}
+                             "groups": {g: {**v["stats"], "assets": v["assets"], "t": v.get("t", h["t"])} for g, v in h["groups"].items()}}
                          for k, h in weights["horizons"].items()}}
 
 
@@ -549,6 +549,13 @@ def main() -> int:
             print("bilgi kartı:", len(facts["items"]), "varlık")
         except Exception as e:
             print("uyarı: bilgi kartı güncellenemedi:", e)
+        try:  # toplam kripto piyasa değeri grafiği; bozulsa da analiz yayınlanır
+            mc = cryptomcap.update(ROOT / ".cache" / "crypto_mcap.json", now)
+            if mc:
+                (DATA / "crypto_mcap.json").write_text(json.dumps(mc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+                print("kripto piyasa değeri:", len(mc["daily"]), "gün")
+        except Exception as e:
+            print("uyarı: kripto piyasa değeri güncellenemedi:", e)
     try:  # paylaşım kartları (bağlantı önizlemesi); bozulsa da analiz yayınlanır
         n = share.build([(safe(a["symbol"]), summary(a), (a.get("chart") or {}).get("close") or []) for a in assets], ROOT / "site")
         print("paylaşım kartı:", n)
