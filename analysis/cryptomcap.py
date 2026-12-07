@@ -2,8 +2,8 @@
 
 Her çalıştırmada (saatte bir) güncel toplam piyasa değeri, 24 saatlik hacim ve BTC hakimiyeti alınır;
 günlük seriye bugünün değeri yazılır, son 8 günün saatlik değerleri ayrıca tutulur.
-Geçmiş ücretsiz planda yok: seri ilk kez kurulurken en büyük 10 coinin son 365 günlük piyasa değeri toplanıp
-bugünkü "toplam / ilk 10" oranıyla ölçeklenir. Bu noktalar "tahmin" olarak işaretlenir ve sitede kesikli çizilir.
+Geçmiş ücretsiz planda yok: seri ilk kez kurulurken en büyük 10 coinin son 365 günlük piyasa değeri (her çalıştırmada
+2 coin, dakikalık istek sınırına takılmamak için) indirilip toplanır ve bugünkü "toplam / ilk 10" oranıyla ölçeklenir. Bu noktalar "tahmin" olarak işaretlenir ve sitede kesikli çizilir.
 Sonuçlar .cache/crypto_mcap.json'da saklanır; kaynak yanıt vermezse önceki değerler yayınlanmaya devam eder.
 """
 import json
@@ -17,7 +17,7 @@ GLOBAL_URL = "https://api.coingecko.com/api/v3/global"
 TOP_URL = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=10&page=1"
 CHART_URL = "https://api.coingecko.com/api/v3/coins/{id}/market_chart?vs_currency=usd&days=365&interval=daily"
 MIN_DAYS = 300  # geçmişi bundan kısa coin (yeni listelenmiş) toplama girmez
-BACKFILL_RETRY = timedelta(hours=12)
+PER_RUN = 2  # çalıştırma başına indirilecek coin geçmişi
 HOURLY_KEEP = timedelta(days=8)
 DAILY_KEEP = 800
 
@@ -32,21 +32,31 @@ def parse_global(j: dict) -> dict:
             "chg24": d.get("market_cap_change_percentage_24h_usd"), "btc_dom": pct.get("btc"), "eth_dom": pct.get("eth")}
 
 
-def backfill(total_now: float, get_json=_get_json, sleep=time.sleep) -> dict[str, float]:
-    """En büyük 10 coinin günlük piyasa değeri toplamı, bugünkü toplam/ilk-10 oranıyla ölçeklenmiş -> {tarih: değer}."""
-    top = get_json(TOP_URL)
-    used_now, sums = 0.0, {}
-    for i, c in enumerate(top):
+def backfill_step(state: dict, total_now: float, get_json=_get_json, sleep=time.sleep) -> dict[str, float] | None:
+    """Geçmişi parça parça kurar: her çalıştırmada en fazla PER_RUN coin indirilir (ücretsiz plan dakikalık sınırı için).
+    state, .cache içinde saklanır. Tüm coinler bitince {tarih: tahmini toplam} döner, yoksa None."""
+    if not state.get("top"):
+        state["top"] = [[c["id"], float(c.get("market_cap") or 0)] for c in get_json(TOP_URL)][:10]
+        state["done"] = {}
+    done = state.setdefault("done", {})
+    todo = [cid for cid, _ in state["top"] if cid not in done]
+    for i, cid in enumerate(todo[:PER_RUN]):
         if i:
-            sleep(6)  # ücretsiz planın dakikalık sınırını aşmamak için
-        rows = get_json(CHART_URL.format(id=c["id"])).get("market_caps") or []
+            sleep(8)
+        rows = get_json(CHART_URL.format(id=cid)).get("market_caps") or []
         day: dict[str, float] = {}
         for ms, v in rows:
             if v:
-                day[datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")] = float(v)
-        if len(day) < MIN_DAYS or not c.get("market_cap"):
-            continue  # eksik günleri olan coin toplamı yapay biçimde oynatmasın
-        used_now += float(c["market_cap"])
+                day[datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")] = round(float(v))
+        done[cid] = day
+    if any(cid not in done for cid, _ in state["top"]):
+        return None
+    used_now, sums = 0.0, {}
+    for cid, cap in state["top"]:
+        day = done[cid]
+        if len(day) < MIN_DAYS or cap <= 0:
+            continue  # yeni listelenmiş (geçmişi kısa) coin toplamı yapay biçimde oynatmasın
+        used_now += cap
         for k, v in day.items():
             sums[k] = sums.get(k, 0.0) + v
     if used_now <= 0:
@@ -70,18 +80,20 @@ def update(cache_path: Path, now: datetime | None = None, get_json=_get_json, sl
         g = None
     if g:
         today = now.strftime("%Y-%m-%d")
-        real_days = sum(1 for v, e in daily.values() if not e)
-        tried = cache.get("backfill_tried")
-        due = not tried or now - datetime.fromisoformat(tried) > BACKFILL_RETRY
-        if real_days < 30 and not any(e for _, e in daily.values()) and due:
-            cache["backfill_tried"] = now.isoformat(timespec="seconds")
+        if not any(e for _, e in daily.values()) and sum(1 for _, e in daily.values() if not e) < 30:
+            state = cache.setdefault("backfill", {})
             try:
-                for d, v in backfill(g["total"], get_json, sleep).items():
-                    if d < today and d not in daily:
-                        daily[d] = [v, 1]
-                print("kripto piyasa değeri: geçmiş tahmini eklendi")
+                est = backfill_step(state, g["total"], get_json, sleep)
+                if est:
+                    for d, v in est.items():
+                        if d < today and d not in daily:
+                            daily[d] = [v, 1]
+                    cache.pop("backfill", None)
+                    print("kripto piyasa değeri: geçmiş tahmini eklendi")
+                else:
+                    print("kripto piyasa değeri: geçmiş indiriliyor", len(state.get("done", {})), "/", len(state.get("top", [])))
             except Exception as e:
-                print("uyarı: kripto piyasa değeri geçmişi alınamadı:", e)
+                print("uyarı: kripto piyasa değeri geçmişi alınamadı (sonraki çalıştırmada devam):", e)
         daily[today] = [round(g["total"]), 0]
         stamp = now.replace(minute=0, second=0, microsecond=0).isoformat(timespec="minutes")
         hourly = [h for h in hourly if h[0] != stamp] + [[stamp, round(g["total"])]]
@@ -95,4 +107,4 @@ def update(cache_path: Path, now: datetime | None = None, get_json=_get_json, sl
     cache["hourly"] = hourly
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    return {k: v for k, v in cache.items() if k != "backfill_tried"}
+    return {k: v for k, v in cache.items() if k != "backfill"}
