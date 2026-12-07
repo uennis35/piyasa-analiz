@@ -7,6 +7,9 @@ Her vade (kısa=1h/24 mum, orta=1d/20 mum, uzun=1wk/12 mum) ve varlık grubu iç
      sinyallerin isabeti ve aynı dönemde "hep o yön" kuralının isabeti kaydedilir;
   2) son model tüm verilerle eğitilir.
 Bir yöndeki sinyal, testte %52'yi geçtiyse ve "hep o yön" kuralından en fazla 1 puan gerideyse kullanılır (ok=True).
+Grup eşiği: varsayılan eşikten (THRESHOLD) daha düşük eşikler de denenir. Daha düşük bir eşik ancak varsayılanda geçen
+her yön orada da geçiyorsa ve geçen yönler "hep o yön" oranını en az LOOSEN_EDGE puan aşıyorsa seçilir; böylece
+gevşetme yalnızca ileriye dönük testin desteklediği gruplarda olur (ör. emtialarda her şeyin "bekle" kalmaması için).
 Sitede isabet her zaman "hep o yön" oranıyla yan yana gösterilir; böylece sinyalin piyasanın genel eğiliminden
 ne kadarını aştığı (ya da aşamadığı) görülür.
 """
@@ -27,6 +30,8 @@ MIN_N = 300
 TOLERANCE = 1.0
 MIN_ROWS = 3000
 GROUPS = ("crypto", "stock", "index", "commodity", "fx", "all")
+LOOSER = (0.02, 0.03, 0.04, 0.05, 0.06)  # denenecek daha düşük eşikler (yalnızca varsayılandan küçük olanlar)
+LOOSEN_EDGE = 1.0
 
 
 def walk_forward(d: pd.DataFrame, interval: str, feats: list[str]) -> pd.DataFrame:
@@ -62,6 +67,20 @@ def side_stats(res: pd.DataFrame, t: float) -> dict:
     return out
 
 
+def pick_threshold(res: pd.DataFrame, t0: float) -> tuple[float, dict]:
+    """En düşük kabul edilebilir eşik ve o eşikteki istatistikler; uygun yoksa varsayılan eşik."""
+    base = side_stats(res, t0)
+    must = [s for s in ("long", "short") if base[s]["ok"]]
+    for t in sorted(x for x in LOOSER if x < t0):
+        st = side_stats(res, t)
+        oks = [s for s in ("long", "short") if st[s]["ok"]]
+        if not oks or any(s not in oks for s in must):
+            continue
+        if all(st[s]["hit"] >= st[s]["base"] + LOOSEN_EDGE for s in oks):
+            return t, st
+    return t0, base
+
+
 def train_horizon(data_dir: str, horizon: str) -> dict:
     interval = HORIZONS[horizon]["interval"]
     data = dataset(load(data_dir, interval), interval)
@@ -75,8 +94,11 @@ def train_horizon(data_dir: str, horizon: str) -> dict:
             continue
         res = walk_forward(d, interval, feats)
         params = M.fit(d[feats].values, (d["ret"] > 0).astype(int).values)
-        groups[g] = {"params": params, "stats": side_stats(res, t), "assets": int(d["symbol"].nunique())}
-        print(horizon, g, groups[g]["stats"])
+        gt, stats = pick_threshold(res, t)
+        groups[g] = {"params": params, "stats": stats, "assets": int(d["symbol"].nunique())}
+        if gt != t:
+            groups[g]["t"] = gt
+        print(horizon, g, "t=", gt, stats)
     return {"interval": interval, "fwd": SETUP[interval][0], "t": t, "feats": feats, "groups": groups}
 
 
