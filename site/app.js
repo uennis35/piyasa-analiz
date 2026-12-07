@@ -403,8 +403,10 @@ function mcapPanel() {
     const draw = () => {
       const days = (MCAP_RANGES.find((x) => x[0] === rng) || MCAP_RANGES[2])[1];
       const cut = Date.now() - days * 864e5;
-      let pts = (rng === "1w" && M.hourly && M.hourly.length > 24 ? M.hourly.map(([d, v]) => [d, v, 0]) : (M.daily || []))
-        .map(([d, v, e]) => ({ t: Date.parse(d), v, e: !!e })).filter((x) => x.t >= cut && x.v > 0);
+      const pick = (rows) => rows.map(([d, v, e]) => ({ t: Date.parse(d), v, e: !!e })).filter((x) => x.t >= cut && x.v > 0);
+      const hourly = pick((M.hourly || []).map(([d, v]) => [d, v, 0]));
+      let pts = rng === "1w" && hourly.length > 24 ? hourly : pick(M.daily || []);
+      if (pts.length < 8 && hourly.length > pts.length) pts = hourly;  // geçmiş henüz kuruluyorsa saatlik noktalar
       box.replaceChildren(); note.textContent = "";
       if (pts.length < 2) { box.append(el("p", "muted", t("insufficient"))); return; }
       const W = 600, H = 170, mn = Math.min(...pts.map((x) => x.v)), mx = Math.max(...pts.map((x) => x.v)), pad = (mx - mn) * 0.08 || mx * 0.01;
