@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from . import indicators as ind
+from . import markets as mk
 from .signals import score_series
 
 LOOKS = {"1h": (1, 6, 24, 72, 168, 500), "1d": (1, 5, 20, 60, 120, 250), "1wk": (1, 4, 13, 26, 52, 104)}
@@ -23,22 +24,16 @@ CLIP = 10.0
 WEIGHTS_FILE = Path(__file__).resolve().parents[1] / "model" / "weights.json"
 
 
-def feature_names(interval: str) -> list[str]:
-    return ([f"mom_{k}" for k in LOOKS[interval]] + ["ema_20", "ema_50", "ema_200", "rsi14", "rsi2", "macd", "bb",
+def feature_names(interval: str, market: str | None = None) -> list[str]:
+    """Temel teknik özellikler; piyasa verilirse o piyasanın bağlam özellikleri de (analysis/markets.py)."""
+    base = ([f"mom_{k}" for k in LOOKS[interval]] + ["ema_20", "ema_50", "ema_200", "rsi14", "rsi2", "macd", "bb",
                                                      "vol_ratio", "dd", "range", "score"])
+    return base + (mk.context_names(market) if market else [])
 
 
 def group_of(symbol: str) -> str:
-    s = symbol.upper()
-    if s.endswith("-USD") or s.endswith("USDT"):
-        return "crypto"
-    if s.endswith("=X"):
-        return "fx"
-    if s.endswith("=F"):
-        return "commodity"
-    if s.startswith("^") or s == "XU100.IS":
-        return "index"
-    return "stock"
+    """Model grubu = piyasa (kripto, ABD, BIST, emtia, döviz): her piyasa ayrı eğitilir."""
+    return mk.market_of(symbol)
 
 
 def features(df: pd.DataFrame, interval: str) -> pd.DataFrame:
@@ -63,6 +58,33 @@ def features(df: pd.DataFrame, interval: str) -> pd.DataFrame:
     f["range"] = np.log(h / l) / vol
     f["score"] = score_series(df) / 100
     return f.replace([np.inf, -np.inf], np.nan)[feature_names(interval)]
+
+
+def with_context(f: pd.DataFrame, interval: str, market: str, ctx: pd.DataFrame | None) -> pd.DataFrame:
+    """Temel özelliklere piyasa bağlamını ekler (her mumda o ana kadar bilinen bağlam). rel = kendi momentum − öncü."""
+    names = mk.context_names(market)
+    out = f.copy()
+    a = mk.align(ctx, f.index) if ctx is not None else pd.DataFrame(index=f.index)
+    for n in names:
+        if n == "rel":
+            continue
+        out[n] = a[n] if n in a else np.nan
+    if "rel" in names:
+        out["rel"] = out[f"mom_{LOOKS[interval][2]}"] - out["lead_mom"]
+    return out[feature_names(interval, market)]
+
+
+def context_row(f_last: dict, interval: str, market: str, ctx_values: dict | None) -> list:
+    """Canlı tahmin için tek satır: son mumun temel özellikleri + bağlamın son değerleri (analiz.js ile aynı)."""
+    ctx_values = ctx_values or {}
+    row = dict(f_last)
+    for n in mk.context_names(market):
+        if n != "rel":
+            row[n] = ctx_values.get(n)
+    if "rel" in mk.context_names(market):
+        own, lead = row.get(f"mom_{LOOKS[interval][2]}"), row.get("lead_mom")
+        row["rel"] = None if own is None or lead is None or (isinstance(own, float) and math.isnan(own)) else own - lead
+    return [row.get(n) for n in feature_names(interval, market)]
 
 
 # ---------------------------------------------------------------- eğitim
@@ -146,7 +168,8 @@ def to_usd(df: pd.DataFrame, fx: pd.DataFrame | None) -> pd.DataFrame | None:
     return out[rate.notna()]
 
 
-def apply(weights: dict | None, horizon: str, symbol: str, df: pd.DataFrame, fx: pd.DataFrame | None = None) -> dict | None:
+def apply(weights: dict | None, horizon: str, symbol: str, df: pd.DataFrame, fx: pd.DataFrame | None = None,
+          ctx_values: dict | None = None) -> dict | None:
     if not weights or horizon not in weights.get("horizons", {}):
         return None
     hm = weights["horizons"][horizon]
@@ -156,11 +179,16 @@ def apply(weights: dict | None, horizon: str, symbol: str, df: pd.DataFrame, fx:
         if df is None or len(df) < 30:
             return None  # kur yoksa TL fiyatla yanlış tahmin yapmaktansa model sinyali verilmez
     f = features(df, hm["interval"])
-    row = f.iloc[-1].tolist()
     g = group_of(symbol)
-    params = (hm["groups"].get(g) or hm["groups"].get("all") or {}).get("params")
+    grp = hm["groups"].get(g) or hm["groups"].get("all") or {}
+    params = grp.get("params")
     if not params:
         return None
+    last = {k: (None if pd.isna(v) else float(v)) for k, v in f.iloc[-1].items()}
+    if g in hm["groups"] and grp.get("market"):  # piyasaya özel formül: bağlam özellikleriyle
+        row = context_row(last, hm["interval"], g, (ctx_values or {}).get(g))
+    else:
+        row = [last.get(n) for n in grp.get("feats") or feature_names(hm["interval"])]
     out = decide(hm, g, prob(params, row))
     if usd:
         out["usd"] = True
