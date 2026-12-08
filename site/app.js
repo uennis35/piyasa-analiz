@@ -135,8 +135,11 @@ function setupBand() {
   const band = el("div", "lb-band"), track = el("div", "lb-track");
   band.id = "lbBand"; band.setAttribute("aria-hidden", "true"); band.append(track); bar.prepend(band);
   const word = () => { const s = el("span"); [..."WORTHVVHILE"].forEach((ch, i) => s.append(el("b", i % 2 ? "r" : "g", ch))); return s; };
-  const reps = Math.max(6, Math.ceil(Math.max(screen.width, innerWidth) / 260) + 1);
+  const reps = Math.max(3, Math.ceil(Math.max(screen.width, innerWidth) / 600) + 1);
   for (let half = 0; half < 2; half++) for (let i = 0; i < reps; i++) track.append(word());
+  // hız ekran genişliğinden bağımsız sabit kalsın: yarım şerit uzunluğu / ~14 px/sn (yavaş akış)
+  const tune = () => { const w = track.scrollWidth / 2; if (w > 0) track.style.animationDuration = Math.round(w / 14) + "s"; };
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(tune);
   const onScroll = () => bar.classList.toggle("scrolled", scrollY > 40);
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 }
