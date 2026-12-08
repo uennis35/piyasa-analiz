@@ -69,18 +69,20 @@ h3 { font-size: 14px; margin: 0 0 6px; color: var(--text-2); font-weight: 600; }
   padding: 12px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-right)) 28px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-left));
   margin-bottom: -16px; background: linear-gradient(to bottom, rgb(var(--bar)) 0%, rgba(var(--bar), .94) 48%, rgba(var(--bar), 0) 100%); pointer-events: none; }
 .logobar > * { pointer-events: auto; }
-/* Logonun arkasında sağa doğru akan, uçları birleşik WORTHVVHILE şeridi (yalnız sayfanın en üstündeyken) */
-.lb-band { position: absolute; left: 0; right: 0; top: 4px; height: 52px; overflow: hidden; z-index: 0; pointer-events: none !important;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+/* Logonun arkasında sağa doğru akan, uçları birleşik WORTHVVHILE şeridi (yalnız sayfanın en üstündeyken).
+   Harflerin üst yarısı sayfanın üst kenarında kesilir: yazı, sayfanın tepesinden sarkan bir şerit gibi durur. */
+.lb-band { position: absolute; left: 0; right: 0; top: 0; height: 50px; overflow: hidden; z-index: 0; pointer-events: none !important;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
   opacity: 1; transition: opacity .35s ease; }
 .logobar.scrolled .lb-band { opacity: 0; }
-.lb-track { display: flex; width: max-content; height: 100%; align-items: center; animation: lbflow 90s linear infinite; will-change: transform; }
-.lb-track span { font: 900 46px/1 "Inter", system-ui, sans-serif; letter-spacing: -0.06em; white-space: nowrap; padding-right: .18em; opacity: .17; user-select: none; }
+.lb-track { display: flex; width: max-content; align-items: flex-start; animation: lbflow 240s linear infinite; will-change: transform; }
+.lb-track span { font: 800 120px/1 "Manrope", system-ui, sans-serif; letter-spacing: -0.055em; white-space: nowrap; padding-right: .16em;
+  margin-top: var(--lb-cut, -0.52em); opacity: .2; user-select: none; }
 .lb-track b { font-weight: inherit; }
 .lb-track b.g { color: var(--up); } .lb-track b.r { color: var(--down); }
 @keyframes lbflow { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 .logobar > .lb-side, .logobar > .lb-logo { position: relative; z-index: 1; }
-@media (max-width: 520px) { .lb-band { height: 40px; top: 6px; } .lb-track span { font-size: 32px; } }
+@media (max-width: 520px) { .lb-band { height: 34px; } .lb-track span { font-size: 80px; } }
 @media (prefers-reduced-motion: reduce) { .lb-track { animation: none; transform: translateX(-25%); } }
 
 .lb-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
