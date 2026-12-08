@@ -214,6 +214,8 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
 .pill { display: inline-block; font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .pill.long { color: var(--up); background: var(--up-bg); } .pill.short { color: var(--down); background: var(--down-bg); } .pill.wait { color: var(--text-2); background: var(--flat-bg); }
+/* Eğilim: onaylı sinyal değil, yön ipucu (açık zemin, kesikli kenar) */
+.pill.lean_long { color: var(--up); background: transparent; box-shadow: inset 0 0 0 1px currentColor; border: 0; opacity: .9; } .pill.lean_short { color: var(--down); background: transparent; box-shadow: inset 0 0 0 1px currentColor; opacity: .9; }
 .sec { margin: 26px 0 10px; display: flex; align-items: baseline; gap: 10px; }
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--text-2); margin-left: 6px; vertical-align: middle; }
 table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
@@ -231,6 +233,9 @@ td small { display: block; font-size: 11.5px; }
 @media (max-width: 700px) { .signal { grid-template-columns: 1fr; } }
 .bigsig { font-size: 30px; font-weight: 700; margin: 2px 0; }
 .bigsig.long { color: var(--up); } .bigsig.short { color: var(--down); } .bigsig.wait { color: var(--text-2); }
+.bigsig.lean_long { color: color-mix(in srgb, var(--up) 75%, var(--text-2)); } .bigsig.lean_short { color: color-mix(in srgb, var(--down) 75%, var(--text-2)); }
+.signal ul.ev > li.why { color: var(--text); margin-bottom: 4px; }
+.signal ul.ev > li.watch { margin-bottom: 12px; font-size: 12.5px; }
 .meter { position: relative; height: 22px; margin: 6px 0 10px; }
 .meter .track { position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: var(--line); }
 .meter .zone { position: absolute; top: 8px; height: 6px; left: 42.5%; width: 15%; background: var(--flat-bg); border-radius: 3px; }
