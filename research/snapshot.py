@@ -10,14 +10,14 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-from config import RANK_UNIVERSE, SECTIONS
+from config import BIST100, RANK_UNIVERSE, SECTIONS
 
 PLAN = {"1d": "max", "1h": "730d", "1wk": "max"}
 
 
 def symbols() -> list[str]:
     out = []
-    for items in list(SECTIONS.values()) + list(RANK_UNIVERSE.values()):
+    for items in list(SECTIONS.values()) + list(RANK_UNIVERSE.values()) + [BIST100]:
         for s, _ in items:
             if s not in out:
                 out.append(s)
