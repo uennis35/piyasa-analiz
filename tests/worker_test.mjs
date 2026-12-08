@@ -28,7 +28,7 @@ assert.equal(r.status, 200);
 assert.equal(calls.length, 0, "ikinci istek önbellekten gelmeli");
 
 r = await get("/chart?symbol=AAPL&interval=1d", "https://kotu-site.example");
-assert.equal(r.headers.get("Access-Control-Allow-Origin"), "https://uennis35.github.io", "başka siteye izin verilmemeli");
+assert.equal(r.headers.get("Access-Control-Allow-Origin"), "https://worthvvhile.com", "başka siteye izin verilmemeli");
 
 for (const bad of ["/chart?symbol=AA PL&interval=1d", "/chart?symbol=AAPL&interval=5m", "/chart?symbol=../../x&interval=1d", "/chart?interval=1d"]) {
   r = await get(bad);
