@@ -23,6 +23,8 @@ Sitedeki kutuya sembolü yaz, anında analiz edilir:
 - **Hisse, endeks, BIST:** `AAPL`, `TSLA`, `^GSPC`, `THYAO` (`.IS` eki unutulursa kendisi dener). Veri Yahoo'dan,
   `worker/yahoo-kopru.mjs` köprüsü üzerinden gelir (Cloudflare Workers ücretsiz planı, günde 100.000 istek).
 - Aynı sembol hem coin hem hisse ise (ör. `COIN`) önce coin gösterilir, hisse için bir buton çıkar.
+- BIST'te işlem gören bütün paylar (Yıldız, Ana, Alt, Yakın İzleme pazarları) aramada çıkar: liste her hafta
+  [KAP](https://kap.org.tr)'tan alınır. BIST 100'ün tamamı ayrıca her saat analiz edilir ve BIST sayfasında listelenir.
 
 Bir sembolün listede kalıcı olması ve her saat güncellenmesi için: Actions → "Analizi guncelle ve siteyi yayinla" →
 **Run workflow** → `ekle` alanına Yahoo sembolünü yaz. Çıkarmak için `sil`.
