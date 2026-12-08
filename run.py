@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis import backtest, cryptomcap, events, fetch, indicators as ind, info, markets as mk, model, news_archive, share
+from analysis import backtest, outlook, cryptomcap, events, fetch, indicators as ind, info, markets as mk, model, news_archive, share
 from analysis.signals import analyze, label_for, score_series
 from config import BIST100, COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
@@ -160,6 +160,7 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
                 summ = None
             a["backtest"] = summ and {**summ, "fwd": h["fwd"], "interval": h["interval"]}
             a["evidence"] = backtest.evidence(summ, a["score"])
+        a.update(outlook.horizon_view(a))  # onaylı sinyal yoksa da yönü ve nedenini anlatan görünüm
         horizons[key] = a
     ok = {k: v for k, v in horizons.items() if "score" in v}
     if not ok:
@@ -193,6 +194,7 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
         "composite": composite,
         "composite_label": label_for(composite),
         "signal": signal,
+        "view": outlook.asset_view(signal, ok, RANK_WEIGHTS),
         "edge": edge,
         "model_group": model.group_of(asset["symbol"]),
         "horizons": horizons,
@@ -210,9 +212,10 @@ def summary(a: dict) -> dict:
     return {
         **{k: a[k] for k in ("symbol", "name", "section", "group", "user", "price", "change_pct", "composite",
                              "composite_label", "signal", "news_target")},
+        "view": a.get("view") or a["signal"],
         "edge": a.get("edge"),
         "file": safe(a["symbol"]),
-        "h": {k: ({"t": v["score"], "c": v["combined"], "s": v["signal"],
+        "h": {k: ({"t": v["score"], "c": v["combined"], "s": v["signal"], "v": v.get("view") or v["signal"],
                    "p": (v.get("model") or {}).get("p")} if "score" in v else None) for k, v in a["horizons"].items()},
         # kartlardaki mini grafik: son 30 günlük kapanış
         "spark": [v for v in ((a.get("chart") or {}).get("close") or [])[-SPARK_DAYS:] if v is not None],
