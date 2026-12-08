@@ -26,7 +26,7 @@ jobs:
         run: python -m research.snapshot "$RUNNER_TEMP/veri"
       - name: Modeli egit
         run: python -m research.train "$RUNNER_TEMP/veri" model/weights.json
-      - name: Arama rehberi (sembol + ad)
+      - name: Arama rehberi (sembol + ad, KAP'tan tüm BIST payları ve BIST 100)
         continue-on-error: true
         run: python directory.py site/symbols.json
       - name: Model agirliklarini ve rehberi kaydet
@@ -35,6 +35,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add model/weights.json
           git add site/symbols.json || true
+          git add bist100.json || true
           if ! git diff --cached --quiet; then
             git commit -q -m "Model: haftalik yeniden egitim"
             git pull -q --rebase origin main
