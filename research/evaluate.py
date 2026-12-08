@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analysis.model import features as _features, group_of
+from analysis.model import FX_SYMBOL, features as _features, group_of, needs_usd, to_usd
 
 # vade -> (ileri bakış mum sayısı, test bloğu, en eski tarih)
 SETUP = {"1d": (20, "YS", "2012-01-01"), "1h": (24, "QS", "2024-01-01"), "1wk": (12, "YS", "2008-01-01")}
@@ -33,7 +33,12 @@ def load(data_dir: str, interval: str) -> dict[str, pd.DataFrame]:
 def dataset(prices: dict, interval: str) -> pd.DataFrame:
     fwd, _, start = SETUP[interval]
     rows = []
+    fx = prices.get(FX_SYMBOL)
     for s, df in prices.items():
+        if needs_usd(s):  # BIST: özellikler ve hedef getiri USD fiyattan (bkz. analysis/model.py)
+            df = to_usd(df, fx)
+            if df is None:
+                continue
         if len(df) < 300:
             continue
         f = _features(df, interval)
