@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis import backtest, cryptomcap, events, fetch, indicators as ind, info, model, share
+from analysis import backtest, cryptomcap, events, fetch, indicators as ind, info, markets as mk, model, news_archive, share
 from analysis.signals import analyze, label_for, score_series
 from config import BIST100, COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
@@ -70,10 +70,17 @@ def news_target(symbol: str, section: str | None) -> str | None:
     return "us"
 
 
-def combine(tech: int, news: int | None, horizon: str) -> int:
+def tech_weight(horizon: str, market: str | None = None, weights: dict | None = None) -> float:
+    """Birleşik skorda teknik ağırlık: piyasa ve vadeye göre (research/study.py ölçer, weights.json "blend");
+    ölçüm yoksa eski sabit değer."""
+    b = (weights or {}).get("blend", {}).get(market or "", {})
+    return float(b.get(horizon, TECH_WEIGHT[horizon]))
+
+
+def combine(tech: int, news: int | None, horizon: str, market: str | None = None, weights: dict | None = None) -> int:
     if news is None:
         return tech
-    w = TECH_WEIGHT[horizon]
+    w = tech_weight(horizon, market, weights)
     return int(round(w * tech + (1 - w) * news))
 
 
@@ -99,7 +106,7 @@ def overall_signal(horizons: dict) -> tuple[str, float | None]:
 
 
 def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backtest: bool = True,
-                weights: dict | None = None, fx: dict | None = None) -> dict:
+                weights: dict | None = None, fx: dict | None = None, ctx: dict | None = None) -> dict:
     """frames: vade -> DataFrame (günlük zorunlu). Dönen sözlük varlık sayfasının tamamıdır.
     weights verilirse (model/weights.json) sinyal öğrenen modelden gelir; yoksa eski skor eşiği kullanılır."""
     daily = frames.get("orta")
@@ -119,11 +126,11 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
             horizons[key] = {"error": str(e)}
             continue
         news = ns[key]["score"] if ns and ns[key]["count"] else None
-        comb = combine(a["score"], news, key)
+        comb = combine(a["score"], news, key, mk.market_of(asset["symbol"]), weights)
         a.update({"news": news, "combined": comb, "combined_label": label_for(comb), "signal": signal_for(comb),
                   "bars": len(df), "interval": h["interval"], "last_bar": df.index[-1].isoformat()})
         try:
-            m = model.apply(weights, key, asset["symbol"], df, (fx or {}).get(key))
+            m = model.apply(weights, key, asset["symbol"], df, (fx or {}).get(key), (ctx or {}).get(key))
         except Exception:
             m = None
         if m:
@@ -496,16 +503,25 @@ def main() -> int:
 
     news = load_json(DATA / "news.json")
     news_scores = news.get("scores") if news else None
+    if not args.demo:  # haber skorlarının uzun arşivi (teknik/haber dengesi ileride sitenin kendi haberleriyle ölçülsün)
+        try:
+            arch = news_archive.update(ROOT / ".cache" / "news_daily.json", news_scores, now)
+            (DATA / "news_daily.json").write_text(json.dumps(arch, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        except Exception as e:
+            print("uyarı: haber arşivi güncellenemedi:", e)
     weights = model.load_weights()
     print("model:", weights["trained_at"] if weights else "yok (eski skor eşiği kullanılıyor)")
 
     assets, errors = [], []
     fx = {k: data[k].get(model.FX_SYMBOL) for k in HORIZONS}  # BIST modeli USD fiyatla çalışır
+    # Piyasa bağlamı (öncü momentumu, son şok, kur): her piyasanın modeli kendi bağlamıyla tahmin eder
+    ctx = {k: {m: mk.last_values(mk.context_frame(m, h["interval"], data[k], model.LOOKS[h["interval"]], model.to_usd))
+               for m in mk.MARKETS} for k, h in HORIZONS.items()}
     (DATA / "assets").mkdir(parents=True, exist_ok=True)
     for spec in specs:
         sym = spec["symbol"]
         try:
-            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores, weights=weights, fx=fx)
+            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores, weights=weights, fx=fx, ctx=ctx)
         except Exception as e:  # bir sembol bozulursa diğerleri devam etsin
             errors.append(f"{sym}: {e}")
             print(f"HATA {sym}: {e}")
@@ -535,12 +551,17 @@ def main() -> int:
         "performance": performance(assets),
         "model": model_summary(weights),
         "news_used": bool(news_scores),
-        "settings": {"tech_weight": TECH_WEIGHT, "rank_weights": RANK_WEIGHTS, "signal_threshold": SIGNAL_TH,
+        "settings": {"tech_weight": TECH_WEIGHT, "tech_weight_market": (weights or {}).get("blend"),
+                     "rank_weights": RANK_WEIGHTS, "signal_threshold": SIGNAL_TH,
                      "horizons": {k: {"interval": h["interval"], "period": h["period"], "fwd": h["fwd"]} for k, h in HORIZONS.items()}},
     }
     (DATA / "latest.json").write_text(json.dumps(latest, ensure_ascii=False), encoding="utf-8")
     if weights:  # sitedeki canlı analiz aynı modeli kullanır
-        (DATA / "model.json").write_text(json.dumps(weights, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        (DATA / "model.json").write_text(json.dumps({**weights, "context": ctx}, ensure_ascii=False, separators=(",", ":")),
+                                         encoding="utf-8")
+    study = ROOT / "model" / "study.json"  # tarih çalışması (research/study.py): sitedeki araştırma sayfası
+    if study.exists():
+        (DATA / "study.json").write_bytes(study.read_bytes())
 
     if news:
         try:
