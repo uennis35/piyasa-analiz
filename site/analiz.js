@@ -81,87 +81,174 @@
     return "strong_down";
   }
 
-  // bars: { high: [], low: [], close: [] } eskiden yeniye
-  function analyze(bars) {
+  // pandas rolling(n) (min_periods = n): pencerede NaN varsa NaN
+  function rolling(x, n, fn) {
+    const out = new Array(x.length).fill(NaN);
+    for (let i = n - 1; i < x.length; i++) {
+      const w = x.slice(i - n + 1, i + 1);
+      if (w.every(isNum)) out[i] = fn(w);
+    }
+    return out;
+  }
+  const rMean = (x, n) => rolling(x, n, (w) => w.reduce((a, b) => a + b, 0) / n);
+  const rMax = (x, n) => rolling(x, n, (w) => Math.max(...w));
+  const rMin = (x, n) => rolling(x, n, (w) => Math.min(...w));
+  const shift = (x, k) => x.map((v, i) => (i < k ? NaN : x[i - k]));
+  const sgn = (v) => (isNum(v) ? Math.sign(v) : NaN);
+
+  function stochastic(h, l, c, n = 14, k = 3, d = 3) {
+    const hh = rMax(h, n), ll = rMin(l, n);
+    const raw = c.map((v, i) => (!isNum(hh[i]) ? NaN : hh[i] > ll[i] ? 100 * (v - ll[i]) / (hh[i] - ll[i]) : 50));
+    const kk = rMean(raw, k);
+    return { k: kk, d: rMean(kk, d) };
+  }
+  function adx(h, l, c, n = 14) {
+    const up = h.map((v, i) => (i === 0 ? NaN : v - h[i - 1])), dn = l.map((v, i) => (i === 0 ? NaN : -(v - l[i - 1])));
+    const pdm = up.map((u, i) => (!isNum(u) ? NaN : u > dn[i] && u > 0 ? u : 0));
+    const mdm = dn.map((d, i) => (!isNum(d) ? NaN : d > up[i] && d > 0 ? d : 0));
+    const a = atr(h, l, c, n), sm = (x) => ewm(x, 1 / n, n);
+    const sp = sm(pdm), sn = sm(mdm);
+    const pdi = sp.map((v, i) => 100 * v / a[i]), mdi = sn.map((v, i) => 100 * v / a[i]);
+    const dx = pdi.map((p, i) => { const s = p + mdi[i]; return !isNum(s) ? NaN : s > 0 ? 100 * Math.abs(p - mdi[i]) / s : 0; });
+    return { adx: sm(dx), pdi, mdi };
+  }
+  function cci(h, l, c, n = 20) {
+    const tp = c.map((v, i) => (h[i] + l[i] + v) / 3), out = new Array(c.length).fill(NaN);
+    for (let i = n - 1; i < c.length; i++) {
+      let acc = 0;
+      for (let j = i - n + 1; j <= i; j++) acc = acc + tp[j];
+      const m = acc / n;
+      acc = 0;
+      for (let j = i - n + 1; j <= i; j++) acc = acc + Math.abs(tp[j] - m);
+      const md = acc / n;
+      out[i] = md > 0 ? (tp[i] - m) / (0.015 * md) : 0;
+    }
+    return out;
+  }
+  function ichimoku(h, l) {
+    const mid = (k) => { const a = rMax(h, k), b = rMin(l, k); return a.map((v, i) => (v + b[i]) / 2); };
+    const tk = mid(9), kj = mid(26);
+    return { tk, kj, sa: shift(tk.map((v, i) => (v + kj[i]) / 2), 26), sb: shift(mid(52), 26) };
+  }
+
+  // Her mum için tüm bileşenler (analysis/signals.py components_frame ile aynı). NaN: veri yetmiyor.
+  const COMPONENTS = ["trend", "macd", "rsi", "momentum", "bollinger", "stoch", "adx", "cci", "donchian", "ichimoku", "sma"];
+  function components(bars) {
+    const c = bars.close, h = bars.high, l = bars.low, n = c.length;
+    const e20 = ema(c, 20), e50 = ema(c, 50), e200 = ema(c, 200), r = rsi(c), hist = macd(c).hist;
+    const bb = bollinger(c), a = atr(h, l, c), st = stochastic(h, l, c), ax = adx(h, l, c), cc = cci(h, l, c);
+    const hh = rMax(h, 20), ll = rMin(l, 20), ic = ichimoku(h, l), m50 = rMean(c, 50), m200 = rMean(c, 200);
+    const out = {}; COMPONENTS.forEach((k) => { out[k] = new Array(n).fill(NaN); });
+    for (let i = 0; i < n; i++) {
+      if (isNum(e50[i]) && isNum(e20[i])) {
+        const has = isNum(e200[i]);
+        out.trend[i] = (Math.sign(c[i] - e50[i]) + Math.sign(e20[i] - e50[i]) + (has ? Math.sign(c[i] - e200[i]) : 0)) / (has ? 3 : 2);
+      }
+      if (isNum(hist[i])) out.macd[i] = (hist[i] > 0 ? 0.6 : -0.6) + (hist[i] > hist[i - 3] ? 0.4 : -0.4);
+      if (isNum(r[i])) out.rsi[i] = clip((r[i] - 50) / 25 - (r[i] >= 75 ? 0.6 : 0) + (r[i] <= 25 ? 0.6 : 0));
+      const ap = a[i] / c[i];
+      if (ap > 0) { const m = (c[i] / c[i - 20] - 1) / (4 * ap); if (isNum(m)) out.momentum[i] = clip(m); }
+      else out.momentum[i] = 0;  // pandas .where(atr_pct > 0, 0.0)
+      if (isNum(bb.lo[i])) { const pb = bb.up[i] > bb.lo[i] ? (c[i] - bb.lo[i]) / (bb.up[i] - bb.lo[i]) : 0.5; out.bollinger[i] = pb > 1 ? -1 : pb < 0 ? 1 : 0; }
+      const k = st.k[i], d = st.d[i];
+      if (isNum(d)) out.stoch[i] = clip(0.5 * (k - 50) / 50 + 0.5 * (k - d) / 20 - (k >= 80 ? 0.6 : 0) + (k <= 20 ? 0.6 : 0));
+      if (isNum(ax.adx[i])) { const s = ax.pdi[i] + ax.mdi[i]; out.adx[i] = (s > 0 ? (ax.pdi[i] - ax.mdi[i]) / s : 0) * Math.min(ax.adx[i] / 25, 1); }
+      if (isNum(cc[i])) out.cci[i] = clip(cc[i] / 200);
+      if (isNum(hh[i])) out.donchian[i] = hh[i] > ll[i] ? 2 * (c[i] - ll[i]) / (hh[i] - ll[i]) - 1 : 0;
+      if (isNum(ic.sb[i]) && isNum(ic.kj[i])) {
+        const top = Math.max(ic.sa[i], ic.sb[i]), bot = Math.min(ic.sa[i], ic.sb[i]);
+        const cl = c[i] > top ? 1 : c[i] < bot ? -1 : 0;
+        out.ichimoku[i] = (cl + Math.sign(ic.tk[i] - ic.kj[i])) / 2;
+      }
+      if (isNum(m200[i])) out.sma[i] = (Math.sign(m50[i] - m200[i]) + Math.sign(c[i] - m200[i])) / 2;
+    }
+    return { out, e20, e50, e200, r, hist, bb, a, st, ax, cc, ic, m50, m200 };
+  }
+  // Piyasa ve vadeye göre seçilmiş indikatör kombinasyonları (data/combos.json, research/combos.py)
+  let COMBOS = null;
+  function setCombos(c) { COMBOS = c && c.markets ? c.markets : c || null; }
+  function combosFor(symbol, horizon) {
+    const m = COMBOS && COMBOS[groupOf(symbol)], x = m && m[horizon];
+    return (x && x.weights) || null;
+  }
+  const usedWeights = (w) => COMPONENTS.filter((k) => (w || WEIGHTS)[k]).map((k) => [k, +(w || WEIGHTS)[k]]);
+
+  // bars: { high: [], low: [], close: [] } eskiden yeniye. weights: piyasa ve vadeye göre seçilmiş kombinasyon (yoksa WEIGHTS)
+  function analyze(bars, weights) {
     const c = bars.close, h = bars.high, l = bars.low;
     if (c.length < MIN_BARS) throw new Error(`insufficient:${c.length}`);
-    const price = last(c);
-    const e20 = last(ema(c, 20)), e50 = last(ema(c, 50)), e200 = last(ema(c, 200));
-    const r = last(rsi(c));
-    const hist = macd(c).hist;
-    const bb = bollinger(c);
-    const lo = last(bb.lo), up = last(bb.up);
-    const a = last(atr(h, l, c));
-    const reasons = [], parts = {};
+    const C = components(bars), i = c.length - 1, price = c[i];
+    const parts = {}; COMPONENTS.forEach((k) => { const v = C.out[k][i]; parts[k] = isNum(v) ? v : 0; });
+    const used = usedWeights(weights);
+    const e20 = C.e20[i], e50 = C.e50[i], e200 = C.e200[i], r = C.r[i], hn = C.hist[i], hp = C.hist[i - 3];
+    const lo = C.bb.lo[i], up = C.bb.up[i], a = C.a[i], sk = C.st.k[i], sd = C.st.d[i];
+    const ax = C.ax.adx[i], pdi = C.ax.pdi[i], mdi = C.ax.mdi[i], cc = C.cc[i];
     const nd = price >= 1 ? 2 : 8; // küçük fiyatlı coinler (ör. PEPE) 0,00 görünmesin
-
-    const t = [Math.sign(price - e50), Math.sign(e20 - e50)];
-    if (isNum(e200)) t.push(Math.sign(price - e200));
-    parts.trend = t.reduce((s, v) => s + v, 0) / t.length;
-    reasons.push({ k: price > e50 ? "p_above_ema50" : "p_below_ema50" });
-    reasons.push({ k: e20 > e50 ? "ema20_above_ema50" : "ema20_below_ema50" });
-    if (isNum(e200)) reasons.push({ k: price > e200 ? "p_above_ema200" : "p_below_ema200" });
-
-    const hn = last(hist), hp = last(hist, 4);
-    parts.macd = (hn > 0 ? 0.6 : -0.6) + (hn > hp ? 0.4 : -0.4);
-    reasons.push({ k: (hn > 0 ? "macd_pos_" : "macd_neg_") + (hn > hp ? "up" : "down") });
-
-    let s = (r - 50) / 25;
-    const rv = { rsi: pyRound(r) };
-    if (r >= 75) { s -= 0.6; reasons.push({ k: "rsi_overbought", v: rv }); }
-    else if (r <= 25) { s += 0.6; reasons.push({ k: "rsi_oversold", v: rv }); }
-    else reasons.push({ k: r > 55 ? "rsi_bull" : r < 45 ? "rsi_bear" : "rsi_neutral", v: rv });
-    parts.rsi = clip(s);
-
-    const roc = price / last(c, 21) - 1;
-    const atrPct = a / price;
-    parts.momentum = atrPct > 0 ? clip(roc / (4 * atrPct)) : 0;
-
-    const pctB = up > lo ? (price - lo) / (up - lo) : 0.5;
-    parts.bollinger = pctB > 1 ? -1 : pctB < 0 ? 1 : 0;
-    if (pctB > 1) reasons.push({ k: "bb_above" });
-    else if (pctB < 0) reasons.push({ k: "bb_below" });
-
-    const score = pyRound(100 * Object.keys(WEIGHTS).reduce((acc, k) => acc + WEIGHTS[k] * parts[k], 0));
-    const comps = {};
+    const roc = price / last(c, 21) - 1, atrPct = a / price;
+    const why = (name) => {
+      if (name === "trend") {
+        const o = [{ k: price > e50 ? "p_above_ema50" : "p_below_ema50" }, { k: e20 > e50 ? "ema20_above_ema50" : "ema20_below_ema50" }];
+        if (isNum(e200)) o.push({ k: price > e200 ? "p_above_ema200" : "p_below_ema200" });
+        return o;
+      }
+      if (name === "macd") return [{ k: (hn > 0 ? "macd_pos_" : "macd_neg_") + (hn > hp ? "up" : "down") }];
+      if (name === "rsi") {
+        const rv = { rsi: pyRound(r) };
+        if (r >= 75) return [{ k: "rsi_overbought", v: rv }];
+        if (r <= 25) return [{ k: "rsi_oversold", v: rv }];
+        return [{ k: r > 55 ? "rsi_bull" : r < 45 ? "rsi_bear" : "rsi_neutral", v: rv }];
+      }
+      if (name === "momentum") return [{ k: parts.momentum >= 0.25 ? "mom_up" : parts.momentum <= -0.25 ? "mom_down" : "mom_flat", v: { roc: pyRound(1000 * roc) / 10 } }];
+      if (name === "bollinger") { const pb = up > lo ? (price - lo) / (up - lo) : 0.5; return [{ k: pb > 1 ? "bb_above" : pb < 0 ? "bb_below" : "bb_inside" }]; }
+      if (name === "stoch") {
+        if (!isNum(sd)) return [];
+        const v = { k: pyRound(sk) };
+        return [{ k: sk >= 80 ? "stoch_overbought" : sk <= 20 ? "stoch_oversold" : sk > sd ? "stoch_up" : "stoch_down", v }];
+      }
+      if (name === "adx") { if (!isNum(ax)) return []; return [{ k: ax < 20 ? "adx_weak" : pdi > mdi ? "adx_up" : "adx_down", v: { adx: pyRound(ax) } }]; }
+      if (name === "cci") { if (!isNum(cc)) return []; return [{ k: cc >= 100 ? "cci_high" : cc <= -100 ? "cci_low" : "cci_mid", v: { cci: pyRound(cc) } }]; }
+      if (name === "donchian") { const x = parts.donchian; return [{ k: x >= 0.6 ? "don_top" : x <= -0.6 ? "don_bottom" : "don_mid" }]; }
+      if (name === "ichimoku") {
+        if (!isNum(C.out.ichimoku[i])) return [];
+        const sa = C.ic.sa[i], sb = C.ic.sb[i];
+        return [{ k: price > Math.max(sa, sb) ? "ichi_above" : price < Math.min(sa, sb) ? "ichi_below" : "ichi_inside" }, { k: C.ic.tk[i] > C.ic.kj[i] ? "ichi_tk_up" : "ichi_tk_down" }];
+      }
+      if (name === "sma") { if (!isNum(C.out.sma[i])) return []; return [{ k: C.m50[i] > C.m200[i] ? "sma_golden" : "sma_death" }]; }
+      return [];
+    };
+    const reasons = [], other = [], names = new Set(used.map((x) => x[0]));
+    used.map((x, j) => [x, j]).sort((p, q) => q[0][1] - p[0][1] || p[1] - q[1]).forEach(([[name]]) => reasons.push(...why(name)));
+    COMPONENTS.forEach((name) => { if (!names.has(name)) other.push(...why(name)); });
+    const score = pyRound(100 * used.reduce((acc, [k, w]) => acc + w * parts[k], 0));
+    const comps = {}, usedOut = {};
     for (const k in parts) comps[k] = num(parts[k]);
+    used.forEach(([k, w]) => { usedOut[k] = num(w, 3); });
     return {
-      score, label: labelFor(score), reasons, components: comps,
+      score, label: labelFor(score), reasons, other, components: comps, used: usedOut,
       indicators: {
         rsi: num(r, 1), macd_hist: num(hn, 4), ema20: num(e20, nd), ema50: num(e50, nd), ema200: num(e200, nd),
-        atr_pct: num(100 * atrPct), roc20_pct: num(100 * roc),
+        atr_pct: num(100 * atrPct), roc20_pct: num(100 * roc), stoch_k: num(sk, 1), adx: num(ax, 1), cci: num(cc, 0),
       },
       levels: { support: num(Math.min(...l.slice(-20)), nd), resistance: num(Math.max(...h.slice(-20)), nd) },
     };
   }
 
   // Her mumun skoru (analysis/signals.py score_series ile aynı). İlk MIN_BARS-1 mum NaN.
-  function scoreSeries(bars) {
-    const c = bars.close, h = bars.high, l = bars.low, n = c.length;
-    const e20 = ema(c, 20), e50 = ema(c, 50), e200 = ema(c, 200), r = rsi(c), hist = macd(c).hist;
-    const bb = bollinger(c), a = atr(h, l, c);
+  function scoreSeries(bars, weights) {
+    const C = components(bars).out, n = bars.close.length, used = usedWeights(weights);
     const out = new Array(n).fill(NaN);
     for (let i = MIN_BARS - 1; i < n; i++) {
-      const t = [Math.sign(c[i] - e50[i]), Math.sign(e20[i] - e50[i])];
-      if (isNum(e200[i])) t.push(Math.sign(c[i] - e200[i]));
-      const trend = t.reduce((x, y) => x + y, 0) / t.length;
-      const hp = hist[i - 3];
-      const m = (hist[i] > 0 ? 0.6 : -0.6) + (hist[i] > hp ? 0.4 : -0.4);
-      const rs = clip((r[i] - 50) / 25 - (r[i] >= 75 ? 0.6 : 0) + (r[i] <= 25 ? 0.6 : 0));
-      const ap = a[i] / c[i];
-      const mom = ap > 0 ? clip((c[i] / c[i - 20] - 1) / (4 * ap)) : 0;
-      const pb = bb.up[i] > bb.lo[i] ? (c[i] - bb.lo[i]) / (bb.up[i] - bb.lo[i]) : 0.5;
-      const bo = pb > 1 ? -1 : pb < 0 ? 1 : 0;
-      const raw = 100 * (WEIGHTS.trend * trend + WEIGHTS.macd * m + WEIGHTS.rsi * rs + WEIGHTS.momentum * mom + WEIGHTS.bollinger * bo);
-      out[i] = pyRound(raw);
+      let raw = 0;
+      for (const [k, w] of used) raw = raw + w * (isNum(C[k][i]) ? C[k][i] : 0);
+      out[i] = pyRound(100 * raw);
     }
     return out;
   }
 
   const r1 = (x, nd) => Number(x.toFixed(nd));
   // analysis/backtest.py summarize() ile aynı özet
-  function backtest(bars, fwd) {
-    const s = scoreSeries(bars), c = bars.close, sm = [];
+  function backtest(bars, fwd, weights) {
+    const s = scoreSeries(bars, weights), c = bars.close, sm = [];
     for (let i = 0; i + fwd < c.length; i++) if (isNum(s[i])) sm.push([s[i], c[i + fwd] / c[i] - 1]);
     if (sm.length < 30) return null;
     const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
@@ -381,8 +468,9 @@
       const r = results[i];
       try {
         if (r.error) throw r.error;
-        const a = analyze(r.bars);
-        a.backtest = backtest(r.bars, fwd);
+        const w = combosFor(base.symbol, key);
+        const a = analyze(r.bars, w);
+        a.backtest = backtest(r.bars, fwd, w);
         const fx = base.fx && base.fx[i] && base.fx[i].bars;
         const m = modelApply(key, base.symbol, r.bars, fx);
         if (m) a.model = m;
@@ -582,7 +670,7 @@
     return { ...bars, ema50: fix(ema(bars.c, 50)), ema200: fix(ema(bars.c, 200)), ...ind, iv, ms: IV_MS[iv], src, intraday: IV_MS[iv] < DAY };
   }
 
-  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS,
+  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, components, COMPONENTS, setCombos, combosFor, backtest, labelFor, LABELS,
     modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, toUsd, needsUsd, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h, indicators };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
