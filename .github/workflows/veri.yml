@@ -26,6 +26,8 @@ jobs:
         run: python -m research.snapshot "$RUNNER_TEMP/veri"
       - name: Tarih calismasi (teknik/haber dengesi, yayilma, olaylar)
         run: python -m research.study "$RUNNER_TEMP/veri" model/study.json
+      - name: Indikator kombinasyonlari (piyasa ve vadeye gore en tutarli)
+        run: python -m research.combos "$RUNNER_TEMP/veri" model/combos.json
       - name: Modeli egit (piyasa bazli)
         run: python -m research.train "$RUNNER_TEMP/veri" model/weights.json model/study.json
       - name: Arama rehberi (sembol + ad, KAP'tan tüm BIST payları ve BIST 100)
@@ -35,7 +37,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add model/weights.json model/study.json
+          git add model/weights.json model/study.json model/combos.json
           git add site/symbols.json || true
           git add bist100.json || true
           if ! git diff --cached --quiet; then
