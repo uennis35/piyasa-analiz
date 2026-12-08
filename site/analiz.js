@@ -284,13 +284,33 @@
   }
   let MODEL = null;
   const setModel = (m) => { MODEL = m && m.horizons ? m : null; };
-  function modelApply(horizon, symbol, bars) {
+  // Borsa İstanbul (.IS): model USD fiyatla çalışır (analysis/model.py to_usd ile aynı). Her mum, o mumun
+  // zamanında bilinen son USD/TRY kapanışına bölünür; kurdan önceki mumlar atılır.
+  const needsUsd = (symbol) => /\.IS$/i.test(String(symbol));
+  function toUsd(bars, fx) {
+    if (!bars || !fx || !fx.times || !fx.times.length) return null;
+    const out = { dates: [], times: [], high: [], low: [], close: [] };
+    let j = -1;
+    bars.times.forEach((t, i) => {
+      while (j + 1 < fx.times.length && fx.times[j + 1] <= t) j++;
+      if (j < 0) return;
+      const r = fx.close[j];
+      out.dates.push(bars.dates[i]); out.times.push(t);
+      out.high.push(bars.high[i] / r); out.low.push(bars.low[i] / r); out.close.push(bars.close[i] / r);
+    });
+    return out;
+  }
+  function modelApply(horizon, symbol, bars, fx) {
     if (!MODEL || !MODEL.horizons[horizon]) return null;
     const hm = MODEL.horizons[horizon], g = groupOf(symbol);
     const grp = hm.groups[g] || hm.groups.all;
     if (!grp) return null;
+    const usd = needsUsd(symbol);
+    if (usd) { bars = toUsd(bars, fx); if (!bars || bars.close.length < 30) return null; }
     const cols = modelFeatures(bars, hm.interval), last = bars.close.length - 1;
-    return modelDecide(hm, g, modelProb(grp.params, cols.map((col) => col[last])));
+    const out = modelDecide(hm, g, modelProb(grp.params, cols.map((col) => col[last])));
+    if (usd) out.usd = true;
+    return out;
   }
 
   // ---- Canlı veri: coin için Binance, hisse/endeks için Yahoo (Cloudflare köprüsü üzerinden) ----
@@ -332,6 +352,7 @@
 
   // results: her vade için {bars} veya {error}. Günlük veri şart (fiyat ve grafik ondan).
   function buildAsset(base, results) {
+    const { fx: _fx, ...baseInfo } = base;  // kur mumları yalnız model içindir, varlığa yazılmaz
     const daily = results[1];
     if (daily.error) throw daily.error;
     const horizons = {};
@@ -341,7 +362,8 @@
         if (r.error) throw r.error;
         const a = analyze(r.bars);
         a.backtest = backtest(r.bars, fwd);
-        const m = modelApply(key, base.symbol, r.bars);
+        const fx = base.fx && base.fx[i] && base.fx[i].bars;
+        const m = modelApply(key, base.symbol, r.bars, fx);
         if (m) a.model = m;
         a.bars = r.bars.close.length;
         horizons[key] = a;
@@ -352,7 +374,7 @@
     const cut = (a) => a.slice(-n).map((v) => num(v, nd));
     const hourly = results[0].bars || null;
     return {
-      ...base, live: true,
+      ...baseInfo, live: true,
       price: num(last(c), nd),
       change_pct: num(100 * (last(c) / last(c, 2) - 1)),
       horizons,
@@ -419,11 +441,15 @@
   async function analyzeStock(input) {
     if (!bridge) throw new Error("no_bridge");
     const symbol = String(input).trim().toUpperCase();
-    const results = await Promise.all(HORIZONS.map(([, , iv]) => settle(yahooBars(symbol, iv))));
+    const usd = needsUsd(symbol);
+    const [results, fx] = await Promise.all([
+      Promise.all(HORIZONS.map(([, , iv]) => settle(yahooBars(symbol, iv)))),
+      usd ? Promise.all(HORIZONS.map(([, , iv]) => settle(yahooBars("TRY=X", iv)))) : null,
+    ]);
     const daily = results[1];
     const meta = (daily.bars && daily.bars.meta) || {};
     return buildAsset(
-      { symbol, name: meta.shortName || meta.longName || symbol, group: GROUPS[meta.instrumentType] || "stock", currency: meta.currency || "", source: "yahoo" },
+      { symbol, name: meta.shortName || meta.longName || symbol, group: GROUPS[meta.instrumentType] || "stock", currency: meta.currency || "", source: "yahoo", fx },
       results,
     );
   }
@@ -536,7 +562,7 @@
   }
 
   const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, backtest, labelFor, LABELS,
-    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h, indicators };
+    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, toUsd, needsUsd, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h, indicators };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
