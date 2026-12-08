@@ -1147,6 +1147,13 @@ function chartLive(sym, price) {
   st.req && st.req();
 }
 
+// Seçilmiş indikatör kombinasyonu (data/combos.json; yoksa latest.json ayarları)
+let COMBOS = null;
+function comboInfo(sym, k) {
+  const m = Analiz.groupOf(sym);
+  const all = (COMBOS && COMBOS.markets) || (LATEST && LATEST.settings && LATEST.settings.combos) || null;
+  return all && all[m] && all[m][k] ? all[m][k] : null;
+}
 function horizonsGrid(a) {
   const box = el("div", "horizons");
   for (const k of HZ) {
@@ -1164,11 +1171,26 @@ function horizonsGrid(a) {
       const mm = el("p", "muted", ""); mm.append(pill(h.model.signal), " " + modelText(h.model)); p.append(mm);
       const cf = conflictText(h); if (cf) p.append(el("p", "conflict", cf));
     }
+    // Analiz metni: bu piyasa ve vadede geçmişte en tutarlı indikatör kombinasyonundan (research/combos.py)
+    const used = Object.keys(h.used || {});
+    const uh = el("div", "used-head"); uh.append(el("h3", "", t("used_title")));
+    const chips = el("div", "used-chips");
+    used.forEach((k) => chips.append(el("span", "uchip", t("ic_" + k) + (used.length > 1 ? " · " + Math.round(100 * h.used[k]) + "%" : ""))));
+    uh.append(chips);
+    const cmb = comboInfo(a.symbol, k);
+    if (cmb) uh.append(el("p", "muted used-note", cmb.chosen ? t("used_note", { m: t("m_" + Analiz.groupOf(a.symbol)) }) : t("used_default")));
+    p.append(uh);
     const ul = el("ul");
     h.reasons.forEach((r) => ul.append(el("li", "", t("r_" + r.k, r.v))));
     p.append(ul);
+    if (h.other && h.other.length) {
+      const d = el("details", "other-ind"), sm = el("summary", "", t("other_title")), ol = el("ul", "muted");
+      h.other.forEach((r) => ol.append(el("li", "", t("r_" + r.k, r.v))));
+      d.append(sm, ol); p.append(d);
+    }
     const dl = el("dl"), x = h.indicators;
-    [["ind_rsi", nf(x.rsi, 1)], ["ind_roc", pct(x.roc20_pct)], ["ind_atr", nf(x.atr_pct) + "%"],
+    [["ind_rsi", nf(x.rsi, 1)], ["ind_stochk", x.stoch_k == null ? "–" : nf(x.stoch_k, 1)], ["ind_adxv", x.adx == null ? "–" : nf(x.adx, 1)],
+      ["ind_cciv", x.cci == null ? "–" : nf(x.cci, 0)], ["ind_roc", pct(x.roc20_pct)], ["ind_atr", nf(x.atr_pct) + "%"],
       ["ind_support", fmtP(h.levels.support)], ["ind_resistance", fmtP(h.levels.resistance)]]
       .forEach(([key, d]) => dl.append(el("dt", "", t(key)), el("dd", "num", d)));
     p.append(dl);
@@ -1255,11 +1277,15 @@ function sourcesPanel(a) {
   const list = (title, items) => { p.append(el("h3", "", title)); const ul = el("ul"); items.forEach((x) => { const li = el("li"); li.append(...[].concat(x)); ul.append(li); }); p.append(ul); };
   list(t("src_prices"), [[link("Yahoo Finance", "https://finance.yahoo.com/quote/" + encodeURIComponent(a.symbol)), " · ", t("src_yahoo")],
     [link("Binance", "https://www.binance.com/en/markets"), " · ", t("src_binance")], t("src_bridge")]);
-  const st = settings(), w = { trend: 35, macd: 25, rsi: 15, momentum: 15, bollinger: 10 };
+  const st = settings();
+  // Her vadede skora giren indikatörler ve ağırlıkları (bu piyasada seçilen kombinasyon)
+  const combo = HZ.map((k) => {
+    const u = (a.horizons[k] && a.horizons[k].used) || {};
+    const ks = Object.keys(u);
+    return ks.length ? t("src_ind_combo", { h: t("h_" + k), list: ks.map((x) => t("ic_" + x) + " " + Math.round(100 * u[x]) + "%").join(" · ") }) : null;
+  }).filter(Boolean);
   list(t("src_ind"), [
-    t("ind_ema") + " · " + t("weight", { w: w.trend }), t("ind_macd") + " · " + t("weight", { w: w.macd }),
-    t("ind_rsi_l") + " · " + t("weight", { w: w.rsi }), t("ind_mom") + " · " + t("weight", { w: w.momentum }),
-    t("ind_bb") + " · " + t("weight", { w: w.bollinger }),
+    ...combo,
     t("ind_model"),
     t("src_combine", { k: Math.round(100 * techW(st, a.symbol, "kisa")), o: Math.round(100 * techW(st, a.symbol, "orta")), u: Math.round(100 * techW(st, a.symbol, "uzun")) }),
   ]);
@@ -1375,6 +1401,7 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
     route();
   });
   get("data/model.json").then((m) => { if (m) { Analiz.setModel(m); if (CURRENT && CURRENT.live) renderAll(); } });
+  get("data/combos.json").then((c) => { if (c) { COMBOS = c; Analiz.setCombos(c); if (CURRENT && CURRENT.live) renderAll(); } });
   // CoinMarketCap sunucudan (GitHub Actions) gelen istekleri reddedebiliyor; tarayıcıdan doğrudan denenir.
   get("https://pro-api.coinmarketcap.com/public-api/v3/fear-and-greed/latest").then((r) => {
     const d = r && r.data;
