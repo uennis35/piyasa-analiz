@@ -32,6 +32,8 @@ def site_url() -> str:
     """Yayın adresi: SITE_URL, yoksa GitHub Actions'taki depo adından (sahip.github.io/depo/)."""
     if os.environ.get("SITE_URL"):
         return os.environ["SITE_URL"].rstrip("/") + "/"
+    if os.environ.get("GITHUB_REPOSITORY") == "uennis35/piyasa-analiz":
+        return "https://worthvvhile.com/"  # özel alan adı
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     if "/" in repo:
         owner, name = repo.split("/", 1)
