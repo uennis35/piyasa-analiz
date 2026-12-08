@@ -123,14 +123,45 @@ def decide(hmodel: dict, group: str, p: float | None) -> dict:
     return out
 
 
-def apply(weights: dict | None, horizon: str, symbol: str, df: pd.DataFrame) -> dict | None:
+# ---------------------------------------------------------------- Borsa İstanbul: model USD fiyatla çalışır
+# TL fiyatlar enflasyonla neredeyse hep yükseldiği için model BIST'i (.IS) dolar bazında öğrenir ve tahmin eder;
+# böylece "yükseliş" yalnızca enflasyon değil, gerçek değer artışı demektir. Ekranda fiyatlar TL kalır.
+FX_SYMBOL = "TRY=X"
+
+
+def needs_usd(symbol: str) -> bool:
+    return str(symbol).upper().endswith(".IS")
+
+
+def to_usd(df: pd.DataFrame, fx: pd.DataFrame | None) -> pd.DataFrame | None:
+    """TL mumları USD'ye çevirir: her mum, o mumun zamanında bilinen son USD/TRY kapanışına bölünür
+    (geleceğe bakmaz; kurdan önceki mumlar atılır). analiz.js toUsd ile aynı."""
+    if fx is None or fx.empty or df is None or df.empty:
+        return None
+    rate = fx["Close"].reindex(fx.index.union(df.index)).sort_index().ffill().reindex(df.index)
+    out = df.copy()
+    for col in ("Open", "High", "Low", "Close"):
+        if col in out:
+            out[col] = df[col] / rate
+    return out[rate.notna()]
+
+
+def apply(weights: dict | None, horizon: str, symbol: str, df: pd.DataFrame, fx: pd.DataFrame | None = None) -> dict | None:
     if not weights or horizon not in weights.get("horizons", {}):
         return None
     hm = weights["horizons"][horizon]
+    usd = needs_usd(symbol)
+    if usd:
+        df = to_usd(df, fx)
+        if df is None or len(df) < 30:
+            return None  # kur yoksa TL fiyatla yanlış tahmin yapmaktansa model sinyali verilmez
     f = features(df, hm["interval"])
     row = f.iloc[-1].tolist()
     g = group_of(symbol)
     params = (hm["groups"].get(g) or hm["groups"].get("all") or {}).get("params")
     if not params:
         return None
-    return decide(hm, g, prob(params, row))
+    out = decide(hm, g, prob(params, row))
+    if usd:
+        out["usd"] = True
+    return out
