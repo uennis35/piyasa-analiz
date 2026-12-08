@@ -116,6 +116,10 @@ function enrich(a) {
     const sigs = new Set(ms.map((k) => a.horizons[k].model.signal));
     a.signal = sigs.has("long") && !sigs.has("short") && a.edge > 0 ? "long" : sigs.has("short") && !sigs.has("long") && a.edge < 0 ? "short" : "wait";
   }
+  // Görünüm (Long / eğilim / bekle) ve nedeni: analysis/outlook.py ile aynı kural
+  const ok = {};
+  for (const k of HZ) { const h = a.horizons[k]; if (h && h.score != null) { Object.assign(h, Analiz.horizonView(h)); ok[k] = h; } }
+  a.view = Analiz.assetView(a.signal, ok, st.rank_weights);
   return a;
 }
 function evidence(bt, score) {
@@ -363,7 +367,7 @@ function card(a) {
   const top = el("div", "top"), nm = el("strong", "", a.name);
   if (a.user) nm.append(el("span", "badge", "★"));
   if (typeof starButton === "function") nm.append(starButton(a));
-  top.append(nm, pill(a.signal));
+  top.append(nm, pill(a.view || a.signal));
   const price = el("div", "price num", money(a.price, a.symbol, a.group) + " ");
   const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
   price.append(chg);
@@ -373,7 +377,7 @@ function card(a) {
   for (const k of HZ) {
     const r = el("div"); r.append(el("span", "muted", t("h_" + k)));
     const h = a.h[k];
-    if (h && h.p != null) r.append(probSpan(k, h.p, h.s));
+    if (h && h.p != null) r.append(probSpan(k, h.p, h.v || h.s));
     else r.append(h ? sigSpan(h.c) : el("span", "muted", "–"));
     minis.append(r);
   }
@@ -730,7 +734,8 @@ function meter(score, label) {
 function signalPanel(a) {
   const p = el("section", "panel signal");
   const l = el("div");
-  l.append(el("h3", "", t("sig_title")), el("div", "bigsig " + a.signal, t("sig_" + a.signal)));
+  const V = a.view || a.signal;
+  l.append(el("h3", "", t("sig_title")), el("div", "bigsig " + V, t("sig_" + V)));
   if (a.edge != null) l.append(el("div", "muted", t("strength_long", { v: nf(Math.abs(a.edge), 1) })));
   else l.append(el("div", "muted", t("overall") + ": " + t("lab_" + labelFor(a.composite)) + " (" + sgn(a.composite) + ")"), meter(a.composite, t("overall")));
   const btn = el("button", "btn primary", t("analyze_now")); btn.type = "button";
@@ -744,21 +749,25 @@ function signalPanel(a) {
   l.append(btn, live);
   const r = el("div");
   const usesModel = HZ.some((k) => a.horizons[k] && a.horizons[k].model);
-  r.append(el("p", "", t((usesModel ? "sigm_" : "sig_") + a.signal + "_x")));
-  if (usesModel) r.append(el("p", "muted sig-legend", t("sig_legend")));
+  r.append(el("p", "", t((usesModel || V.startsWith("lean") ? "sigm_" : "sig_") + V + "_x")));
+  if (usesModel) r.append(el("p", "muted sig-legend", t("sig_legend") + " " + t("sig_legend_lean")));
   const ul = el("ul", "ev");
   for (const k of HZ) {
     const h = a.horizons[k];
     if (!h || h.score == null) continue;
     const li = el("li");
-    li.append(el("b", "", t("h_" + k) + ": "), pill(h.signal), " " + t("tech") + " " + sgn(h.score) + (h.news != null ? " · " + t("news") + " " + sgn(h.news) : "") + " → " + t("combined") + " " + sgn(h.combined));
+    li.append(el("b", "", t("h_" + k) + ": "), pill(h.view || h.signal), " " + t("tech") + " " + sgn(h.score) + (h.news != null ? " · " + t("news") + " " + sgn(h.news) : "") + " → " + t("combined") + " " + sgn(h.combined));
     ul.append(li);
     if (h.model) {
       ul.append(el("li", "muted", modelText(h.model)));
       const cf = conflictText(h);
       if (cf) ul.append(el("li", "conflict", cf));
-      continue;
     }
+    // Onaylı sinyal yoksa: neden bekle / hangi yöne eğilim, ve hangi seviyeler tabloyu değiştirir
+    const wt = whyText(h);
+    if (wt) ul.append(el("li", "why", wt));
+    if (wt && h.levels) ul.append(el("li", "muted watch", t("why_watch", { res: fmtP(h.levels.resistance), sup: fmtP(h.levels.support) })));
+    if (h.model) continue;
     const e = h.evidence;
     if (e) ul.append(el("li", "muted", t("evidence", { h: t("h_" + k), lab: t("lab_" + e.label), mean: pct(e.mean), fwd: fwdText(k), up: nf(e.up, 1), bmean: pct(e.base.mean), bup: nf(e.base.up, 1) })));
   }
@@ -775,6 +784,23 @@ function conflictText(h) {
   return t("conflict_" + m.signal) + (rev ? " " + t("conflict_rev") : "");
 }
 
+// Görünümün nedeni (analysis/outlook.py "why" kodları)
+function whyText(h) {
+  const v = h && h.view; if (!v || v === "long" || v === "short") return "";
+  const m = h.model || {}, c = sgn(h.combined || 0), dir = (x) => t(x > 0 ? "dir_up" : "dir_down");
+  const mdir = m.unreliable ? t(m.unreliable === "long" ? "dir_up" : "dir_down") : "";
+  if (h.why === "lean") {
+    const src = [];
+    if (m.unreliable && m.hit != null && m.base != null && m.hit >= m.base) src.push(t("why_src_model", { p: nf(100 * m.p, 0), hit: nf(m.hit, 1), base: nf(m.base, 1) }));
+    if (Math.abs(h.combined || 0) >= 15) src.push(t("why_src_score", { c }));
+    return t("why_lean", { dir: t(v === "lean_long" ? "dir_up" : "dir_down"), src: src.join(" + ") });
+  }
+  if (h.why === "conflict_tn") return t("why_conflict_tn", { td: dir(h.score), t: sgn(h.score), nd: dir(h.news), n: sgn(h.news) });
+  if (h.why === "conflict_model") return t("why_conflict_model", { md: mdir, sd: dir(h.combined), c });
+  if (h.why === "reversed") return t("why_reversed", { c });
+  if (h.why === "model_bad") return t("why_model_bad", { md: mdir, hit: nf(m.hit, 1), base: nf(m.base, 1), c });
+  return t("why_weak", { c });
+}
 function modelText(m) {
   if (m.p == null) return t("model_flat");
   const head = t("model_p", { p: nf(100 * m.p, 0) }) + ". ";
@@ -1161,6 +1187,7 @@ function horizonsGrid(a) {
     p.append(el("h2", "", t("h_" + k)), el("div", "muted", t("hd_" + k)));
     if (h.score == null) { p.append(el("p", "muted", t("insufficient"))); box.append(p); continue; }
     if (h.model) { const md = el("div", "hmodel"); md.append(el("span", "muted", t("model_decision") + " "), pill(h.model.signal)); p.append(md); }
+    if (h.view && h.view !== (h.model && h.model.signal)) { const ov = el("div", "hmodel"); ov.append(el("span", "muted", t("outlook") + " "), pill(h.view)); p.append(ov); }
     const v = el("div", "verdict"); if (h.model) v.append(el("span", "vlab muted", t("trend_score") + " ")); v.append(sigSpan(h.combined)); p.append(v);
     const parts = el("div", "parts");
     parts.append(el("span", "", t("tech")), sigSpan(h.score));
