@@ -387,6 +387,23 @@ def test_market_extra_and_spark():
     assert run.summary(by["AAPL"])["spark"] == list(range(10, 40))
 
 
+def test_bist100_joins_hourly_analysis(monkeypatch):
+    import run
+    monkeypatch.setattr(run, "BIST100", [("THYAO.IS", "Türk Hava Yolları"), ("NTGAZ.IS", "Naturelgaz"), ("GARAN.IS", "Garanti")])
+    specs = {a["symbol"]: a for a in run.all_assets([])}
+    assert specs["NTGAZ.IS"]["rank_only"] and specs["NTGAZ.IS"]["group"] == "stock"
+    assert specs["THYAO.IS"]["section"] == "bist"  # bölümde olan tekrar eklenmez
+    assert sum(1 for a in run.all_assets([]) if a["symbol"] == "GARAN.IS") == 1
+
+    def s(sym):
+        return {"symbol": sym, "name": sym, "section": None, "group": "stock", "user": False, "price": 1, "change_pct": 0,
+                "composite": 0, "composite_label": "x", "signal": "wait", "news_target": None, "horizons": {},
+                "chart": {"close": list(range(40))}}
+    by = {k: s(k) for k in ("THYAO.IS", "NTGAZ.IS", "GARAN.IS")}
+    extra = run.market_extra(by, {"bist": [run.summary(by["THYAO.IS"])]})
+    assert [a["symbol"] for a in extra["bist"]] == ["GARAN.IS", "NTGAZ.IS"]
+
+
 def test_reactions_use_news_history(tmp_path, monkeypatch):
     """Uyuşma oranı 30 günlük haber geçmişinden hesaplanır (güncel haberlerin 24 saatlik sonucu henüz yoktur)."""
     import json as _json
