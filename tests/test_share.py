@@ -16,3 +16,9 @@ def test_site_url_from_repo(monkeypatch):
     monkeypatch.delenv("SITE_URL", raising=False)
     monkeypatch.setenv("GITHUB_REPOSITORY", "UEnnis35/piyasa-analiz")
     assert share.site_url() == "https://uennis35.github.io/piyasa-analiz/"
+
+
+def test_site_url_custom_domain(monkeypatch):
+    monkeypatch.delenv("SITE_URL", raising=False)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "uennis35/piyasa-analiz")
+    assert share.site_url() == "https://worthvvhile.com/"
