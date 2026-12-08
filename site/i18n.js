@@ -1,3 +1,30 @@
+/* Site worthvvhile.com'a taşındı. Eski adreste (uennis35.github.io) açılırsa tarayıcıda kayıtlı portföy ve ayarlar
+   yeni adrese adres çubuğunun # kısmında taşınır (bu kısım hiçbir sunucuya gönderilmez) ve yeni adreste içe alınır.
+   Oturum anahtarı taşınmaz: yeni adreste bir kez yeniden giriş yapılır. */
+(function () {
+  if (typeof location === "undefined" || typeof localStorage === "undefined") return;
+  const KEYS = ["pf", "pfw", "theme", "lang", "ccy", "scr", "pfTab", "calpast", "cmpr", "cind", "ctype", "crange", "civ", "mcapRng", "fabpos"];
+  const enc = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  const dec = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
+  if (/\.github\.io$/.test(location.hostname)) {
+    const data = {};
+    try { for (const k of KEYS) { const v = localStorage.getItem(k); if (v != null) data[k] = v; } } catch (e) { /* gizli mod */ }
+    try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())); } catch (e) { /* yok */ }
+    const route = location.hash && location.hash.length > 1 ? location.hash.slice(1) : "/";
+    const mig = Object.keys(data).length ? "&mig=" + encodeURIComponent(enc(data)) : "";
+    location.replace("https://worthvvhile.com/#to=" + encodeURIComponent(route) + mig);
+    throw new Error("moved");  // eski adreste sayfanın geri kalanı çalışmasın
+  }
+  const m = /^#to=([^&]*)(?:&mig=(.*))?$/.exec(location.hash || "");
+  if (!m) return;
+  if (m[2]) {
+    try {
+      const data = dec(decodeURIComponent(m[2]));
+      for (const k of KEYS) if (typeof data[k] === "string" && localStorage.getItem(k) == null) localStorage.setItem(k, data[k]);
+    } catch (e) { /* bozuk veri: yok say */ }
+  }
+  history.replaceState(null, "", location.pathname + "#" + decodeURIComponent(m[1] || "/"));
+})();
 /* Site metinleri. Varsayılan dil İngilizce; eksik anahtar İngilizceye düşer. {ad} yer tutucudur. */
 (function (root) {
   "use strict";
