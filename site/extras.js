@@ -827,7 +827,8 @@ function slotSync() {
 const pfToday = () => new Date().toLocaleDateString("sv");
 function getPf() { try { const v = JSON.parse(store.get("pf")); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
 function setPf(v) { store.set("pf", JSON.stringify(v)); }
-function pfItem(sym) { return getPf().find((x) => x.s === sym) || null; }
+function pfItem(sym) { return getPf().find((x) => x.s === sym && !x.w) || null; }  // elle eklenen kalem (cüzdan kalemleri ayrı)
+const pfKey = (it) => (it.w ? it.s + "@" + it.w : it.s);
 function pfSummary(sym) { return (LATEST && findSummary(LATEST, sym)) || knownSummary(sym); }
 function pfPrice(it) { const p = curPrice(it.s); return p != null ? p : null; }
 const PF_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
@@ -850,13 +851,13 @@ function openPfDialog(a, after) {
   const save = el("button", "btn primary", t("pf_save")); save.type = "submit";
   form.append(lq, lc);
   const row = el("div", "alert-row"); row.append(save);
-  if (it) { const del = el("button", "linkbtn", t("pf_remove")); del.type = "button"; del.onclick = () => { setPf(getPf().filter((y) => y.s !== a.s)); closeDialog(d); after && after(); pfRefresh(); }; row.append(del); }
+  if (it) { const del = el("button", "linkbtn", t("pf_remove")); del.type = "button"; del.onclick = () => { setPf(getPf().filter((y) => y.s !== a.s || y.w)); closeDialog(d); after && after(); pfRefresh(); }; row.append(del); }
   form.append(row, el("p", "muted pf-note", t("pf_note")));
   form.onsubmit = (e) => {
     e.preventDefault();
     const q = parseFloat(String(iq.value).replace(",", ".")), c = parseFloat(String(ic.value).replace(",", "."));
     if (!(q > 0) || !(c > 0)) return;
-    const list = getPf().filter((y) => y.s !== a.s);
+    const list = getPf().filter((y) => y.s !== a.s || y.w);
     list.push({ s: a.s, n: a.n, g: a.g, q, c, d: it ? it.d : pfToday() });
     setPf(list); closeDialog(d); after && after(); pfRefresh();
     toast(t("pf_saved"));
@@ -914,7 +915,7 @@ function renderPortfolio() {
   ["pf_col_asset", "pf_col_qty", "pf_col_cost", "pf_col_price", "pf_col_value", "pf_col_pl", ""].forEach((k) => hr.append(el("th", "", k ? t(k) : "")));
   tb.append(hr);
   T.rows.forEach((r) => {
-    const tr = el("tr"); tr.dataset.pf = r.it.s;
+    const tr = el("tr"); tr.dataset.pf = pfKey(r.it);
     const nm = el("td", "pf-name"), a = el("a", "", r.it.n || r.it.s); a.href = "#/s/" + encodeURIComponent(r.it.s); nm.append(a, el("small", "muted", " " + r.it.s.replace(/-USD$/, "")));
     const price = el("td", "num");
     const ps = el("span", "", money(r.p, r.it.s, r.it.g));
@@ -939,7 +940,7 @@ function pfRefresh() {
     const home = $("pfHome"); if (home) { const n = pfHomePanel(); if (n) home.replaceWith(n); else home.remove(); }
     const st = $("pfStats"); if (st) st.replaceChildren(pfStats(T));
     T.rows.forEach((r) => {
-      const tr = document.querySelector(`tr[data-pf="${CSS.escape(r.it.s)}"]`); if (!tr) return;
+      const tr = document.querySelector(`tr[data-pf="${CSS.escape(pfKey(r.it))}"]`); if (!tr) return;
       const v = tr.querySelector(".pf-v"), pl = tr.querySelector(".pf-pl");
       if (v) v.textContent = r.v != null ? money(r.v, r.it.s, r.it.g) : "–";
       if (pl) { pl.textContent = r.plp != null ? pct(Math.round(r.plp * 100) / 100) : "–"; pl.className = "pf-pl " + plClass(r.pl); }
