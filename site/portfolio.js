@@ -463,7 +463,7 @@ function pfnPanel(scope) {
     items.forEach(({ it, short, label }) => {
       const card = el("article", "pfn-card"), sm = pfSummary(it.s);
       const hd = el("div", "pfn-card-h"); hd.append(el("b", "", label));
-      if (sm && sm.signal) hd.append(pill(sm.signal));
+      if (sm && sm.signal) hd.append(pill(sm.view || sm.signal));
       card.append(hd);
       const body = el("div", "pfn-body"); body.append(el("p", "muted", t("pfn_loading"))); card.append(body);
       grid.append(card);
