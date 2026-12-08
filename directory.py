@@ -5,7 +5,9 @@
 Kaynaklar (hepsi ücretsiz ve anahtarsız):
   - ABD hisse ve ETF'leri: Nasdaq Trader sembol dosyaları (nasdaqlisted.txt, otherlisted.txt)
   - Kripto: CoinGecko piyasa değerine göre ilk 250 coin
-  - BIST, endeks, emtia, döviz: aşağıdaki listeler ve config.py
+  - BIST: KAP (Kamuyu Aydınlatma Platformu) pazar listesi -> Yıldız, Ana, Alt ve Yakın İzleme pazarlarındaki tüm paylar;
+    KAP endeks sayfasından BIST 100 bileşenleri (bist100.json, saatlik analize girer). KAP okunamazsa aşağıdaki liste kullanılır.
+  - Endeks, emtia, döviz: aşağıdaki listeler ve config.py
 Haftalık "Veri arsivi" iş akışı çalıştırır ve site/symbols.json olarak kaydeder.
 """
 import json
@@ -20,6 +22,10 @@ from config import RANK_UNIVERSE, SECTIONS
 UA = "piyasa-analiz/1.0 (+https://github.com/uennis35/piyasa-analiz)"
 NASDAQ = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
 OTHER = "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
+KAP_MARKETS = "https://kap.org.tr/tr/Pazarlar?market=QklTVCBTVEFS"  # sayfa tüm pazarları birlikte içerir
+KAP_INDICES = "https://kap.org.tr/tr/Endeksler"
+EQUITY_MARKETS = ("YILDIZ PAZAR", "ANA PAZAR", "ALT PAZAR", "YAKIN İZLEME PAZARI")
+BIST100_FILE = Path(__file__).with_name("bist100.json")
 COINGECKO = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1"
 
 # tür kodları: s hisse, e ETF, c kripto, b BIST, i endeks, f emtia, x döviz
@@ -96,7 +102,62 @@ def parse_coingecko(text: str) -> list:
     return out
 
 
-def build(fetch=get) -> list:
+# ---------------------------------------------------------------- KAP (sayfa verisi gömülü JSON olarak gelir)
+_ROW = re.compile(r'\{"stockCode":"([^"]*)","title":"([^"]*)"')
+_CODE = re.compile(r"[A-Z0-9]{3,6}")
+_SUFFIX = re.compile(r"\s+(T\.A\.Ş\.?|A\.Ş\.?|A\.O\.?|ANONİM ŞİRKETİ|AKTIENGESELLSCHAFT|AG)$")
+_FILLER = re.compile(r"\s+(SANAYİ[İ]? VE TİCARET|TİCARET VE SANAYİ|SANAYİ[İ]?)$")
+_LOW = str.maketrans("Iİ", "ıi")
+_UP = str.maketrans("ıi", "Iİ")
+_WORDS = {"VE", "İŞ", "İLE", "EGE", "NET", "ÇAN", "EV", "YOL", "SU", "ÇAY", "GÜR", "KAR"}  # kısaltma olmayan kısa kelimeler
+
+
+def tr_title(name: str) -> str:
+    """'TÜRK HAVA YOLLARI A.O.' -> 'Türk Hava Yolları' (Türkçe I/İ kuralıyla; kısa kısaltmalar büyük kalır)."""
+    n = re.sub(r"\s+", " ", name.strip())
+    for _ in range(3):
+        n = _FILLER.sub("", _SUFFIX.sub("", n)).strip(" ,-")
+    n = n.replace("GAYRİMENKUL YATIRIM ORTAKLIĞI", "GYO")
+    def cap(w):
+        if (len(w) <= 3 and w not in _WORDS) or w in ("GYO", "GMYO", "KOBİ"):
+            return w  # BİM, TAV, MLP gibi kısaltmalar
+        low = w.translate(_LOW).lower()
+        return low[:1].translate(_UP).upper() + low[1:]
+    return " ".join("-".join(cap(p) for p in w.split("-")) for w in n.split(" "))[:80]
+
+
+def _unescape(html: str) -> str:
+    return html.replace('\\"', '"')
+
+
+def parse_kap_markets(html: str) -> list:
+    """Pay piyasası pazarlarındaki şirketler -> [(kod, ad)]; birden çok pazarda olanlar bir kez."""
+    h, out, seen = _unescape(html), [], set()
+    parts = h.split('"marketName":"')[1:]
+    for part in parts:
+        name = part[:part.index('"')]
+        if name not in EQUITY_MARKETS:
+            continue
+        body = part.split('"marketName":"')[0]
+        for code, title in _ROW.findall(body):
+            code = code.strip()
+            if _CODE.fullmatch(code) and code not in seen:
+                seen.add(code)
+                out.append((code, tr_title(title)))
+    return out
+
+
+def parse_kap_index(html: str, code: str = "XU100") -> list:
+    """KAP endeks sayfasından bir endeksin bileşenleri -> [(kod, ad)]."""
+    h = _unescape(html)
+    i = h.find(f'"code":"{code}","content":[')
+    if i < 0:
+        return []
+    body = h[i:h.index("]", i)]
+    return [(c, tr_title(t)) for c, t in _ROW.findall(body) if _CODE.fullmatch(c)]
+
+
+def build(fetch=get, bist100_out: Path | None = None) -> list:
     items, errors = {}, []
 
     def add(sym, name, kind, rank, aliases=None):
@@ -121,6 +182,29 @@ def build(fetch=get) -> list:
         errors.append(f"coingecko: {type(e).__name__}")
     for code, name in BIST:
         add(f"{code}.IS", name, "i" if code.startswith("XU") else "b", 50)
+    try:
+        kap = parse_kap_markets(fetch(KAP_MARKETS))
+        if len(kap) < 300:
+            raise ValueError(f"KAP listesi beklenenden kısa ({len(kap)})")
+        for code, name in kap:
+            add(f"{code}.IS", name, "b", 60)
+        print(f"KAP: {len(kap)} pay")
+    except Exception as e:
+        errors.append(f"kap pazarlar: {type(e).__name__}: {e}")
+    if bist100_out is not None:
+        try:
+            members = parse_kap_index(fetch(KAP_INDICES), "XU100")
+            if not 90 <= len(members) <= 110:
+                raise ValueError(f"BIST 100 bileşen sayısı beklenmedik ({len(members)})")
+            bist100_out.write_text(json.dumps({"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                               "items": [[f"{c}.IS", n] for c, n in members]}, ensure_ascii=False, indent=0) + "\n",
+                                   encoding="utf-8")
+            for code, name in members:
+                cur = items.get(f"{code}.IS")  # elle yazılmış kısa ad (ör. "Garanti BBVA") korunur
+                add(f"{code}.IS", cur[1] if cur and cur[3] == 50 else name, "b", 40)  # aramada küçük paylardan önce
+            print(f"BIST 100: {len(members)} bileşen -> {bist100_out.name}")
+        except Exception as e:
+            errors.append(f"kap endeks: {type(e).__name__}: {e}")
     for sym, name, kind, aliases in EXTRA:
         add(sym, name, kind, 20, aliases)
     # sitede takip edilenler en önde (kendi adlarıyla)
@@ -138,7 +222,7 @@ def build(fetch=get) -> list:
 
 
 def main(out: str = "site/symbols.json") -> int:
-    rows = build()
+    rows = build(bist100_out=BIST100_FILE)
     Path(out).write_text(json.dumps({"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "items": rows},
                                     ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"rehber: {len(rows)} sembol -> {out}")
