@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analysis.model import FX_SYMBOL, features as _features, group_of, needs_usd, to_usd
+from analysis import markets as mk
+from analysis.model import FX_SYMBOL, LOOKS, features as _features, group_of, needs_usd, to_usd, with_context
 
 # vade -> (ileri bakış mum sayısı, test bloğu, en eski tarih)
 SETUP = {"1d": (20, "YS", "2012-01-01"), "1h": (24, "QS", "2024-01-01"), "1wk": (12, "YS", "2008-01-01")}
@@ -30,10 +31,12 @@ def load(data_dir: str, interval: str) -> dict[str, pd.DataFrame]:
     return out
 
 
-def dataset(prices: dict, interval: str) -> pd.DataFrame:
+def dataset(prices: dict, interval: str, context: bool = False) -> pd.DataFrame:
+    """context=True: her varlığa kendi piyasasının bağlam özellikleri de eklenir (analysis/markets.py)."""
     fwd, _, start = SETUP[interval]
     rows = []
     fx = prices.get(FX_SYMBOL)
+    ctx = {m: mk.context_frame(m, interval, prices, LOOKS[interval], to_usd) for m in mk.MARKETS} if context else {}
     for s, df in prices.items():
         if needs_usd(s):  # BIST: özellikler ve hedef getiri USD fiyattan (bkz. analysis/model.py)
             df = to_usd(df, fx)
@@ -42,6 +45,8 @@ def dataset(prices: dict, interval: str) -> pd.DataFrame:
         if len(df) < 300:
             continue
         f = _features(df, interval)
+        if context:
+            f = with_context(f, interval, group_of(s), ctx.get(group_of(s)))
         f["ret"] = df["Close"].shift(-fwd) / df["Close"] - 1
         f["symbol"] = s
         f["group"] = group_of(s)
