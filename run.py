@@ -105,8 +105,24 @@ def overall_signal(horizons: dict) -> tuple[str, float | None]:
     return "wait", edge
 
 
+COMBOS_FILE = ROOT / "model" / "combos.json"
+
+
+def load_combos(path: Path = COMBOS_FILE) -> dict | None:
+    """research/combos.py çıktısı: piyasa -> vade -> {weights, chosen, ...}."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("markets")
+    except (OSError, ValueError):
+        return None
+
+
+def combo_weights(combos: dict | None, symbol: str, horizon: str) -> dict | None:
+    x = ((combos or {}).get(mk.market_of(symbol)) or {}).get(horizon)
+    return x.get("weights") if x else None
+
+
 def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backtest: bool = True,
-                weights: dict | None = None, fx: dict | None = None, ctx: dict | None = None) -> dict:
+                weights: dict | None = None, fx: dict | None = None, ctx: dict | None = None, combos: dict | None = None) -> dict:
     """frames: vade -> DataFrame (günlük zorunlu). Dönen sözlük varlık sayfasının tamamıdır.
     weights verilirse (model/weights.json) sinyal öğrenen modelden gelir; yoksa eski skor eşiği kullanılır."""
     daily = frames.get("orta")
@@ -120,8 +136,9 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
         if df is None:
             horizons[key] = {"error": "no_data"}
             continue
+        w_ind = combo_weights(combos, asset["symbol"], key)  # bu piyasa ve vadede en tutarlı indikatör kombinasyonu
         try:
-            a = analyze(df)
+            a = analyze(df, w_ind)
         except Exception as e:  # tek vade bozulursa diğerleri gösterilsin
             horizons[key] = {"error": str(e)}
             continue
@@ -138,7 +155,7 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
             a["signal"] = m["signal"]
         if with_backtest:
             try:
-                summ = backtest.summarize(backtest.samples(df, h["fwd"]))
+                summ = backtest.summarize(backtest.samples(df, h["fwd"], w_ind))
             except Exception:
                 summ = None
             a["backtest"] = summ and {**summ, "fwd": h["fwd"], "interval": h["interval"]}
@@ -511,6 +528,8 @@ def main() -> int:
             print("uyarı: haber arşivi güncellenemedi:", e)
     weights = model.load_weights()
     print("model:", weights["trained_at"] if weights else "yok (eski skor eşiği kullanılıyor)")
+    combos = load_combos()
+    print("indikatör kombinasyonları:", "var" if combos else "yok (sabit karışım)")
 
     assets, errors = [], []
     fx = {k: data[k].get(model.FX_SYMBOL) for k in HORIZONS}  # BIST modeli USD fiyatla çalışır
@@ -521,7 +540,8 @@ def main() -> int:
     for spec in specs:
         sym = spec["symbol"]
         try:
-            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores, weights=weights, fx=fx, ctx=ctx)
+            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores, weights=weights, fx=fx, ctx=ctx,
+                            combos=combos)
         except Exception as e:  # bir sembol bozulursa diğerleri devam etsin
             errors.append(f"{sym}: {e}")
             print(f"HATA {sym}: {e}")
@@ -552,6 +572,8 @@ def main() -> int:
         "model": model_summary(weights),
         "news_used": bool(news_scores),
         "settings": {"tech_weight": TECH_WEIGHT, "tech_weight_market": (weights or {}).get("blend"),
+                     "combos": {m: {h: {"weights": x["weights"], "chosen": x.get("chosen")} for h, x in hz.items()}
+                                for m, hz in (combos or {}).items()} or None,
                      "rank_weights": RANK_WEIGHTS, "signal_threshold": SIGNAL_TH,
                      "horizons": {k: {"interval": h["interval"], "period": h["period"], "fwd": h["fwd"]} for k, h in HORIZONS.items()}},
     }
@@ -559,9 +581,10 @@ def main() -> int:
     if weights:  # sitedeki canlı analiz aynı modeli kullanır
         (DATA / "model.json").write_text(json.dumps({**weights, "context": ctx}, ensure_ascii=False, separators=(",", ":")),
                                          encoding="utf-8")
-    study = ROOT / "model" / "study.json"  # tarih çalışması (research/study.py): sitedeki araştırma sayfası
-    if study.exists():
-        (DATA / "study.json").write_bytes(study.read_bytes())
+    for name in ("study.json", "combos.json"):  # tarih çalışması ve indikatör seçimi: araştırma sayfası + canlı analiz
+        f = ROOT / "model" / name
+        if f.exists():
+            (DATA / name).write_bytes(f.read_bytes())
 
     if news:
         try:
