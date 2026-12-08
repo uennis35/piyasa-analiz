@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from analysis import backtest, outlook, cryptomcap, events, fetch, indicators as ind, info, markets as mk, model, news_archive, share
+from analysis import backtest, outlook, cryptomcap, events, extras, fetch, indicators as ind, info, markets as mk, model, news_archive, share
 from analysis.signals import analyze, label_for, score_series
 from config import BIST100, COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
@@ -91,12 +91,13 @@ def signal_for(score: float) -> str:
 # ---------------------------------------------------------------- varlık
 def overall_signal(horizons: dict) -> tuple[str, float | None]:
     """Model sinyallerinden genel yön: en az bir vadede güvenilir sinyal olmalı, vadeler çelişmemeli.
-    edge: vade ağırlıklı (olasılık − 0,5), yüzde puan."""
+    edge: vade ağırlıklı (olasılık − orta nokta), yüzde puan. Orta nokta 0,5; göreli kural kullanan piyasalarda
+    modelin son dönem tahminlerinin ortası (analysis/model.py decide "mid")."""
     ms = {k: v["model"] for k, v in horizons.items() if v.get("model") and v["model"].get("p") is not None}
     if not ms:
         return "wait", None
     wsum = sum(RANK_WEIGHTS[k] for k in ms)
-    edge = round(100 * sum(RANK_WEIGHTS[k] * (m["p"] - 0.5) for k, m in ms.items()) / wsum, 1)
+    edge = round(100 * sum(RANK_WEIGHTS[k] * (m["p"] - m.get("mid", 0.5)) for k, m in ms.items()) / wsum, 1)
     sigs = {m["signal"] for m in ms.values()}
     if "long" in sigs and "short" not in sigs and edge > 0:
         return "long", edge
@@ -471,6 +472,29 @@ def update_watchlist(watch: list, add: str | None, remove: str | None, get) -> l
     return watch
 
 
+def add_cross_section(ctx: dict, specs: list, data: dict, fx: dict) -> None:
+    """Piyasa genişliği ve göreli sıra için her piyasadaki varlıkların son momentumları (analysis/extras.py).
+    Eğitimdeki evrenle aynı kalsın diye kullanıcının izleme listesine eklediği varlıklar dahil edilmez."""
+    for k, h in HORIZONS.items():
+        for m in mk.MARKETS:
+            short, long_ = [], []
+            for spec in specs:
+                sym = spec["symbol"]
+                if spec.get("user") or mk.market_of(sym) != m:
+                    continue
+                df = data[k].get(sym)
+                if df is None or len(df) < 30:
+                    continue
+                if model.needs_usd(sym):
+                    df = model.to_usd(df, fx.get(k))
+                    if df is None or len(df) < 30:
+                        continue
+                a, b = model.last_moms(df, h["interval"])
+                short.append(a)
+                long_.append(b)
+            ctx[k].setdefault(m, {}).update(extras.live_cross(short, long_))
+
+
 # ---------------------------------------------------------------- ana akış
 def all_assets(watch: list) -> list[dict]:
     seen, out = set(), []
@@ -539,6 +563,7 @@ def main() -> int:
     # Piyasa bağlamı (öncü momentumu, son şok, kur): her piyasanın modeli kendi bağlamıyla tahmin eder
     ctx = {k: {m: mk.last_values(mk.context_frame(m, h["interval"], data[k], model.LOOKS[h["interval"]], model.to_usd))
                for m in mk.MARKETS} for k, h in HORIZONS.items()}
+    add_cross_section(ctx, specs, data, fx)
     (DATA / "assets").mkdir(parents=True, exist_ok=True)
     for spec in specs:
         sym = spec["symbol"]
