@@ -251,13 +251,24 @@
     f.score = sc.map((v) => (isNum(v) ? v / 100 : NaN));
     return featureNames(interval).map((name) => f[name]);
   }
+  // Model grubu = piyasa (analysis/markets.py market_of ile aynı): her piyasa kendi formülüyle eğitilir
   function groupOf(symbol) {
     const s = String(symbol).toUpperCase();
     if (/-USD$|USDT$/.test(s)) return "crypto";
     if (/=X$/.test(s)) return "fx";
     if (/=F$/.test(s)) return "commodity";
-    if (s.startsWith("^") || s === "XU100.IS") return "index";
-    return "stock";
+    if (/\.IS$/.test(s)) return "bist";
+    return "us";
+  }
+  // Piyasa bağlamı (öncü momentumu, son şok, kur...) model.json "context" alanından; analysis/model.py context_row ile aynı
+  const CTX_NAMES = { crypto: ["lead"], us: ["lead"], bist: ["lead", "try"], commodity: ["usd", "risk"], fx: ["usd", "risk"] };
+  function contextNames(market) {
+    const out = [];
+    for (const n of CTX_NAMES[market] || []) {
+      out.push(n + "_mom", n + "_mom_s");
+      if (n === "lead") out.push("lead_shock", "rel");
+    }
+    return out;
   }
   function modelProb(params, x) {
     let z = params.b, seen = 0;
@@ -308,7 +319,16 @@
     const usd = needsUsd(symbol);
     if (usd) { bars = toUsd(bars, fx); if (!bars || bars.close.length < 30) return null; }
     const cols = modelFeatures(bars, hm.interval), last = bars.close.length - 1;
-    const out = modelDecide(hm, g, modelProb(grp.params, cols.map((col) => col[last])));
+    const row = {};
+    featureNames(hm.interval).forEach((n, i) => { row[n] = cols[i][last]; });
+    if (hm.groups[g] && grp.market) {
+      const ctx = (MODEL.context && MODEL.context[horizon] && MODEL.context[horizon][g]) || {};
+      for (const n of contextNames(g)) if (n !== "rel") row[n] = isNum(ctx[n]) ? ctx[n] : NaN;
+      const own = row["mom_" + LOOKS[hm.interval][2]];
+      row.rel = isNum(own) && !Number.isNaN(own) && isNum(row.lead_mom) && !Number.isNaN(row.lead_mom) ? own - row.lead_mom : NaN;
+    }
+    const names = grp.feats || featureNames(hm.interval);
+    const out = modelDecide(hm, g, modelProb(grp.params, names.map((n) => (n in row ? row[n] : NaN))));
     if (usd) out.usd = true;
     return out;
   }
