@@ -9,7 +9,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-PUBLIC = "https://uennis35.github.io/piyasa-analiz/data/news_daily.json"
+PUBLIC = "https://worthvvhile.com/data/news_daily.json"
 UA = "piyasa-analiz/1.0 (+https://github.com/uennis35/piyasa-analiz)"
 
 
