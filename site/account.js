@@ -506,7 +506,7 @@ function pfxAddPanel() {
     if (!(q > 0)) { msg.textContent = t("pfx_bad_qty"); msg.className = "acc-msg err"; return; }
     let c = parseFloat(String(ic.value).replace(",", "."));
     if (!(c > 0)) c = curPrice(a.symbol) || 0;
-    const old = pfItem(a.symbol), list = getPf().filter((y) => y.s !== a.symbol);
+    const old = pfItem(a.symbol), list = getPf().filter((y) => y.s !== a.symbol || y.w);
     list.push({ s: a.symbol, n: a.name, g: a.group, q, c, d: old ? old.d : pfToday() });
     setPf(list); toast(t("pf_saved")); renderPortfolio();
   };
@@ -525,8 +525,8 @@ function pfxSlices() {
   }).filter((x) => x.val != null && x.val > 0);
   rows.sort((a, b) => b.val - a.val);
   const total = rows.reduce((s, x) => s + x.val, 0);
-  const slices = rows.map((x) => ({ key: x.r.it.s, name: String(x.r.it.n || x.r.it.s).replace(/[\s,.;:-]+$/, ""), val: x.val, est: x.est }));
-  pfxColorize(slices, getPf().map((x) => x.s));
+  const slices = rows.map((x) => ({ key: pfKey(x.r.it), name: String(x.r.it.n || x.r.it.s).replace(/[\s,.;:-]+$/, ""), val: x.val, est: x.est }));
+  pfxColorize(slices, getPf().map(pfKey));
   return { slices, total, T };
 }
 // Renk varlığa bağlı kalsın (sıralama değişince boyası değişmesin): portföydeki ekleniş sırasına göre
@@ -585,12 +585,12 @@ function pfxWarnings() {
   const { slices, total, T } = pfxSlices();
   const out = [];
   if (!(total > 0)) return out;
-  const shareOf = (sym) => { const s = slices.find((x) => x.key === sym); return s ? s.val / total : 0; };
+  const shareOf = (it) => { const s = slices.find((x) => x.key === pfKey(it)); return s ? s.val / total : 0; };
   // tek varlığa yoğunlaşma
   slices.filter((s) => s.val / total > 0.4).forEach((s) => out.push(["warn", t("pfx_w_conc", { name: s.name, p: nf(100 * s.val / total, 0) })]));
   // tek piyasaya yoğunlaşma
   const byMkt = {};
-  T.rows.forEach((r) => { const sec = (pfSummary(r.it.s) || {}).section || r.it.g; const sh = shareOf(r.it.s); if (sec && sh) byMkt[sec] = (byMkt[sec] || 0) + sh; });
+  T.rows.forEach((r) => { const sec = (pfSummary(r.it.s) || {}).section || r.it.g; const sh = shareOf(r.it); if (sec && sh) byMkt[sec] = (byMkt[sec] || 0) + sh; });
   Object.entries(byMkt).forEach(([m, sh]) => { if (sh > 0.7 && T.rows.length > 1) out.push(["warn", t("pfx_w_market", { p: nf(100 * sh, 0), m: t("sec_" + m) })]); });
   // modelin sinyali pozisyonun tersi, büyük zarar / kazanç
   T.rows.forEach((r) => {
@@ -619,11 +619,13 @@ function pfxNotesPanel() {
     b.onclick = async () => {
       b.disabled = true; out.replaceChildren(el("p", "muted", t("pfx_ai_wait")));
       const { slices, total, T } = pfxSlices();
-      const items = T.rows.map((r) => {
-        const sm = pfSummary(r.it.s) || {}, s = slices.find((x) => x.key === r.it.s), h = sm.h || {};
+      const items = await Promise.all(T.rows.map(async (r) => {
+        const sm = pfSummary(r.it.s) || {}, s = slices.find((x) => x.key === pfKey(r.it)), h = sm.h || {};
+        const a = typeof pfnAsset === "function" ? await pfnAsset(r.it.s) : null;
+        const tn = typeof pfnTechNews === "function" ? pfnTechNews(a, sm) : {};
         return { name: r.it.n, symbol: r.it.s, market: sm.section || r.it.g, weight: s && total ? 100 * s.val / total : null, pl: r.plp, chg: sm.change_pct, signal: sm.signal || "unknown",
-          h1: (h.kisa || {}).s || "-", h2: (h.orta || {}).s || "-", h3: (h.uzun || {}).s || "-" };
-      });
+          h1: (h.kisa || {}).s || "-", h2: (h.orta || {}).s || "-", h3: (h.uzun || {}).s || "-", tech: tn.tech, news: tn.news };
+      }));
       try {
         const res = await accCall("POST", "/api/ai/portfolio", { items, lang: I18N.lang });
         const ul = el("div", "pfx-ai-text");
