@@ -854,3 +854,7 @@
 {"d": "2026-12-08", "t": "2026-12-08T02:26+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.663, "px": 31.64}
 {"d": "2026-12-08", "t": "2026-12-08T02:26+00:00", "s": "ZOREN.IS", "n": "Zorlu Enerji Elektrik Üretim", "g": "stock", "h": "orta", "sig": "long", "p": 0.6054, "px": 1.21}
 {"d": "2026-12-08", "t": "2026-12-08T02:26+00:00", "s": "ZOREN.IS", "n": "Zorlu Enerji Elektrik Üretim", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6296, "px": 1.21}
+{"d": "2026-12-08", "t": "2026-12-08T02:59+00:00", "s": "CIMSA.IS", "n": "Çimsa Çimento", "g": "stock", "h": "orta", "sig": "long", "p": 0.5804, "px": 38.52}
+{"d": "2026-12-08", "t": "2026-12-08T02:59+00:00", "s": "ECZYT.IS", "n": "Eczacıbaşı Yatırım Holding Ortaklığı", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5833, "px": 138.0}
+{"d": "2026-12-08", "t": "2026-12-08T02:59+00:00", "s": "GARAN.IS", "n": "Garanti BBVA", "g": "stock", "h": "orta", "sig": "long", "p": 0.5822, "px": 139.5}
+{"d": "2026-12-08", "t": "2026-12-08T02:59+00:00", "s": "TURSG.IS", "n": "Türkiye Sigorta", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5862, "px": 2.71}
