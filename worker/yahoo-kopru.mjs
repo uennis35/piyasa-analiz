@@ -7,7 +7,7 @@
 //
 // Yayınlamak: Cloudflare → Workers & Pages → Create → Hello World → bu kodu yapıştır → Deploy.
 
-const ALLOWED_ORIGINS = ["https://uennis35.github.io"];
+const ALLOWED_ORIGINS = ["https://worthvvhile.com", "https://www.worthvvhile.com", "https://uennis35.github.io"];
 // run.py / config.py ile aynı periyotlar, Python ve tarayıcı aynı veriyi görsün diye.
 const RANGES = { "1h": "3mo", "1d": "2y", "1wk": "10y" };
 const CACHE_SECONDS = { "1h": 120, "1d": 600, "1wk": 3600 };
