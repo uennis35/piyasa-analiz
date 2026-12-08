@@ -7,6 +7,7 @@ eğitilir ve her piyasanın kendi "bağlam" özellikleri vardır (research/study
   lead_*   piyasanın öncüsünün (endeks/BTC) momentumu ve son şokun yönü
   rel      varlığın öncüye göre göreli gücü
   try_*    (BIST) dolar/TL momentumu
+  glob_*   (BIST) S&P 500 momentumu (tarih çalışması: ABD'nin günlük hareketi ertesi gün BIST'e güçlü geçiyor)
   usd_*    (emtia, döviz) doların genel gücü (EUR/USD'nin tersi)
   risk_*   (emtia, döviz) risk iştahı (S&P 500 momentumu)
 
@@ -38,7 +39,7 @@ def market_of(symbol: str) -> str:
 CONTEXT = {
     "crypto": [("lead", "BTC-USD", 1)],
     "us": [("lead", "^GSPC", 1)],
-    "bist": [("lead", "XU100.IS", 1), ("try", "TRY=X", 1)],
+    "bist": [("lead", "XU100.IS", 1), ("try", "TRY=X", 1), ("glob", "^GSPC", 1)],  # ABD dünkü hareketi BIST'i ertesi gün sürükler
     "commodity": [("usd", "EURUSD=X", -1), ("risk", "^GSPC", 1)],
     "fx": [("usd", "EURUSD=X", -1), ("risk", "^GSPC", 1)],
 }
@@ -56,6 +57,8 @@ def context_names(market: str) -> list[str]:
         out += [f"{name}_mom", f"{name}_mom_s"]
         if name == "lead":
             out += ["lead_shock", "rel"]
+        if name == "glob":
+            out += ["glob_r1"]
     return out
 
 
@@ -104,6 +107,8 @@ def context_frame(market: str, interval: str, prices: dict, looks: tuple, to_usd
         cols[f"{name}_mom_s"] = sign * _mom(c, k_short)
         if name == "lead":
             cols["lead_shock"] = _shock_decay(c, k_short)
+        if name == "glob":  # son mumun hareketi (ertesi gün geçişi)
+            cols["glob_r1"] = sign * _mom(c, 1)
     if not cols:
         return None
     f = pd.DataFrame(cols).sort_index()
