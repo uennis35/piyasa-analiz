@@ -11,7 +11,7 @@ const TOOLS_TXT = {
     scr_sort_strength: "Signal strength", scr_sort_change: "24h change", scr_sort_score: "Score", scr_sort_name: "Name",
     scr_col_asset: "Asset", scr_col_signal: "Signal", scr_col_strength: "Strength", scr_col_change: "24h",
     scr_count: "{n} assets", scr_empty: "No asset matches these filters.",
-    cmp_title: "Compare", cmp_pick: "Compare with…", cmp_none: "Pick another asset to see both on one chart.",
+    cmp_title: "Compare", cmp_pick: "Search any asset to compare…", cmp_none: "Pick another asset to see both on one chart.",
     cmp_note: "Both lines start at 0% on the first day of the range, so you can compare performance regardless of price.",
     cmp_fail: "Couldn't load data for this asset.", cmp_all: "All",
     cal_desc: "Dates that often move markets: interest-rate decisions and key US data. Times are shown in your time zone.",
@@ -30,7 +30,7 @@ const TOOLS_TXT = {
     scr_sort_strength: "Sinyal gücü", scr_sort_change: "24s değişim", scr_sort_score: "Skor", scr_sort_name: "Ad",
     scr_col_asset: "Varlık", scr_col_signal: "Sinyal", scr_col_strength: "Güç", scr_col_change: "24s",
     scr_count: "{n} varlık", scr_empty: "Bu filtrelere uyan varlık yok.",
-    cmp_title: "Karşılaştır", cmp_pick: "Şununla karşılaştır…", cmp_none: "İkisini aynı grafikte görmek için başka bir varlık seç.",
+    cmp_title: "Karşılaştır", cmp_pick: "Karşılaştırmak için herhangi bir varlık ara…", cmp_none: "İkisini aynı grafikte görmek için başka bir varlık seç.",
     cmp_note: "İki çizgi de seçilen aralığın ilk günü %0'dan başlar; böylece fiyatları farklı olsa da performansları karşılaştırılabilir.",
     cmp_fail: "Bu varlığın verisi yüklenemedi.", cmp_all: "Tümü",
     cal_desc: "Piyasaları sık sık oynatan tarihler: faiz kararları ve önemli ABD verileri. Saatler senin saat diliminde gösteriliyor.",
@@ -49,7 +49,7 @@ const TOOLS_TXT = {
     scr_sort_strength: "Fuerza de la señal", scr_sort_change: "Cambio 24h", scr_sort_score: "Puntuación", scr_sort_name: "Nombre",
     scr_col_asset: "Activo", scr_col_signal: "Señal", scr_col_strength: "Fuerza", scr_col_change: "24h",
     scr_count: "{n} activos", scr_empty: "Ningún activo coincide con estos filtros.",
-    cmp_title: "Comparar", cmp_pick: "Comparar con…", cmp_none: "Elige otro activo para ver ambos en un gráfico.",
+    cmp_title: "Comparar", cmp_pick: "Busca cualquier activo para comparar…", cmp_none: "Elige otro activo para ver ambos en un gráfico.",
     cmp_note: "Ambas líneas empiezan en 0% el primer día del rango, para comparar el rendimiento sin importar el precio.",
     cmp_fail: "No se pudieron cargar los datos de este activo.", cmp_all: "Todo",
     cal_desc: "Fechas que suelen mover los mercados: decisiones de tipos y datos clave de EE. UU. Las horas se muestran en tu zona horaria.",
@@ -68,7 +68,7 @@ const TOOLS_TXT = {
     scr_sort_strength: "Signalstärke", scr_sort_change: "24-Std.-Änderung", scr_sort_score: "Score", scr_sort_name: "Name",
     scr_col_asset: "Wert", scr_col_signal: "Signal", scr_col_strength: "Stärke", scr_col_change: "24 Std.",
     scr_count: "{n} Werte", scr_empty: "Kein Wert passt zu diesen Filtern.",
-    cmp_title: "Vergleichen", cmp_pick: "Vergleichen mit…", cmp_none: "Wähle einen weiteren Wert, um beide in einem Diagramm zu sehen.",
+    cmp_title: "Vergleichen", cmp_pick: "Beliebigen Wert zum Vergleich suchen…", cmp_none: "Wähle einen weiteren Wert, um beide in einem Diagramm zu sehen.",
     cmp_note: "Beide Linien starten am ersten Tag des Zeitraums bei 0 %, damit sich die Entwicklung unabhängig vom Preis vergleichen lässt.",
     cmp_fail: "Daten für diesen Wert konnten nicht geladen werden.", cmp_all: "Alles",
     cal_desc: "Termine, die oft die Märkte bewegen: Zinsentscheide und wichtige US-Daten. Uhrzeiten in deiner Zeitzone.",
@@ -87,7 +87,7 @@ const TOOLS_TXT = {
     scr_sort_strength: "Force du signal", scr_sort_change: "Variation 24 h", scr_sort_score: "Score", scr_sort_name: "Nom",
     scr_col_asset: "Actif", scr_col_signal: "Signal", scr_col_strength: "Force", scr_col_change: "24 h",
     scr_count: "{n} actifs", scr_empty: "Aucun actif ne correspond à ces filtres.",
-    cmp_title: "Comparer", cmp_pick: "Comparer avec…", cmp_none: "Choisissez un autre actif pour voir les deux sur un même graphique.",
+    cmp_title: "Comparer", cmp_pick: "Rechercher un actif à comparer…", cmp_none: "Choisissez un autre actif pour voir les deux sur un même graphique.",
     cmp_note: "Les deux courbes partent de 0 % le premier jour de la période, pour comparer la performance quel que soit le prix.",
     cmp_fail: "Impossible de charger les données de cet actif.", cmp_all: "Tout",
     cal_desc: "Les dates qui font souvent bouger les marchés : décisions de taux et données américaines clés. Heures affichées dans votre fuseau horaire.",
@@ -106,7 +106,7 @@ const TOOLS_TXT = {
     scr_sort_strength: "Forza del segnale", scr_sort_change: "Variazione 24h", scr_sort_score: "Punteggio", scr_sort_name: "Nome",
     scr_col_asset: "Asset", scr_col_signal: "Segnale", scr_col_strength: "Forza", scr_col_change: "24h",
     scr_count: "{n} asset", scr_empty: "Nessun asset corrisponde a questi filtri.",
-    cmp_title: "Confronta", cmp_pick: "Confronta con…", cmp_none: "Scegli un altro asset per vederli entrambi in un grafico.",
+    cmp_title: "Confronta", cmp_pick: "Cerca un asset da confrontare…", cmp_none: "Scegli un altro asset per vederli entrambi in un grafico.",
     cmp_note: "Entrambe le linee partono da 0% il primo giorno dell'intervallo, così puoi confrontare il rendimento a prescindere dal prezzo.",
     cmp_fail: "Impossibile caricare i dati di questo asset.", cmp_all: "Tutto",
     cal_desc: "Date che spesso muovono i mercati: decisioni sui tassi e dati chiave USA. Orari mostrati nel tuo fuso orario.",
@@ -125,7 +125,7 @@ const TOOLS_TXT = {
     scr_sort_strength: "信号强度", scr_sort_change: "24小时涨跌", scr_sort_score: "评分", scr_sort_name: "名称",
     scr_col_asset: "资产", scr_col_signal: "信号", scr_col_strength: "强度", scr_col_change: "24小时",
     scr_count: "{n} 个资产", scr_empty: "没有符合筛选条件的资产。",
-    cmp_title: "对比", cmp_pick: "与…对比", cmp_none: "选择另一个资产，在同一图表中查看两者。",
+    cmp_title: "对比", cmp_pick: "搜索任意资产进行对比…", cmp_none: "选择另一个资产，在同一图表中查看两者。",
     cmp_note: "两条线都从区间第一天的 0% 开始，因此无论价格高低都能比较表现。",
     cmp_fail: "无法加载该资产的数据。", cmp_all: "全部",
     cal_desc: "经常引发市场波动的日期：利率决议和美国重要数据。时间按你的时区显示。",
@@ -220,43 +220,104 @@ function renderScreener() {
 const CMP_CACHE = {};
 const CMP = { with: null, range: store.get("cmpr") || "3m" };
 const CMP_RANGES = { "1m": 31, "3m": 92, "6m": 183, all: 1e9 };
-async function cmpChart(file) {
-  if (CMP_CACHE[file]) return CMP_CACHE[file];
-  const r = await fetch("data/assets/" + encodeURIComponent(file) + ".json");
-  if (!r.ok) throw new Error(r.status);
-  const d = await r.json();
-  return (CMP_CACHE[file] = { name: d.name, symbol: d.symbol, dates: d.chart.dates, close: d.chart.close });
+// Karşılaştırılacak varlığın günlük kapanışları: takip edilen varlıklar yayındaki dosyadan, diğerleri (tüm BIST
+// payları, ABD hisseleri, kripto...) canlı veriden (Binance / köprü), son 1 yıl günlük.
+async function cmpChart(it) {
+  const key = it.file || it.s;
+  if (CMP_CACHE[key]) return CMP_CACHE[key];
+  let out;
+  if (it.file) {
+    const r = await fetch("data/assets/" + encodeURIComponent(it.file) + ".json");
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    out = { name: d.name, symbol: d.symbol, dates: d.chart.dates, close: d.chart.close };
+  } else {
+    const b = await Analiz.ohlc(it.s, "1y");
+    out = { name: it.n || it.s, symbol: it.s, dates: b.t.map((x) => new Date(x).toISOString().slice(0, 10)), close: b.c };
+  }
+  return (CMP_CACHE[key] = out);
+}
+// Rehberdeki bir öğe -> karşılaştırma hedefi (takip ediliyorsa yayındaki dosyası)
+function cmpTarget(it) {
+  const k = typeof knownSummary === "function" ? knownSummary(it.s) : null;
+  return { s: it.s, n: String((k && k.name) || it.n || it.s).replace(/[\s,.;:-]+$/, ""), file: k && k.file };
 }
 function comparePanel(a) {
-  if (!a || !a.chart || !a.chart.dates || !LATEST) return "";
-  const others = allSummaries().filter((x) => x.symbol !== a.symbol);
-  if (!others.length) return "";
+  if (!a || !a.chart || !a.chart.dates) return "";
   const p = el("section", "panel cmp-panel");
   const head = el("div", "panel-head"); head.append(el("h2", "", t("cmp_title")));
   const ctr = el("div", "cmp-ctr");
-  const sel = el("select"); sel.setAttribute("aria-label", t("cmp_pick"));
-  const o0 = el("option", "", t("cmp_pick")); o0.value = ""; sel.append(o0);
-  for (const sec of ["crypto", "us", "bist", "commodities", "fx"]) {
-    const g = el("optgroup"); g.label = t("sec_" + sec);
-    others.filter((x) => x._sec === sec).forEach((x) => { const o = el("option", "", x.name); o.value = x.file; if (CMP.with === x.file) o.selected = true; g.append(o); });
-    if (g.children.length) sel.append(g);
+  // Arama çubuğu: sitenin ana aramasıyla aynı rehber ve eşleştirme (her varlıkla karşılaştırılabilir)
+  const sw = el("div", "cmp-search");
+  const ic = el("span", "cmp-ic"); ic.setAttribute("aria-hidden", "true");
+  ic.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  const inp = el("input"); inp.type = "search"; inp.autocomplete = "off"; inp.placeholder = t("cmp_pick"); inp.setAttribute("aria-label", t("cmp_pick"));
+  inp.setAttribute("role", "combobox"); inp.setAttribute("aria-expanded", "false");
+  const ul = el("ul", "suggest cmp-sug"); ul.setAttribute("role", "listbox"); ul.hidden = true;
+  const chip = el("span", "cmp-chip"); chip.hidden = true;
+  sw.append(ic, inp, chip, ul);
+  let list = [], idx = -1;
+  const close = () => { ul.hidden = true; ul.replaceChildren(); inp.setAttribute("aria-expanded", "false"); list = []; idx = -1; };
+  const pick = (it) => { CMP.with = cmpTarget(it); inp.value = ""; close(); showChip(); draw(); };
+  function showChip() {
+    chip.replaceChildren();
+    if (!CMP.with) { chip.hidden = true; inp.hidden = false; return; }
+    const x = el("button", "cmp-x", "×"); x.type = "button"; x.setAttribute("aria-label", "×");
+    x.onclick = () => { CMP.with = null; showChip(); draw(); inp.focus(); };
+    chip.append(el("i"), el("span", "nm", CMP.with.n), el("small", "muted", CMP.with.s.replace(/-USD$/, "")), x);
+    chip.hidden = false; inp.hidden = true;
   }
+  chip.onclick = (e) => { if (e.target.closest(".cmp-x")) return; inp.hidden = false; chip.hidden = true; inp.focus(); };
+  function render() {
+    const q = inp.value.trim();
+    // Boşken: aynı piyasadan ve diğer piyasalardan öne çıkanlar
+    const all = allSummaries(), mine = (all.find((x) => x.symbol === a.symbol) || {})._sec;
+    const res = q ? suggest(q, 8).map((x) => x[1])
+      : all.filter((x) => x.symbol !== a.symbol).sort((x, y) => (x._sec === mine ? 0 : 1) - (y._sec === mine ? 0 : 1)).slice(0, 8)
+        .map((x) => ({ s: x.symbol, n: x.name, k: "" }));
+    list = res.filter((it) => it.s !== a.symbol);
+    ul.replaceChildren();
+    if (!list.length) { if (q) { ul.append(el("li", "muted", t("search_none", { q }))); ul.hidden = false; } else close(); return; }
+    list.forEach((it, i) => {
+      const li = el("li", i === idx ? "on" : ""); li.setAttribute("role", "option");
+      const k = (typeof KIND_LABEL !== "undefined" && KIND_LABEL[it.k]) || "";
+      li.append(el("span", "nm", it.n), el("span", "muted", it.s + (k ? " · " + (k.startsWith("g_") ? t(k) : k) : "")));
+      li.addEventListener("mousedown", (e) => { e.preventDefault(); pick(it); });
+      ul.append(li);
+    });
+    ul.hidden = false; inp.setAttribute("aria-expanded", "true");
+  }
+  inp.addEventListener("focus", () => { render(); loadDir().then(() => { if (document.activeElement === inp) render(); }); });
+  inp.addEventListener("input", () => { idx = -1; render(); });
+  inp.addEventListener("blur", () => setTimeout(() => { close(); if (CMP.with) showChip(); }, 150));
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { close(); return; }
+    if (!list.length) return;
+    if (e.key === "ArrowDown") { idx = (idx + 1) % list.length; render(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { idx = (idx - 1 + list.length) % list.length; render(); e.preventDefault(); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(list[Math.max(0, idx)]); }
+  });
+  if (CMP.with && CMP.with.s === a.symbol) CMP.with = null;
+  showChip();
   const seg = el("div", "seg");
   Object.keys(CMP_RANGES).forEach((k) => {
     const b = el("button", "", k === "all" ? t("cmp_all") : k.toUpperCase()); b.type = "button"; b.setAttribute("aria-pressed", CMP.range === k);
     b.onclick = () => { CMP.range = k; store.set("cmpr", k); seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); draw(); };
     seg.append(b);
   });
-  ctr.append(sel, seg);
+  ctr.append(sw, seg);
   const box = el("div", "cmp-box"), legend = el("div", "legend cmp-legend");
   p.append(head, ctr, box, legend, el("p", "muted cmp-note", t("cmp_note")));
-  sel.onchange = () => { CMP.with = sel.value || null; draw(); };
   const mine = { name: a.name, symbol: a.symbol, dates: a.chart.dates, close: a.chart.close };
   async function draw() {
     legend.replaceChildren();
     if (!CMP.with) { box.replaceChildren(el("p", "muted", t("cmp_none"))); return; }
+    const want = CMP.with;
     let other;
-    try { other = await cmpChart(CMP.with); } catch (e) { box.replaceChildren(el("p", "muted", t("cmp_fail"))); return; }
+    box.classList.add("loading");
+    try { other = await cmpChart(want); } catch (e) { box.classList.remove("loading"); box.replaceChildren(el("p", "muted", t("cmp_fail"))); return; }
+    box.classList.remove("loading");
+    if (CMP.with !== want) return;  // bu arada başka varlık seçildi
     // Ortak günler; aralığın ilk ortak günü %0 kabul edilir
     const om = new Map(other.dates.map((d, i) => [d, other.close[i]]));
     const last = mine.dates[mine.dates.length - 1], from = Date.parse(last) - CMP_RANGES[CMP.range] * 864e5;
