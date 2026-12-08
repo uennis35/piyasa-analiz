@@ -201,12 +201,14 @@ function starButton(a) {
     document.querySelectorAll(".star").forEach((s) => { if (s.dataset.wkey === key && s._paint) s._paint(); });
     const panel = $("mywatch");
     if (panel) panel.replaceWith(myWatchPanel());
+    sideWatch();
   };
   paint();
   return b;
 }
 function myWatchPanel() {
   const w = getWatch();
+  setTimeout(sideWatch, 0);
   const p = el("section", "panel"), head = el("div", "panel-head");
   p.id = "mywatch";
   head.append(el("h2", "", t("sec_mywatch")));
@@ -288,10 +290,11 @@ function menuText() {
   $("drawerTitle").textContent = t("menu_title");
   $("drawerClose").setAttribute("aria-label", t("menu_close"));
   list.replaceChildren();
-  // Ana sayfa dışındayken en üstte ana sayfaya dönüş
-  if ((location.hash || "#/") !== "#/") {
+  // Ana sayfa en üstte (geniş ekranda menü kalıcı kenar çubuğu olduğu için her zaman görünür)
+  {
     const lh = el("li", "home"), ah = el("a", "", t("nav_home"));
     ah.href = "#/"; ah.onclick = () => setMenu(false);
+    if ((location.hash || "#/") === "#/") ah.setAttribute("aria-current", "page");
     lh.append(ah); list.append(lh);
   }
   for (const sec of ["crypto", "us", "bist", "commodities", "fx"]) {
@@ -313,6 +316,25 @@ function menuText() {
     ax.href = h; ax.onclick = () => setMenu(false);
     if (location.hash === h) ax.setAttribute("aria-current", "page");
     lx.append(ax); list.append(lx);
+  }
+  sideWatch();
+}
+// Kenar çubuğundaki izleme listesi (geniş ekranda menünün altında; dar ekranda çekmecede)
+function sideWatch() {
+  const d = $("drawer");
+  if (!d) return;
+  let box = $("sideWatch");
+  if (!box) { box = el("div", "side-watch"); box.id = "sideWatch"; d.append(box); }
+  const w = getWatch();
+  box.replaceChildren(el("h3", "", t("sec_mywatch")));
+  if (!w.length) { box.append(el("p", "muted", t("watch_empty_short"))); return; }
+  for (const it of w.slice(0, 12)) {
+    const k = knownSummary(it.s), a = el("a");
+    a.href = k && k.file ? "#/a/" + k.file : "#/s/" + encodeURIComponent(it.s);
+    a.onclick = () => setMenu(false);
+    a.append(el("span", "nm", String(it.n || it.s).replace(/[\s,.;:-]+$/, "")));
+    if (k && k.change_pct != null) { const c = chgSpan(k.change_pct); c.classList.add("num"); a.append(c); }
+    box.append(a);
   }
 }
 function setMenu(open) {
