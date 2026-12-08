@@ -38,13 +38,13 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e1420; --surface: #151c2b; --line: #222b3d; --grid: #1b2333;
-  --text: #e2e8f0; --text-2: #b4bfce; --text-3: #8a97aa;
+  --bg: #000000; --surface: #0b0b0c; --line: #1f1f22; --grid: #151517;
+  --text: #ececec; --text-2: #b8b8bc; --text-3: #8a8a90;
   --s1: #5b8cff; --s2: #d95926; --s3: #199e70; --s4: #a17ae8; --s5: #d9a21b;
   --pf1: #3987e5; --pf2: #d95926; --pf3: #199e70; --pf4: #a17ae8; --pf5: #c99416; --pf6: #e2588f; --pf7: #22a0b5; --pf8: #b06c3b;
-  --up: #4ade80; --down: #f87171; --flat: #8a97aa;
-  --up-bg: #13301f; --down-bg: #3a1c1c; --flat-bg: #1e2638;
-  --bar: 14, 20, 32; --accent-ink: #0b1020;
+  --up: #4ade80; --down: #f87171; --flat: #8a8a90;
+  --up-bg: #0c2416; --down-bg: #2c1010; --flat-bg: #161618;
+  --bar: 0, 0, 0; --accent-ink: #000000;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Manrope, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
@@ -69,21 +69,23 @@ h3 { font-size: 14px; margin: 0 0 6px; color: var(--text-2); font-weight: 600; }
   padding: 12px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-right)) 28px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-left));
   margin-bottom: -16px; background: linear-gradient(to bottom, rgb(var(--bar)) 0%, rgba(var(--bar), .94) 48%, rgba(var(--bar), 0) 100%); pointer-events: none; }
 .logobar > * { pointer-events: auto; }
-/* Logonun arkasında sağa doğru akan, uçları birleşik WORTHVVHILE şeridi (yalnız sayfanın en üstündeyken).
-   Harflerin üst yarısı sayfanın üst kenarında kesilir: yazı, sayfanın tepesinden sarkan bir şerit gibi durur. */
-.lb-band { position: absolute; left: 0; right: 0; top: 0; height: 50px; overflow: hidden; z-index: 0; pointer-events: none !important;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
-  opacity: 1; transition: opacity .35s ease; }
-.logobar.scrolled .lb-band { opacity: 0; }
-.lb-track { display: flex; width: max-content; align-items: flex-start; animation: lbflow 240s linear infinite; will-change: transform; }
-.lb-track span { font: 800 120px/1 "Manrope", system-ui, sans-serif; letter-spacing: -0.055em; white-space: nowrap; padding-right: .16em;
-  margin-top: var(--lb-cut, -0.52em); opacity: .2; user-select: none; }
-.lb-track b { font-weight: inherit; }
-.lb-track b.g { color: var(--up); } .lb-track b.r { color: var(--down); }
-@keyframes lbflow { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+/* Logo bölgesinde yavaşça aşağı süzülen duman: bulanık, yarı saydam bulutlar üstten doğup aşağı akarken genişleyip
+   kaybolur. Altındaki koyulaşma (logobar arka planı) kaydırınca içeriğin logonun altında yumuşakça silinmesini sağlar. */
+:root { --smoke: 92, 98, 110; --smoke-a: .16; }
+:root[data-theme="dark"] { --smoke: 210, 210, 216; --smoke-a: .085; }
+.lb-smoke { position: absolute; left: 0; right: 0; top: 0; height: 150px; overflow: hidden; z-index: 0; pointer-events: none !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.lb-smoke i { position: absolute; top: -70px; width: var(--w, 260px); height: calc(var(--w, 260px) * .5); border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--smoke), var(--smoke-a)) 0%, rgba(var(--smoke), calc(var(--smoke-a) * .5)) 38%, rgba(var(--smoke), 0) 70%);
+  filter: blur(12px); opacity: 0; will-change: transform, opacity; animation: lbsmoke var(--d, 16s) linear var(--dl, 0s) infinite; }
+@keyframes lbsmoke {
+  0% { transform: translate3d(0, 0, 0) scale(.7, .6); opacity: 0; }
+  18% { opacity: 1; }
+  60% { opacity: .85; }
+  100% { transform: translate3d(var(--dx, 0px), 175px, 0) scale(1.6, 1.3); opacity: 0; }
+}
 .logobar > .lb-side, .logobar > .lb-logo { position: relative; z-index: 1; }
-@media (max-width: 520px) { .lb-band { height: 34px; } .lb-track span { font-size: 80px; } }
-@media (prefers-reduced-motion: reduce) { .lb-track { animation: none; transform: translateX(-25%); } }
+@media (prefers-reduced-motion: reduce) { .lb-smoke i { animation: none; opacity: .6; transform: translateY(40px); } }
 
 .lb-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lb-logo { margin: 0; display: flex; justify-content: center; }
@@ -228,6 +230,12 @@ select, .btn { font: inherit; font-size: 13px; color: var(--text); background: v
 .sig { white-space: nowrap; font-weight: 600; }
 .sig i { font-style: normal; margin-right: 4px; }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+/* Yeşil/kırmızı yazılarda çok hafif neon parlaması (koyu temada biraz daha belirgin) */
+:root { --neon: 0 0 3px; --neon-a: 22%; }
+:root[data-theme="dark"] { --neon: 0 0 6px; --neon-a: 45%; }
+:is(.up, .down, .pill.long, .pill.short, .pill.lean_long, .pill.lean_short, .bigsig.long, .bigsig.short, .live-done, .acc-msg.err, .acc-msg.ok,
+  .pfm-side.long, .pfm-side.short, .pfn-col.pro .pfn-col-h, .pfn-col.con .pfn-col-h) {
+  text-shadow: var(--neon) color-mix(in srgb, currentColor var(--neon-a), transparent); }
 .pill { display: inline-block; font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .pill.long { color: var(--up); background: var(--up-bg); } .pill.short { color: var(--down); background: var(--down-bg); } .pill.wait { color: var(--text-2); background: var(--flat-bg); }
 /* Eğilim: onaylı sinyal değil, yön ipucu (açık zemin, kesikli kenar) */
@@ -770,7 +778,7 @@ footer .muted, footer a { color: var(--text-2); }
 /* ---------------------------------------------------------------- Clean Fintech görünümü + kenar menüsü */
 /* Kabarcık animasyonları (dalgalanma, büyüme, boşta salınım, cam düğme) aynen kalır; yalnızca durağan kenar ve parlaklık sadeleşir */
 :root { --bub-rim: #dfe2e8; --bub-gloss: none; --bub-sheen: none; --bub-in: inset 0 1px 0 rgba(255, 255, 255, .7); --bub-out: 0 1px 2px rgba(20, 23, 31, .05); --bub-hover: #2f5bea; }
-:root[data-theme="dark"] { --bub-rim: #263046; --bub-in: inset 0 1px 0 rgba(255, 255, 255, .04); --bub-out: 0 1px 3px rgba(0, 0, 0, .3); --bub-hover: #5b8cff; }
+:root[data-theme="dark"] { --bub-rim: #232326; --bub-in: inset 0 1px 0 rgba(255, 255, 255, .04); --bub-out: 0 1px 3px rgba(0, 0, 0, .3); --bub-hover: #5b8cff; }
 :is(.panel, #_b#_b) { border-radius: 16px; }
 :is(.card, #_b#_b) { --br: 14px; border-radius: 14px; }
 :is(.card:hover, .plist a:hover, .btn:hover, select:hover, .guidebtn:hover, .ch-chips .chip:hover, .drawer li a:hover, .suggest li:hover, .suggest li.on, details.fold > summary:hover, #_b#_b) { border-color: var(--bub-hover); box-shadow: var(--bub-in), 0 8px 22px rgba(20, 23, 31, .08); }
