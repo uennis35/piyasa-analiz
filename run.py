@@ -99,7 +99,7 @@ def overall_signal(horizons: dict) -> tuple[str, float | None]:
 
 
 def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backtest: bool = True,
-                weights: dict | None = None) -> dict:
+                weights: dict | None = None, fx: dict | None = None) -> dict:
     """frames: vade -> DataFrame (günlük zorunlu). Dönen sözlük varlık sayfasının tamamıdır.
     weights verilirse (model/weights.json) sinyal öğrenen modelden gelir; yoksa eski skor eşiği kullanılır."""
     daily = frames.get("orta")
@@ -123,7 +123,7 @@ def build_asset(asset: dict, frames: dict, news_scores: dict | None, with_backte
         a.update({"news": news, "combined": comb, "combined_label": label_for(comb), "signal": signal_for(comb),
                   "bars": len(df), "interval": h["interval"], "last_bar": df.index[-1].isoformat()})
         try:
-            m = model.apply(weights, key, asset["symbol"], df)
+            m = model.apply(weights, key, asset["symbol"], df, (fx or {}).get(key))
         except Exception:
             m = None
         if m:
@@ -500,11 +500,12 @@ def main() -> int:
     print("model:", weights["trained_at"] if weights else "yok (eski skor eşiği kullanılıyor)")
 
     assets, errors = [], []
+    fx = {k: data[k].get(model.FX_SYMBOL) for k in HORIZONS}  # BIST modeli USD fiyatla çalışır
     (DATA / "assets").mkdir(parents=True, exist_ok=True)
     for spec in specs:
         sym = spec["symbol"]
         try:
-            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores, weights=weights)
+            a = build_asset(spec, {k: data[k].get(sym) for k in HORIZONS}, news_scores, weights=weights, fx=fx)
         except Exception as e:  # bir sembol bozulursa diğerleri devam etsin
             errors.append(f"{sym}: {e}")
             print(f"HATA {sym}: {e}")
