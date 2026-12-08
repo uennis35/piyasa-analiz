@@ -155,7 +155,7 @@ function allSummaries() {
 
 // ---------------------------------------------------------------- sinyal tarayıcı
 const SCR = (() => { try { return { sig: "all", sec: "all", hz: "all", sort: "strength", ...JSON.parse(store.get("scr") || "{}") }; } catch (e) { return { sig: "all", sec: "all", hz: "all", sort: "strength" }; } })();
-function scrSignal(a, hz) { return hz === "all" ? a.signal : (a.h && a.h[hz] && a.h[hz].s) || "wait"; }
+function scrSignal(a, hz) { return hz === "all" ? a.view || a.signal : (a.h && a.h[hz] && (a.h[hz].v || a.h[hz].s)) || "wait"; }
 function scrStrength(a, hz) {
   if (hz === "all") return a.edge != null ? Math.abs(a.edge) : Math.abs(a.composite || 0);
   const h = a.h && a.h[hz]; return h ? Math.abs(h.c != null ? h.c : h.t || 0) : 0;
@@ -189,7 +189,7 @@ function renderScreener() {
   panel.append(count, wrap);
   v.append(bar, panel);
   function paint() {
-    let rows = allSummaries().filter((a) => (SCR.sec === "all" || a._sec === SCR.sec) && (SCR.sig === "all" || scrSignal(a, SCR.hz) === SCR.sig));
+    let rows = allSummaries().filter((a) => (SCR.sec === "all" || a._sec === SCR.sec) && (SCR.sig === "all" || scrSignal(a, SCR.hz).replace("lean_", "") === SCR.sig));
     const by = { strength: (a) => -scrStrength(a, SCR.hz), change: (a) => -(a.change_pct || 0), score: (a) => -(a.composite || 0), name: () => 0 };
     rows.sort((x, y) => (SCR.sort === "name" ? String(x.name).localeCompare(String(y.name), I18N.locale) : by[SCR.sort](x) - by[SCR.sort](y)));
     count.textContent = t("scr_count", { n: rows.length });
@@ -208,7 +208,7 @@ function renderScreener() {
       const st = el("td", "num", nf(scrStrength(a, SCR.hz), 1));
       const ch = el("td", "num"); ch.append(chgSpan(a.change_pct));
       tr.append(nm, sg, st, ch);
-      HZ.forEach((k) => { const td = el("td", "hz"); td.append(pill((a.h && a.h[k] && a.h[k].s) || "wait")); tr.append(td); });
+      HZ.forEach((k) => { const td = el("td", "hz"); td.append(pill((a.h && a.h[k] && (a.h[k].v || a.h[k].s)) || "wait")); tr.append(td); });
       tb.append(tr);
     });
     wrap.replaceChildren(tb);
