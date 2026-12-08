@@ -85,6 +85,11 @@ function newsTarget(sym, section) {
   if (/=F$/.test(sym)) return null;
   return "us";
 }
+// Birleşik skorda teknik ağırlık: piyasa ve vadeye göre (research/study.py), yoksa eski sabit değer
+function techW(st, sym, k) {
+  const m = st.tech_weight_market && st.tech_weight_market[Analiz.groupOf(sym)];
+  return m && m[k] != null ? m[k] : st.tech_weight[k];
+}
 function enrich(a) {
   const st = settings(), target = a.news_target !== undefined ? a.news_target : newsTarget(a.symbol, a.section);
   a.news_target = target;
@@ -94,7 +99,7 @@ function enrich(a) {
     const h = a.horizons[k];
     if (!h || h.score == null) continue;
     const n = ns && ns[k] && ns[k].count ? ns[k].score : null;
-    const w = st.tech_weight[k];
+    const w = techW(st, a.symbol, k);
     h.news = n;
     h.combined = n == null ? h.score : Math.round(w * h.score + (1 - w) * n);
     h.signal = signalFor(h.combined);
@@ -486,7 +491,7 @@ function modelPanel(M) {
     const tb = el("table"), hr = el("tr");
     [t("perfm_market"), t("perfm_long"), t("perfm_short"), t("perfm_cover")].forEach((x) => hr.append(el("th", "", x)));
     tb.append(hr);
-    for (const g of ["crypto", "stock", "index", "commodity", "fx", "all"]) {
+    for (const g of ["crypto", "us", "bist", "commodity", "fx", "all"]) {
       const st = hm.groups[g];
       if (!st) continue;
       const tr = el("tr");
@@ -1256,7 +1261,7 @@ function sourcesPanel(a) {
     t("ind_rsi_l") + " · " + t("weight", { w: w.rsi }), t("ind_mom") + " · " + t("weight", { w: w.momentum }),
     t("ind_bb") + " · " + t("weight", { w: w.bollinger }),
     t("ind_model"),
-    t("src_combine", { k: Math.round(100 * st.tech_weight.kisa), o: Math.round(100 * st.tech_weight.orta), u: Math.round(100 * st.tech_weight.uzun) }),
+    t("src_combine", { k: Math.round(100 * techW(st, a.symbol, "kisa")), o: Math.round(100 * techW(st, a.symbol, "orta")), u: Math.round(100 * techW(st, a.symbol, "uzun")) }),
   ]);
   if (NEWS) {
     const feeds = (NEWS.feeds || []).filter((f) => !a.news_target || ({ macro: ["us", "crypto", "metals"], us: ["us"], crypto: ["crypto"], metals: ["metals"], energy: ["energy"], bist: ["bist"] }[f.topic] || []).includes(a.news_target));
@@ -1337,6 +1342,7 @@ function route() {
   else if (h === "#/sicil") { CURRENT = null; renderTrack(); }
   else if (h === "#/portfoy") { CURRENT = null; renderPortfolio(); }
   else if (h === "#/tarayici" && typeof renderScreener === "function") { CURRENT = null; renderScreener(); }
+  else if (h === "#/arastirma" && typeof renderResearch === "function") { CURRENT = null; renderResearch(); }
   else if (h === "#/takvim" && typeof renderCalendar === "function") { CURRENT = null; renderCalendar(); }
   else if (h.startsWith("#/hesap") && typeof renderAccount === "function") { CURRENT = null; renderAccount(); }
   else { CURRENT = null; renderHome(); }
@@ -1348,6 +1354,7 @@ function renderAll() {
   else if (location.hash === "#/sicil") renderTrack();
   else if (location.hash === "#/portfoy") renderPortfolio();
   else if (location.hash === "#/tarayici" && typeof renderScreener === "function") renderScreener();
+  else if (location.hash === "#/arastirma" && typeof renderResearch === "function") renderResearch();
   else if (location.hash === "#/takvim" && typeof renderCalendar === "function") renderCalendar();
   else if (location.hash.startsWith("#/hesap") && typeof renderAccount === "function") renderAccount();
   else { const m = location.hash.match(/^#\/m\/([a-z]+)$/); if (m && SECTIONS.includes(m[1])) renderMarket(m[1]); else renderHome(); }
