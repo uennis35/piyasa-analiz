@@ -128,23 +128,26 @@ function evidence(bt, score) {
 }
 
 // ---------------------------------------------------------------- üst çubuk: dil, tema, korku & açgözlülük
-// Logonun arkasındaki kayan şerit: harfler sırayla yeşil/kırmızı, iki eş yarı (biri bitince öbürü başlar -> kesintisiz)
-function setupBand() {
+// Logo bölgesindeki duman: farklı boy, hız ve gecikmede bulutlar (CSS lbsmoke). Negatif gecikme, sayfa açılır açılmaz
+// dumanın akışın ortasında görünmesini sağlar.
+function setupSmoke() {
   const bar = $("logobar");
-  if (!bar || $("lbBand")) return;
-  const band = el("div", "lb-band"), track = el("div", "lb-track");
-  band.id = "lbBand"; band.setAttribute("aria-hidden", "true"); band.append(track); bar.prepend(band);
-  const word = () => { const s = el("span"); [..."WORTHVVHILE"].forEach((ch, i) => s.append(el("b", i % 2 ? "r" : "g", ch))); return s; };
-  const reps = Math.max(3, Math.ceil(Math.max(screen.width, innerWidth) / 600) + 1);
-  for (let half = 0; half < 2; half++) for (let i = 0; i < reps; i++) track.append(word());
-  // hız ekran genişliğinden bağımsız sabit kalsın: yarım şerit uzunluğu / ~14 px/sn (yavaş akış)
-  const tune = () => { const w = track.scrollWidth / 2; if (w > 0) track.style.animationDuration = Math.round(w / 14) + "s"; };
-  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(tune);
-  const onScroll = () => bar.classList.toggle("scrolled", scrollY > 40);
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  if (!bar || bar.querySelector(".lb-smoke")) return;
+  const box = el("div", "lb-smoke"); box.setAttribute("aria-hidden", "true");
+  const n = innerWidth < 600 ? 7 : 13;
+  for (let i = 0; i < n; i++) {
+    const p = el("i"), d = 13 + Math.random() * 9;
+    p.style.left = ((i + Math.random() * 0.8) / n * 112 - 12).toFixed(1) + "%";
+    p.style.setProperty("--w", Math.round(170 + Math.random() * 190) + "px");
+    p.style.setProperty("--d", d.toFixed(1) + "s");
+    p.style.setProperty("--dl", (-Math.random() * d).toFixed(1) + "s");
+    p.style.setProperty("--dx", Math.round(-40 + Math.random() * 80) + "px");
+    box.append(p);
+  }
+  bar.prepend(box);
 }
 function setupChrome() {
-  setupBand();
+  setupSmoke();
   const sel = $("lang");
   sel.replaceChildren(...Object.entries(I18N.LANGS).map(([k, [name]]) => { const o = el("option", "", name); o.value = k; return o; }));
   sel.value = I18N.lang;
@@ -172,6 +175,7 @@ function renderChromeText() {
   const dark = document.documentElement.dataset.theme === "dark";
   $("theme").textContent = dark ? "☀ " + t("theme_light") : "☾ " + t("theme_dark");
   $("theme").setAttribute("aria-pressed", dark);
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = dark ? "#000000" : "#f5f6f8";
   $("lang").setAttribute("aria-label", t("language"));
   if (typeof paintInstallRow === "function") paintInstallRow();
   if ($("setTitle")) { $("setTitle").textContent = t("settings"); $("setLangL").textContent = t("language"); $("setCcyL").textContent = t("currency"); $("setBtn").setAttribute("aria-label", t("settings")); $("setBtn").title = t("settings"); }
