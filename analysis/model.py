@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import extras as ex
 from . import indicators as ind
 from . import markets as mk
 from .signals import score_series
@@ -24,11 +25,12 @@ CLIP = 10.0
 WEIGHTS_FILE = Path(__file__).resolve().parents[1] / "model" / "weights.json"
 
 
-def feature_names(interval: str, market: str | None = None) -> list[str]:
-    """Temel teknik özellikler; piyasa verilirse o piyasanın bağlam özellikleri de (analysis/markets.py)."""
+def feature_names(interval: str, market: str | None = None, ext=()) -> list[str]:
+    """Temel teknik özellikler; piyasa verilirse o piyasanın bağlam özellikleri (analysis/markets.py), ext verilirse
+    ek değişken aileleri de (analysis/extras.py: göreli güç, piyasa genişliği, istatistiksel rejim)."""
     base = ([f"mom_{k}" for k in LOOKS[interval]] + ["ema_20", "ema_50", "ema_200", "rsi14", "rsi2", "macd", "bb",
                                                      "vol_ratio", "dd", "range", "score"])
-    return base + (mk.context_names(market) if market else [])
+    return base + (mk.context_names(market) if market else []) + ex.names(ext)
 
 
 def group_of(symbol: str) -> str:
@@ -132,9 +134,14 @@ def decide(hmodel: dict, group: str, p: float | None) -> dict:
     g = hmodel["groups"].get(group) or hmodel["groups"].get("all")
     if p is None or g is None:
         return {"signal": "wait", "p": None}
-    t = g.get("t", hmodel["t"])  # grup kendi eşiğini taşıyabilir (research/train.py)
     out = {"p": round(p, 4), "signal": "wait", "group": group if group in hmodel["groups"] else "all"}
-    side = "long" if p >= 0.5 + t else "short" if p <= 0.5 - t else None
+    if g.get("qhi") is not None and g.get("qlo") is not None:
+        # göreli kural: olasılık, modelin son dönemdeki tahminlerinin üst/alt dilimindeyse (research/train.py)
+        side = "long" if p >= g["qhi"] else "short" if p <= g["qlo"] else None
+        out["mid"] = round((g["qlo"] + g["qhi"]) / 2, 4)  # yön gücü bu orta noktaya göre ölçülür (run.py edge)
+    else:
+        t = g.get("t", hmodel["t"])  # grup kendi eşiğini taşıyabilir (research/train.py)
+        side = "long" if p >= 0.5 + t else "short" if p <= 0.5 - t else None
     if side:
         st = g["stats"][side]
         out.update({"hit": st["hit"], "base": st["base"], "n": st["n"]})
@@ -178,18 +185,50 @@ def apply(weights: dict | None, horizon: str, symbol: str, df: pd.DataFrame, fx:
         df = to_usd(df, fx)
         if df is None or len(df) < 30:
             return None  # kur yoksa TL fiyatla yanlış tahmin yapmaktansa model sinyali verilmez
-    f = features(df, hm["interval"])
+    interval = hm["interval"]
+    f = features(df, interval)
     g = group_of(symbol)
     grp = hm["groups"].get(g) or hm["groups"].get("all") or {}
     params = grp.get("params")
     if not params:
         return None
-    last = {k: (None if pd.isna(v) else float(v)) for k, v in f.iloc[-1].items()}
-    if g in hm["groups"] and grp.get("market"):  # piyasaya özel formül: bağlam özellikleriyle
-        row = context_row(last, hm["interval"], g, (ctx_values or {}).get(g))
-    else:
-        row = [last.get(n) for n in grp.get("feats") or feature_names(hm["interval"])]
-    out = decide(hm, g, prob(params, row))
+    row = {k: (None if pd.isna(v) else float(v)) for k, v in f.iloc[-1].items()}
+    own = g in hm["groups"]
+    cv = (ctx_values or {}).get(g) or {}
+    if own and grp.get("market"):  # piyasaya özel formül: bağlam özellikleriyle
+        row = dict(zip(feature_names(interval, g), context_row(row, interval, g, cv)))
+    row.update(extra_row(df, interval, grp.get("ext") if own else (), cv, row))
+    names = grp.get("feats") or feature_names(interval)
+    out = decide(hm, g, prob(params, [row.get(n) for n in names]))
     if usd:
         out["usd"] = True
     return out
+
+
+def extra_row(df: pd.DataFrame, interval: str, ext, cv: dict, row: dict) -> dict:
+    """Son mum için ek değişkenler (analysis/extras.py). xs/brd piyasa geneli olduğundan bağlamdan (run.py) gelir."""
+    out = {}
+    ext = ext or ()
+    if "stat" in ext:
+        st = ex.stat_frame(df, LOOKS[interval]).iloc[-1]
+        out.update({k: (None if pd.isna(v) else float(v)) for k, v in st.items()})
+    if "brd" in ext:
+        out.update({k: cv.get(k) for k in ex.BRD})
+    if "xs" in ext:
+        ks, kl = ex.xs_keys(LOOKS[interval])
+        out["x_rank"] = ex.rank_in(cv.get("xs"), row.get(ks))
+        out["x_rankl"] = ex.rank_in(cv.get("xsl"), row.get(kl))
+    return out
+
+
+def last_moms(df: pd.DataFrame, interval: str) -> tuple[float | None, float | None]:
+    """Göreli sıra için son mumdaki kısa ve uzun momentum (features() ile aynı tanım, daha hızlı)."""
+    looks = LOOKS[interval]
+    c = df["Close"]
+    lr = np.log(c).diff()
+    vol = lr.rolling(20, min_periods=20).std()
+    out = []
+    for k in (looks[2], looks[4]):
+        v = (np.log(c / c.shift(k)) / (vol * math.sqrt(k))).iloc[-1] if len(c) > k else np.nan
+        out.append(None if pd.isna(v) or not np.isfinite(v) else float(v))
+    return out[0], out[1]
