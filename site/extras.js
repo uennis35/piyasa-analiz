@@ -228,7 +228,7 @@ function myWatchPanel() {
     c.append(top, el("div", "muted", it.s), price, info);
     wrap.append(c, bell, x); cards.append(wrap);
     queueLive(it.s, (a) => {
-      top.append(pill(a.signal));
+      top.append(pill(a.view || a.signal));
       price.textContent = money(a.price, it.s, a.group) + " ";
       const chg = chgSpan(a.change_pct); chg.style.fontSize = "13px";
       price.append(chg);
