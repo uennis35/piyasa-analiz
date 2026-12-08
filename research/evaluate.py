@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from analysis import extras as ex
 from analysis import markets as mk
 from analysis.model import FX_SYMBOL, LOOKS, features as _features, group_of, needs_usd, to_usd, with_context
 
@@ -31,8 +32,9 @@ def load(data_dir: str, interval: str) -> dict[str, pd.DataFrame]:
     return out
 
 
-def dataset(prices: dict, interval: str, context: bool = False) -> pd.DataFrame:
-    """context=True: her varlığa kendi piyasasının bağlam özellikleri de eklenir (analysis/markets.py)."""
+def dataset(prices: dict, interval: str, context: bool = False, extras: bool = False) -> pd.DataFrame:
+    """context=True: her varlığa kendi piyasasının bağlam özellikleri de eklenir (analysis/markets.py).
+    extras=True: ek değişken aileleri de (analysis/extras.py: istatistiksel rejim, göreli güç, piyasa genişliği)."""
     fwd, _, start = SETUP[interval]
     rows = []
     fx = prices.get(FX_SYMBOL)
@@ -47,12 +49,17 @@ def dataset(prices: dict, interval: str, context: bool = False) -> pd.DataFrame:
         f = _features(df, interval)
         if context:
             f = with_context(f, interval, group_of(s), ctx.get(group_of(s)))
+        if extras:
+            f = f.join(ex.stat_frame(df, LOOKS[interval]))
         f["ret"] = df["Close"].shift(-fwd) / df["Close"] - 1
         f["symbol"] = s
         f["group"] = group_of(s)
         f = f[f.index >= pd.Timestamp(start, tz="UTC")]
         rows.append(f)
-    return pd.concat(rows).dropna(subset=["ret"]).sort_index()
+    out = pd.concat(rows).sort_index(kind="stable")
+    if extras:  # göreli sıra ve genişlik, hedefi henüz bilinmeyen son mumlar dahil tüm varlıklar arasında
+        out = ex.add_cross_section(out, LOOKS[interval])
+    return out.dropna(subset=["ret"])
 
 
 def walk_forward(data: pd.DataFrame, interval: str, model_fn, feats: list[str], by_group=True):
