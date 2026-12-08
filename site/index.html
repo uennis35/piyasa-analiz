@@ -538,6 +538,11 @@ footer .muted, footer a { color: var(--text-2); }
 .scr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
 .scr-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .scr-count { font-size: 12.5px; margin-bottom: 6px; }
+.rs-table td.num { text-align: right; white-space: nowrap; }
+.rs-table th { font-size: 12.5px; color: var(--text-2); font-weight: 500; }
+.rs-moves { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; }
+.rs-mv { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rs-note { font-size: 13px; }
 .scr-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 14px; }
 .scr-table th { text-align: left; font-weight: 500; color: var(--text-2); font-size: 12.5px; padding: 4px 8px; white-space: nowrap; }
 .scr-table th.num, .scr-table td.num { text-align: right; }
@@ -751,6 +756,7 @@ h2 { font-size: 18px; }
 <script src="app.js" defer></script>
 <script src="extras.js" defer></script>
 <script src="tools.js" defer></script>
+<script src="research.js" defer></script>
 <script src="account.js" defer></script>
 <script src="portfolio.js" defer></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
