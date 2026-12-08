@@ -25,7 +25,7 @@ import pandas as pd
 
 from analysis import backtest, cryptomcap, events, fetch, indicators as ind, info, model, share
 from analysis.signals import analyze, label_for, score_series
-from config import COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
+from config import BIST100, COMMODITY_TARGET, HORIZONS, RANK_UNIVERSE, RANK_WEIGHTS, SECTION_NEWS_TARGET, SECTIONS
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "site" / "data"
@@ -234,11 +234,12 @@ def market_extra(by_sym: dict, sections: dict) -> dict:
     """Piyasa sayfalarına: her saat taranıp bölümde olmayan coin ve hisseler (BIST: .IS, diğerleri ABD)."""
     shown = {a["symbol"] for items in sections.values() for a in items}
     out = {"crypto": [], "us": [], "bist": []}
-    for kind in ("coins", "stocks"):
-        for s, _ in RANK_UNIVERSE[kind]:
+    for kind, items in (("coins", RANK_UNIVERSE["coins"]), ("stocks", RANK_UNIVERSE["stocks"]), ("stocks", BIST100)):
+        for s, _ in items:
             if s in by_sym and s not in shown:
                 sec = "crypto" if kind == "coins" else ("bist" if s.endswith(".IS") else "us")
                 out[sec].append(summary(by_sym[s]))
+                shown.add(s)
     return out
 
 
@@ -461,6 +462,10 @@ def all_assets(watch: list) -> list[dict]:
                 out.append({"symbol": sym, "name": name, "section": None,
                             "group": "crypto" if kind == "coins" else "stock", "rank_only": True})
                 seen.add(sym)
+    for sym, name in BIST100:  # BIST 100'ün tamamı (KAP'tan, haftalık güncellenir)
+        if sym not in seen:
+            out.append({"symbol": sym, "name": name, "section": None, "group": "stock", "rank_only": True})
+            seen.add(sym)
     return out
 
 
