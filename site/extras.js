@@ -311,7 +311,7 @@ function menuText() {
   a2.href = "#/portfoy"; a2.onclick = () => setMenu(false);
   if (location.hash === "#/portfoy") a2.setAttribute("aria-current", "page");
   li2.append(a2); list.append(li2);
-  for (const [h, k] of [["#/tarayici", "nav_screener"], ["#/takvim", "nav_calendar"]]) {
+  for (const [h, k] of [["#/tarayici", "nav_screener"], ["#/takvim", "nav_calendar"], ["#/arastirma", "nav_research"]]) {
     const lx = el("li"), ax = el("a", "", t(k));
     ax.href = h; ax.onclick = () => setMenu(false);
     if (location.hash === h) ax.setAttribute("aria-current", "page");
@@ -446,7 +446,7 @@ async function oUnzoom(go, already) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const back = e.target.closest && e.target.closest("#view a.back");
     if (back) { e.preventDefault(); oUnzoom(() => { location.hash = back.getAttribute("href") || "#/"; }); return; }
-    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil'], a[href='#/portfoy'], a[href='#/tarayici'], a[href='#/takvim']");
+    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil'], a[href='#/portfoy'], a[href='#/tarayici'], a[href='#/takvim'], a[href='#/arastirma']");
     if (!a || !(a.closest("#view") || a.closest("#drawer"))) return;
     const href = a.getAttribute("href");
     if (href === location.hash) return;
