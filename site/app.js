@@ -111,7 +111,7 @@ function enrich(a) {
   const ms = HZ.filter((k) => a.horizons[k] && a.horizons[k].model && a.horizons[k].model.p != null);
   if (ms.length) {
     let e = 0, w = 0;
-    for (const k of ms) { a.horizons[k].signal = a.horizons[k].model.signal; e += st.rank_weights[k] * (a.horizons[k].model.p - 0.5); w += st.rank_weights[k]; }
+    for (const k of ms) { a.horizons[k].signal = a.horizons[k].model.signal; e += st.rank_weights[k] * (a.horizons[k].model.p - (a.horizons[k].model.mid != null ? a.horizons[k].model.mid : 0.5)); w += st.rank_weights[k]; }
     a.edge = Math.round(1000 * e / w) / 10;
     const sigs = new Set(ms.map((k) => a.horizons[k].model.signal));
     a.signal = sigs.has("long") && !sigs.has("short") && a.edge > 0 ? "long" : sigs.has("short") && !sigs.has("long") && a.edge < 0 ? "short" : "wait";
@@ -818,8 +818,11 @@ function modelText(m) {
   if (m.p == null) return t("model_flat");
   const head = t("model_p", { p: nf(100 * m.p, 0) }) + ". ";
   const usd = m.usd ? " " + t("model_usd") : "";  // BIST: model dolar bazında
-  if (m.signal !== "wait") return head + t("model_hit", { hit: nf(m.hit, 1), n: m.n.toLocaleString(I18N.locale), base: nf(m.base, 1) }) + usd;
-  if (m.unreliable) return head + t("model_unrel", { sig: t("sig_" + m.unreliable).toLowerCase() }) + usd;
+  // göreli kural: sinyal olasılığın kendisinden değil, modelin son dönemdeki olağan değerinden sapmasından gelir
+  const side = m.signal !== "wait" ? m.signal : m.unreliable;
+  const mid = m.mid != null && side ? " " + t("model_mid", { mid: nf(100 * m.mid, 0), dir: t(side === "long" ? "model_mid_up" : "model_mid_dn") }) : "";
+  if (m.signal !== "wait") return head + t("model_hit", { hit: nf(m.hit, 1), n: m.n.toLocaleString(I18N.locale), base: nf(m.base, 1) }) + mid + usd;
+  if (m.unreliable) return head + t("model_unrel", { sig: t("sig_" + m.unreliable).toLowerCase() }) + mid + usd;
   return head + t("model_flat") + usd;
 }
 
