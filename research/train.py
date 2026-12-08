@@ -6,7 +6,8 @@ Her vade (kısa=1h/24 mum, orta=1d/20 mum, uzun=1wk/12 mum) ve varlık grubu iç
   1) ileriye doğru yürüyen test: her blok yalnızca önceki verilerle eğitilen modelle tahmin edilir,
      sinyallerin isabeti ve aynı dönemde "hep o yön" kuralının isabeti kaydedilir;
   2) son model tüm verilerle eğitilir.
-Bir yöndeki sinyal, testte %52'yi geçtiyse ve "hep o yön" kuralından en fazla 1 puan gerideyse kullanılır (ok=True).
+Bir yöndeki sinyal, testte %52'yi geçtiyse ve "hep o yön" kuralını en az MIN_EDGE puan aştıysa kullanılır (ok=True).
+("Hep al" kadar isabet, piyasa zaten yükselirken sinyal sayılmaz: örn. hisselerde orta vadede %59 isabet, %60 taban.)
 Grup eşiği: varsayılan eşikten (THRESHOLD) daha düşük eşikler de denenir. Daha düşük bir eşik ancak varsayılanda geçen
 her yön orada da geçiyorsa ve geçen yönler "hep o yön" oranını en az LOOSEN_EDGE puan aşıyorsa seçilir; böylece
 gevşetme yalnızca ileriye dönük testin desteklediği gruplarda olur (ör. emtialarda her şeyin "bekle" kalmaması için).
@@ -27,7 +28,7 @@ from research.evaluate import SETUP, dataset, load
 
 THRESHOLD = {"kisa": 0.05, "orta": 0.08, "uzun": 0.08}
 MIN_N = 300
-TOLERANCE = 1.0
+MIN_EDGE = 1.0
 MIN_ROWS = 3000
 GROUPS = ("crypto", "stock", "index", "commodity", "fx", "all")
 LOOSER = (0.02, 0.03, 0.04, 0.05, 0.06)  # denenecek daha düşük eşikler (yalnızca varsayılandan küçük olanlar)
@@ -59,7 +60,7 @@ def side_stats(res: pd.DataFrame, t: float) -> dict:
         n = int(mask.sum())
         hit = round(100 * float(correct[mask].mean()), 1) if n else None
         base = round(100 * float(correct.mean()), 1) if len(res) else None  # o yönü hep söyleseydi
-        ok = bool(n >= MIN_N and hit is not None and hit >= 52 and hit >= base - TOLERANCE)
+        ok = bool(n >= MIN_N and hit is not None and hit >= 52 and hit >= base + MIN_EDGE)
         out[side] = {"n": n, "hit": hit, "base": base, "ok": ok}
     out["cover"] = round(100 * float(((res["p"] >= 0.5 + t) | (res["p"] <= 0.5 - t)).mean()), 1) if len(res) else 0
     out["acc_all"] = round(100 * float(((res["p"] > 0.5) == up).mean()), 1) if len(res) else None
