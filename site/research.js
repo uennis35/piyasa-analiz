@@ -168,10 +168,38 @@ const RS_TXT = {
 };
 for (const [l, d] of Object.entries(RS_TXT)) if (I18N.LANGS[l]) Object.assign(I18N.LANGS[l][2], d, { g_us: d.m_us, g_bist: d.m_bist });
 
+
+// İndikatör kombinasyonları bölümü (research/combos.py -> data/combos.json)
+const RS_CMB = {
+  en: { rs_cmb_title: "Which indicators work in which market", rs_cmb_intro: "All 11 indicators were tested on each market's history. The first 70% of the data picks the most consistent combination, the last 30% checks it on data it never saw. A combination is used only if it beats the standard mix there; otherwise the standard mix stays.", rs_cmb_h: "Horizon", rs_cmb_used: "Indicators in the score", rs_cmb_ic: "Test IC (chosen / standard)", rs_cmb_years: "Years with positive IC", rs_cmb_std: "Standard mix (no combination beat it)" },
+  tr: { rs_cmb_title: "Hangi piyasada hangi indikatörler işe yarıyor", rs_cmb_intro: "11 indikatörün hepsi her piyasanın geçmişinde denendi. Verinin ilk %70'i en tutarlı kombinasyonu seçer, son %30'u onu hiç görmediği veride sınar. Kombinasyon yalnızca orada standart karışımı geçerse kullanılır; geçemezse standart karışım kalır.", rs_cmb_h: "Vade", rs_cmb_used: "Skora giren indikatörler", rs_cmb_ic: "Test IC (seçilen / standart)", rs_cmb_years: "IC'nin pozitif olduğu yıllar", rs_cmb_std: "Standart karışım (hiçbir kombinasyon geçemedi)" },
+  es: { rs_cmb_title: "Qué indicadores funcionan en cada mercado", rs_cmb_intro: "Los 11 indicadores se probaron en la historia de cada mercado. El primer 70 % de los datos elige la combinación más consistente y el último 30 % la comprueba en datos que nunca vio. Solo se usa si supera allí a la mezcla estándar; si no, se queda la estándar.", rs_cmb_h: "Plazo", rs_cmb_used: "Indicadores en la puntuación", rs_cmb_ic: "IC de prueba (elegida / estándar)", rs_cmb_years: "Años con IC positivo", rs_cmb_std: "Mezcla estándar (ninguna combinación la superó)" },
+  de: { rs_cmb_title: "Welche Indikatoren in welchem Markt funktionieren", rs_cmb_intro: "Alle 11 Indikatoren wurden an der Historie jedes Marktes getestet. Die ersten 70 % der Daten wählen die beständigste Kombination, die letzten 30 % prüfen sie an ungesehenen Daten. Sie wird nur genutzt, wenn sie dort die Standardmischung schlägt; sonst bleibt die Standardmischung.", rs_cmb_h: "Zeitraum", rs_cmb_used: "Indikatoren im Wert", rs_cmb_ic: "Test-IC (gewählt / Standard)", rs_cmb_years: "Jahre mit positivem IC", rs_cmb_std: "Standardmischung (keine Kombination war besser)" },
+  fr: { rs_cmb_title: "Quels indicateurs fonctionnent sur quel marché", rs_cmb_intro: "Les 11 indicateurs ont été testés sur l'historique de chaque marché. Les premiers 70 % des données choisissent la combinaison la plus constante, les 30 % restants la vérifient sur des données jamais vues. Elle n'est utilisée que si elle y bat le mélange standard ; sinon le mélange standard reste.", rs_cmb_h: "Horizon", rs_cmb_used: "Indicateurs du score", rs_cmb_ic: "IC de test (choisi / standard)", rs_cmb_years: "Années avec IC positif", rs_cmb_std: "Mélange standard (aucune combinaison ne l'a battu)" },
+  it: { rs_cmb_title: "Quali indicatori funzionano in quale mercato", rs_cmb_intro: "Tutti gli 11 indicatori sono stati testati sulla storia di ogni mercato. Il primo 70% dei dati sceglie la combinazione più costante, l'ultimo 30% la verifica su dati mai visti. Viene usata solo se lì batte il mix standard; altrimenti resta il mix standard.", rs_cmb_h: "Orizzonte", rs_cmb_used: "Indicatori nel punteggio", rs_cmb_ic: "IC di test (scelto / standard)", rs_cmb_years: "Anni con IC positivo", rs_cmb_std: "Mix standard (nessuna combinazione l'ha battuto)" },
+  zh: { rs_cmb_title: "哪些指标在哪个市场有效", rs_cmb_intro: "全部 11 个指标都在每个市场的历史数据上测试过。前 70% 的数据用来挑选最稳定的组合，后 30% 用从未见过的数据检验。只有在检验期优于标准组合时才会采用，否则保留标准组合。", rs_cmb_h: "周期", rs_cmb_used: "计入评分的指标", rs_cmb_ic: "检验 IC（所选 / 标准）", rs_cmb_years: "IC 为正的年份比例", rs_cmb_std: "标准组合（没有组合优于它）" },
+};
+for (const [l, d] of Object.entries(RS_CMB)) if (I18N.LANGS[l]) Object.assign(I18N.LANGS[l][2], d);
+function rsComboPanel(C) {
+  if (!C || !C.markets) return null;
+  const p = el("section", "panel"); p.append(el("h2", "", t("rs_cmb_title")), el("p", "muted rs-note", t("rs_cmb_intro")));
+  for (const [m, hz] of Object.entries(C.markets)) {
+    p.append(el("h3", "", t("m_" + m)));
+    p.append(rsTable([t("rs_cmb_h"), t("rs_cmb_used"), t("rs_cmb_ic"), t("rs_cmb_years")], ["kisa", "orta", "uzun"].filter((k) => hz[k]).map((k) => {
+      const x = hz[k], cell = el("div", "used-chips rs-chips");
+      if (x.chosen) Object.keys(x.weights).forEach((c) => cell.append(el("span", "uchip", t("ic_" + c))));
+      else cell.append(el("span", "muted", t("rs_cmb_std")));
+      return [t("h_" + k), cell, (x.chosen ? rsIc(x.ic_test) : rsIc(x.default_ic_test)) + " / " + rsIc(x.default_ic_test), rsPct(x.years_pos)];
+    })));
+  }
+  return p;
+}
+
 let RS_DATA = null;
 const rsLoad = () => (RS_DATA = RS_DATA || Promise.all([
   fetch("data/study.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   fetch("data/model.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  fetch("data/combos.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
 ]));
 const rsPct = (v, d = 0) => (v == null ? "–" : nf(100 * v, d) + "%");
 const rsSigned = (v, d = 1) => (v == null ? "–" : (v > 0 ? "+" : "") + nf(100 * v, d) + "%");
@@ -194,7 +222,7 @@ function renderResearch() {
   v.append(el("p", "", t("rs_intro")));
   const body = el("div"); body.append(el("p", "muted", t("loading")));
   v.append(body);
-  rsLoad().then(([S, M]) => {
+  rsLoad().then(([S, M, C]) => {
     if (location.hash !== "#/arastirma") return;
     body.replaceChildren();
     if (!S || !S.markets) { body.append(el("div", "banner", t("rs_none"))); return; }
@@ -210,6 +238,7 @@ function renderResearch() {
     }
     ov.append(rsTable([t("rs_market"), t("rs_ta") + " — " + [t("h_kisa"), t("h_orta"), t("h_uzun")].join(" · "), t("rs_shock"), t("rs_weight"), t("rs_formula") + " (● " + t("rs_ctx") + ", ○ " + t("rs_base") + ")"], rows));
     body.append(ov);
+    const cp = rsComboPanel(C); if (cp) body.append(cp);
     // piyasa piyasa
     for (const [m, d] of Object.entries(S.markets)) {
       const p = el("section", "panel"); p.append(el("h2", "", t("m_" + m)));
