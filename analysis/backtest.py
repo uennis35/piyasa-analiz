@@ -9,9 +9,9 @@ import pandas as pd
 from .signals import LABELS, label_for, score_series
 
 
-def samples(df: pd.DataFrame, fwd: int) -> pd.DataFrame:
-    """Skor ve ileri getiri çiftleri (getirisi bilinmeyen son `fwd` mum hariç)."""
-    s = score_series(df)
+def samples(df: pd.DataFrame, fwd: int, weights: dict | None = None) -> pd.DataFrame:
+    """Skor ve ileri getiri çiftleri (getirisi bilinmeyen son `fwd` mum hariç). weights: indikatör kombinasyonu."""
+    s = score_series(df, weights)
     c = df["Close"]
     ret = c.shift(-fwd) / c - 1
     out = pd.DataFrame({"score": s, "ret": ret}).dropna()
