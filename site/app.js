@@ -128,23 +128,88 @@ function evidence(bt, score) {
 }
 
 // ---------------------------------------------------------------- üst çubuk: dil, tema, korku & açgözlülük
-// Logo bölgesindeki duman: farklı boy, hız ve gecikmede bulutlar (CSS lbsmoke). Negatif gecikme, sayfa açılır açılmaz
-// dumanın akışın ortasında görünmesini sağlar.
+// Logo bölgesinde aşağı akan ipeksi duman (canvas). Her şerit, birbirine çok yakın onlarca ince ve çok saydam
+// çizgiden oluşur; şeridin kalınlığı gürültüyle eksiye de dönebildiği için şerit kendi etrafında bükülür
+// (görseldeki katlanan ipek görünümü). Şeritler yavaşça aşağı süzülür, yukarıda doğar, aşağıda kaybolur.
 function setupSmoke() {
-  const bar = $("logobar");
+  const bar = document.getElementById("logobar");
   if (!bar || bar.querySelector(".lb-smoke")) return;
-  const box = el("div", "lb-smoke"); box.setAttribute("aria-hidden", "true");
-  const n = innerWidth < 600 ? 7 : 13;
-  for (let i = 0; i < n; i++) {
-    const p = el("i"), d = 13 + Math.random() * 9;
-    p.style.left = ((i + Math.random() * 0.8) / n * 112 - 12).toFixed(1) + "%";
-    p.style.setProperty("--w", Math.round(170 + Math.random() * 190) + "px");
-    p.style.setProperty("--d", d.toFixed(1) + "s");
-    p.style.setProperty("--dl", (-Math.random() * d).toFixed(1) + "s");
-    p.style.setProperty("--dx", Math.round(-40 + Math.random() * 80) + "px");
-    box.append(p);
+  const cv = document.createElement("canvas");
+  cv.className = "lb-smoke"; cv.setAttribute("aria-hidden", "true");
+  bar.prepend(cv);
+  const ctx = cv.getContext("2d");
+  if (!ctx) return;
+  // yumuşak değer gürültüsü (2B), tekrar etmeyen akış için
+  const P = new Uint8Array(512), G = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { P[i] = i; G[i] = Math.random(); }
+  for (let i = 255; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = P[i]; P[i] = P[j]; P[j] = t; }
+  for (let i = 0; i < 256; i++) P[i + 256] = P[i];
+  const fade = (t) => t * t * (3 - 2 * t);
+  const noise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const a = P[(xi & 255) + P[yi & 255]], b = P[((xi + 1) & 255) + P[yi & 255]];
+    const c = P[(xi & 255) + P[(yi + 1) & 255]], d = P[((xi + 1) & 255) + P[(yi + 1) & 255]];
+    const u = fade(xf), v = fade(yf);
+    return (G[a] * (1 - u) + G[b] * u) * (1 - v) + (G[c] * (1 - u) + G[d] * u) * v;
+  };
+  const fbm = (x, y) => noise(x, y) * 0.65 + noise(x * 2.1 + 17.3, y * 1.7 + 3.1) * 0.35;
+  // her şeridin her turu (yukarıda doğup aşağıda sönmesi) için konum, uzunluk ve eğim yeniden seçilir
+  const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const ribbons = Array.from({ length: 7 }, (_, i) => ({ id: i * 13.37, off: i / 7, sp: 0.016 + hash(i + 0.5) * 0.012 }));
+  let W = 0, H = 0, dpr = 1;
+  const resize = () => {
+    const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  };
+  const LINES = 44, STEP = 9;
+  function draw(t) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const dark = document.documentElement.dataset.theme === "dark";
+    const rgb = dark ? "232,232,238" : "18,20,26";
+    const k = dark ? 1 : 1.15;
+    ctx.lineWidth = 1;
+    for (const r of ribbons) {
+      const cyc = t * r.sp + r.off, ph = cyc % 1, n = Math.floor(cyc) + r.id;
+      const xa = (-0.25 + hash(n) * 0.95) * W, len = (0.35 + hash(n + 1.7) * 0.45) * W;
+      const tilt = (hash(n + 2.9) - 0.5) * 1.3, s1 = hash(n + 4.1) * 90, s2 = hash(n + 5.3) * 90;
+      const env = Math.pow(Math.sin(Math.PI * ph), 1.3);   // doğarken ve sönerken saydamlaşır
+      const yc0 = -H * 0.45 + ph * H * 1.35;               // yavaşça aşağı iner
+      for (let i = 0; i < LINES; i++) {
+        const u = i / (LINES - 1) - 0.5, edge = Math.pow(Math.abs(u) * 2, 5);
+        const a0 = env * k * (0.024 + 0.12 * edge);
+        if (a0 < 0.003) continue;
+        // uçlarda yumuşakça kaybolsun: şerit boyunca saydam → dolu → saydam
+        const gr = ctx.createLinearGradient(xa, 0, xa + len, 0), c = `rgba(${rgb},${a0.toFixed(4)})`, z = `rgba(${rgb},0)`;
+        gr.addColorStop(0, z); gr.addColorStop(0.22, c); gr.addColorStop(0.78, c); gr.addColorStop(1, z);
+        ctx.strokeStyle = gr;
+        ctx.beginPath();
+        let first = true;
+        for (let x = xa; x <= xa + len; x += STEP) {
+          const sx = (x - xa) / len, taper = Math.pow(Math.sin(Math.PI * sx), 0.9);
+          const nx = x * 0.0032;
+          const yc = yc0 + (fbm(nx + s1, t * 0.05 + ph) - 0.5) * H * 1.1 + (x - xa - len / 2) * tilt * 0.35;
+          const w = (fbm(nx * 1.9 + s2, t * 0.08 + 5) - 0.5) * 2.6 * H * 0.55 * taper;   // eksiye dönünce şerit bükülür
+          const curl = Math.sin(nx * 11 + t * 0.5 + u * 2.6) * 2.5 * taper;
+          const y = yc + u * w + curl;
+          if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
   }
-  bar.prepend(box);
+  resize();
+  addEventListener("resize", resize, { passive: true });
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) { draw(30); return; }
+  let last = 0, t0 = performance.now();
+  const loop = (now) => {
+    requestAnimationFrame(loop);
+    if (document.hidden || now - last < 33) return;   // ~30 kare/sn yeter, pil dostu
+    last = now;
+    draw((now - t0) / 1000 + 40);
+  };
+  requestAnimationFrame(loop);
 }
 function setupChrome() {
   setupSmoke();
