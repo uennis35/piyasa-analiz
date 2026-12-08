@@ -69,23 +69,12 @@ h3 { font-size: 14px; margin: 0 0 6px; color: var(--text-2); font-weight: 600; }
   padding: 12px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-right)) 28px max(clamp(12px, 2.5vw, 40px), env(safe-area-inset-left));
   margin-bottom: -16px; background: linear-gradient(to bottom, rgb(var(--bar)) 0%, rgba(var(--bar), .94) 48%, rgba(var(--bar), 0) 100%); pointer-events: none; }
 .logobar > * { pointer-events: auto; }
-/* Logo bölgesinde yavaşça aşağı süzülen duman: bulanık, yarı saydam bulutlar üstten doğup aşağı akarken genişleyip
-   kaybolur. Altındaki koyulaşma (logobar arka planı) kaydırınca içeriğin logonun altında yumuşakça silinmesini sağlar. */
-:root { --smoke: 92, 98, 110; --smoke-a: .16; }
-:root[data-theme="dark"] { --smoke: 210, 210, 216; --smoke-a: .085; }
-.lb-smoke { position: absolute; left: 0; right: 0; top: 0; height: 150px; overflow: hidden; z-index: 0; pointer-events: none !important;
-  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
-.lb-smoke i { position: absolute; top: -70px; width: var(--w, 260px); height: calc(var(--w, 260px) * .5); border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(var(--smoke), var(--smoke-a)) 0%, rgba(var(--smoke), calc(var(--smoke-a) * .5)) 38%, rgba(var(--smoke), 0) 70%);
-  filter: blur(12px); opacity: 0; will-change: transform, opacity; animation: lbsmoke var(--d, 16s) linear var(--dl, 0s) infinite; }
-@keyframes lbsmoke {
-  0% { transform: translate3d(0, 0, 0) scale(.7, .6); opacity: 0; }
-  18% { opacity: 1; }
-  60% { opacity: .85; }
-  100% { transform: translate3d(var(--dx, 0px), 175px, 0) scale(1.6, 1.3); opacity: 0; }
-}
+/* Logo bölgesinde aşağı akan ipeksi duman (app.js setupSmoke, canvas). Alt kenarda yumuşakça kaybolur; altındaki
+   koyulaşma (logobar arka planı) kaydırınca içeriğin logonun altında silinmesini sağlar. */
+.lb-smoke { position: absolute; left: 0; top: 0; width: 100%; height: 170px; z-index: 0; pointer-events: none !important; filter: blur(.5px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent); mask-image: linear-gradient(to bottom, #000 50%, transparent); }
+@media (max-width: 520px) { .lb-smoke { height: 130px; } }
 .logobar > .lb-side, .logobar > .lb-logo { position: relative; z-index: 1; }
-@media (prefers-reduced-motion: reduce) { .lb-smoke i { animation: none; opacity: .6; transform: translateY(40px); } }
 
 .lb-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lb-logo { margin: 0; display: flex; justify-content: center; }
