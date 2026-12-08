@@ -164,6 +164,44 @@
     }
     return { out, e20, e50, e200, r, hist, bb, a, st, ax, cc, ic, m50, m200 };
   }
+  // Görünüm: onaylı sinyal yoksa da yönü ve nedenini söyleyen kademeli etiket (analysis/outlook.py ile aynı kurallar)
+  const LEAN_TH = 15, STRONG_TH = 50;
+  const sgn1 = (x) => (x > 0 ? 1 : x < 0 ? -1 : 0);
+  function horizonView(h) {
+    const m = h.model || {};
+    if (m.signal === "long" || m.signal === "short") return { view: m.signal, why: "model_ok" };
+    if (!h.model && (h.signal === "long" || h.signal === "short")) return { view: h.signal, why: "score", votes: 0 };
+    const c = h.combined || 0, tech = h.score || 0, news = h.news, bt = h.backtest || {};
+    const rev = bt.ic != null && bt.ic <= -0.05;
+    let votes = 0, modelBad = false;
+    const parts = [];
+    if (m.unreliable) {
+      if (m.hit != null && m.base != null && m.hit >= m.base) { votes += m.unreliable === "long" ? 1 : -1; parts.push("model_" + m.unreliable); }
+      else modelBad = true;
+    }
+    if (Math.abs(c) >= LEAN_TH && !rev) { votes += sgn1(c) * (Math.abs(c) >= STRONG_TH ? 2 : 1); parts.push("score_" + (c > 0 ? "up" : "down")); }
+    const view = votes >= 1 ? "lean_long" : votes <= -1 ? "lean_short" : "wait";
+    let why;
+    if (view !== "wait") why = "lean";
+    else if (news != null && Math.abs(tech) >= 25 && Math.abs(news) >= 15 && sgn1(tech) !== sgn1(news)) why = "conflict_tn";
+    else if (parts.length >= 2) why = "conflict_model";
+    else if (Math.abs(c) >= LEAN_TH && rev) why = "reversed";
+    else if (modelBad) why = "model_bad";
+    else why = "weak";
+    return { view, why, votes };
+  }
+  function assetView(signal, horizons, weights) {
+    if (signal === "long" || signal === "short") return signal;
+    let tot = 0, s = 0;
+    for (const k of Object.keys(horizons)) {
+      const h = horizons[k]; if (!h || !h.view) continue;
+      const w = weights[k] != null ? weights[k] : 1; tot += w;
+      s += w * (h.view === "long" || h.view === "lean_long" ? 1 : h.view === "short" || h.view === "lean_short" ? -1 : 0);
+    }
+    if (!tot) return "wait";
+    const r = s / tot;
+    return r >= 0.3 ? "lean_long" : r <= -0.3 ? "lean_short" : "wait";
+  }
   // Piyasa ve vadeye göre seçilmiş indikatör kombinasyonları (data/combos.json, research/combos.py)
   let COMBOS = null;
   function setCombos(c) { COMBOS = c && c.markets ? c.markets : c || null; }
@@ -670,7 +708,7 @@
     return { ...bars, ema50: fix(ema(bars.c, 50)), ema200: fix(ema(bars.c, 200)), ...ind, iv, ms: IV_MS[iv], src, intraday: IV_MS[iv] < DAY };
   }
 
-  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, components, COMPONENTS, setCombos, combosFor, backtest, labelFor, LABELS,
+  const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, components, COMPONENTS, setCombos, combosFor, horizonView, assetView, backtest, labelFor, LABELS,
     modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, toUsd, needsUsd, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h, indicators };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
