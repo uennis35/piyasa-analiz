@@ -71,9 +71,9 @@ h3 { font-size: 14px; margin: 0 0 6px; color: var(--text-2); font-weight: 600; }
 .logobar > * { pointer-events: auto; }
 /* Logo bölgesinde aşağı akan ipeksi duman (app.js setupSmoke, canvas). Alt kenarda yumuşakça kaybolur; altındaki
    koyulaşma (logobar arka planı) kaydırınca içeriğin logonun altında silinmesini sağlar. */
-.lb-smoke { position: absolute; left: 0; top: 0; width: 100%; height: 170px; z-index: 0; pointer-events: none !important; filter: blur(.5px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent); mask-image: linear-gradient(to bottom, #000 50%, transparent); }
-@media (max-width: 520px) { .lb-smoke { height: 130px; } }
+.lb-smoke { position: absolute; left: 0; top: 0; width: 100%; height: 118px; z-index: 0; pointer-events: none !important; filter: blur(.5px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+@media (max-width: 520px) { .lb-smoke { height: 92px; } }
 .logobar > .lb-side, .logobar > .lb-logo { position: relative; z-index: 1; }
 
 .lb-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
