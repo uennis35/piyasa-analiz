@@ -39,6 +39,7 @@ HZ = {"kisa": ("1h", 24, 1), "orta": ("1d", 20, 20), "uzun": ("1wk", 12, 60)}
 PRIOR_TECH = {"kisa": 0.7, "orta": 0.75, "uzun": 0.9}  # eski sabit ağırlıklar (büzülme hedefi)
 SHRINK_K = 200          # bu kadar şok olayı varken ölçülen denge ile eski değer eşit ağırlıkta
 TECH_CLIP = (0.5, 0.95)
+NOISE = 0.05            # IC/korelasyon ölçümlerinin gürültü düzeyi
 LEADERS = {
     "crypto": ["BTC-USD", "ETH-USD", "SOL-USD"],
     "us": ["^GSPC", "^NDX", "NVDA", "AAPL", "MSFT"],
@@ -212,7 +213,9 @@ def blend(ta_ics: list, conts: list, n_shocks: int, prior: float) -> dict:
     ta = float(np.median([x for x in ta_ics if x is not None])) if any(x is not None for x in ta_ics) else 0.0
     nw = float(np.median([x for x in conts if x is not None])) if any(x is not None for x in conts) else 0.0
     tp, np_ = max(ta, 0.0), max(nw, 0.0)
-    raw = tp / (tp + np_) if tp + np_ > 0.005 else prior
+    # NOISE kadar "sahte" güç eski ağırlık oranında eklenir: sıfıra yakın, gürültü düzeyindeki ölçümler dengeyi
+    # uçlara (0.5 ya da 0.95) savuramaz; ancak gürültüden belirgin büyük farklar dengeyi taşır.
+    raw = (tp + NOISE * prior) / (tp + np_ + NOISE)
     w = (n_shocks * raw + SHRINK_K * prior) / (n_shocks + SHRINK_K)
     return {"tech": r4(min(max(w, TECH_CLIP[0]), TECH_CLIP[1]), 3), "raw": r4(raw, 3), "ta_ic": r4(ta), "news_cont": r4(nw),
             "n_shocks": int(n_shocks), "prior": prior}
