@@ -261,12 +261,13 @@
     return "us";
   }
   // Piyasa bağlamı (öncü momentumu, son şok, kur...) model.json "context" alanından; analysis/model.py context_row ile aynı
-  const CTX_NAMES = { crypto: ["lead"], us: ["lead"], bist: ["lead", "try"], commodity: ["usd", "risk"], fx: ["usd", "risk"] };
+  const CTX_NAMES = { crypto: ["lead"], us: ["lead"], bist: ["lead", "try", "glob"], commodity: ["usd", "risk"], fx: ["usd", "risk"] };
   function contextNames(market) {
     const out = [];
     for (const n of CTX_NAMES[market] || []) {
       out.push(n + "_mom", n + "_mom_s");
       if (n === "lead") out.push("lead_shock", "rel");
+      if (n === "glob") out.push("glob_r1");
     }
     return out;
   }
