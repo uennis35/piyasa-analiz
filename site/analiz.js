@@ -350,6 +350,87 @@
     return out;
   }
   const fin = (v) => (isNum(v) && Number.isFinite(v) ? v : NaN);
+  function rollMin(x, n, mp) {
+    const out = new Array(x.length).fill(NaN);
+    for (let i = 0; i < x.length; i++) {
+      let cnt = 0, m = Infinity;
+      for (let j = Math.max(0, i - n + 1); j <= i; j++) if (isNum(x[j])) { cnt++; if (x[j] < m) m = x[j]; }
+      if (cnt >= mp) out[i] = m;
+    }
+    return out;
+  }
+  function rollMean(x, n, mp) {
+    const out = new Array(x.length).fill(NaN);
+    for (let i = 0; i < x.length; i++) {
+      let cnt = 0, sum = 0;
+      for (let j = Math.max(0, i - n + 1); j <= i; j++) if (isNum(x[j])) { cnt++; sum += x[j]; }
+      if (cnt >= mp && cnt > 0) out[i] = sum / cnt;
+    }
+    return out;
+  }
+  // pandas rolling(n, min_periods=mp).skew(): düzeltilmiş örneklem çarpıklığı
+  function rollSkew(x, n, mp) {
+    const out = new Array(x.length).fill(NaN);
+    for (let i = 0; i < x.length; i++) {
+      const w = [];
+      for (let j = Math.max(0, i - n + 1); j <= i; j++) if (isNum(x[j])) w.push(x[j]);
+      const k = w.length;
+      if (k < mp || k < 3) continue;
+      const m = w.reduce((a, b) => a + b, 0) / k;
+      let m2 = 0, m3 = 0;
+      for (const v of w) { const d = v - m; m2 += d * d; m3 += d * d * d; }
+      m2 /= k; m3 /= k;
+      if (!(m2 > 0)) continue;
+      out[i] = (Math.sqrt(k * (k - 1)) / (k - 2)) * m3 / Math.pow(m2, 1.5);
+    }
+    return out;
+  }
+  // pandas x.rolling(n, min_periods=mp).corr(y): iki seride de dolu olan çiftlerle Pearson korelasyonu
+  function rollCorr(x, y, n, mp) {
+    const out = new Array(x.length).fill(NaN);
+    for (let i = 0; i < x.length; i++) {
+      const a = [], b = [];
+      for (let j = Math.max(0, i - n + 1); j <= i; j++) if (isNum(x[j]) && isNum(y[j])) { a.push(x[j]); b.push(y[j]); }
+      const k = a.length;
+      if (k < mp || k < 2) continue;
+      const ma = a.reduce((s, v) => s + v, 0) / k, mb = b.reduce((s, v) => s + v, 0) / k;
+      let sab = 0, saa = 0, sbb = 0;
+      for (let q = 0; q < k; q++) { const da = a[q] - ma, db = b[q] - mb; sab += da * db; saa += da * da; sbb += db * db; }
+      out[i] = fin(sab / Math.sqrt(saa * sbb));
+    }
+    return out;
+  }
+  // Ek değişkenler (analysis/extras.py): istatistiksel rejim — çarpıklık, otokorelasyon, trend verimliliği,
+  // en büyük hareket, dipten uzaklık, oynaklığın oynaklığı. extras.stat_frame ile birebir aynı.
+  const STAT_NAMES = ["s_skew", "s_ac1", "s_er", "s_max", "s_low", "s_vv"];
+  function statFeatures(bars, interval) {
+    const c = bars.close, looks = LOOKS[interval];
+    const lr = c.map((v, i) => (i === 0 ? NaN : Math.log(v) - Math.log(c[i - 1])));
+    const lr1 = lr.map((_, i) => (i === 0 ? NaN : lr[i - 1]));
+    const vol = rollStd(lr, 20, 20);
+    const sk = rollSkew(lr, 60, 40), ac = rollCorr(lr, lr1, 60, 40);
+    const absr = lr.map((v) => (isNum(v) ? Math.abs(v) : NaN));
+    const sabs = absr.map((_, i) => { if (i < 19) return NaN; let s = 0; for (let j = i - 19; j <= i; j++) { if (!isNum(absr[j])) return NaN; s += absr[j]; } return s; });
+    const mx = rollMax(lr, 20, 20), mn = rollMin(c, looks[looks.length - 2], 20);
+    const vsd = rollStd(vol, 60, 40), vmu = rollMean(vol, 60, 40);
+    return {
+      s_skew: sk.map((v) => (isNum(v) ? Math.max(-5, Math.min(5, v)) : NaN)),
+      s_ac1: ac,
+      s_er: c.map((v, i) => (i < 20 ? NaN : fin(Math.abs(Math.log(v / c[i - 20])) / sabs[i]))),
+      s_max: mx.map((v, i) => fin(v / vol[i])),
+      s_low: c.map((v, i) => fin(Math.log(v / mn[i]) / vol[i])),
+      s_vv: vsd.map((v, i) => fin(v / vmu[i])),
+    };
+  }
+  // Göreli sıra: v'nin piyasadaki sıralı momentum listesindeki yüzdelik yeri − 0.5 (extras.rank_in ile aynı)
+  function rankIn(sorted, v) {
+    if (!Array.isArray(sorted) || !sorted.length || !isNum(v) || !Number.isFinite(v)) return NaN;
+    v = Number(v.toFixed(6));
+    let lt = 0, eq = 0, n = sorted.length;
+    for (const x of sorted) { if (x < v) lt++; else if (x === v) eq++; }
+    if (eq === 0) { n += 1; eq = 1; }
+    return (lt + (eq + 1) / 2) / n - 0.5;
+  }
   function featureNames(interval) {
     return LOOKS[interval].map((k) => "mom_" + k).concat(["ema_20", "ema_50", "ema_200", "rsi14", "rsi2", "macd", "bb", "vol_ratio", "dd", "range", "score"]);
   }
@@ -410,8 +491,15 @@
     const g = hm.groups[group] || hm.groups.all;
     if (p == null || !g) return { signal: "wait", p: null };
     const out = { p: Number(p.toFixed(4)), signal: "wait", group: hm.groups[group] ? group : "all" };
-    const th = g.t != null ? g.t : hm.t;  // grup kendi eşiğini taşıyabilir
-    const side = p >= 0.5 + th ? "long" : p <= 0.5 - th ? "short" : null;
+    let side;
+    if (g.qhi != null && g.qlo != null) {
+      // göreli kural: olasılık modelin son dönemdeki tahminlerinin üst/alt diliminde mi (research/train.py)
+      side = p >= g.qhi ? "long" : p <= g.qlo ? "short" : null;
+      out.mid = Number(((g.qlo + g.qhi) / 2).toFixed(4));
+    } else {
+      const th = g.t != null ? g.t : hm.t;  // grup kendi eşiğini taşıyabilir
+      side = p >= 0.5 + th ? "long" : p <= 0.5 - th ? "short" : null;
+    }
     if (side) {
       const st = g.stats[side];
       Object.assign(out, { hit: st.hit, base: st.base, n: st.n });
@@ -447,11 +535,21 @@
     const cols = modelFeatures(bars, hm.interval), last = bars.close.length - 1;
     const row = {};
     featureNames(hm.interval).forEach((n, i) => { row[n] = cols[i][last]; });
+    const ctx = (MODEL.context && MODEL.context[horizon] && MODEL.context[horizon][g]) || {};
     if (hm.groups[g] && grp.market) {
-      const ctx = (MODEL.context && MODEL.context[horizon] && MODEL.context[horizon][g]) || {};
       for (const n of contextNames(g)) if (n !== "rel") row[n] = isNum(ctx[n]) ? ctx[n] : NaN;
       const own = row["mom_" + LOOKS[hm.interval][2]];
       row.rel = isNum(own) && !Number.isNaN(own) && isNum(row.lead_mom) && !Number.isNaN(row.lead_mom) ? own - row.lead_mom : NaN;
+    }
+    // Ek değişkenler (analysis/model.py extra_row ile aynı): istatistiksel rejim kendi mumlarından,
+    // piyasa genişliği ve göreli sıra model.json bağlamından (run.py)
+    const ext = (hm.groups[g] && grp.ext) || [];
+    if (ext.includes("stat")) { const st = statFeatures(bars, hm.interval); for (const k of STAT_NAMES) row[k] = st[k][last]; }
+    if (ext.includes("brd")) for (const k of ["b_pos", "b_mean", "b_disp"]) row[k] = isNum(ctx[k]) ? ctx[k] : NaN;
+    if (ext.includes("xs")) {
+      const lk = LOOKS[hm.interval];
+      row.x_rank = rankIn(ctx.xs, row["mom_" + lk[2]]);
+      row.x_rankl = rankIn(ctx.xsl, row["mom_" + lk[4]]);
     }
     const names = grp.feats || featureNames(hm.interval);
     const out = modelDecide(hm, g, modelProb(grp.params, names.map((n) => (n in row ? row[n] : NaN))));
@@ -709,7 +807,7 @@
   }
 
   const api = { ewm, ema, rsi, macd, bollinger, atr, analyze, scoreSeries, components, COMPONENTS, setCombos, combosFor, horizonView, assetView, backtest, labelFor, LABELS,
-    modelFeatures, modelProb, modelDecide, modelApply, setModel, groupOf, toUsd, needsUsd, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h, indicators };
+    modelFeatures, statFeatures, rankIn, modelProb, modelDecide, modelApply, setModel, groupOf, toUsd, needsUsd, featureNames, pyRound, cryptoPair, analyzeCrypto, analyzeStock, parseYahoo, setBridge, hasBridge, quote, ohlc, parseOHLC, OHLC_RANGES, candles, group4h, indicators };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Analiz = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
