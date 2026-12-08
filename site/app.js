@@ -773,9 +773,10 @@ function conflictText(h) {
 function modelText(m) {
   if (m.p == null) return t("model_flat");
   const head = t("model_p", { p: nf(100 * m.p, 0) }) + ". ";
-  if (m.signal !== "wait") return head + t("model_hit", { hit: nf(m.hit, 1), n: m.n.toLocaleString(I18N.locale), base: nf(m.base, 1) });
-  if (m.unreliable) return head + t("model_unrel", { sig: t("sig_" + m.unreliable).toLowerCase() });
-  return head + t("model_flat");
+  const usd = m.usd ? " " + t("model_usd") : "";  // BIST: model dolar bazında
+  if (m.signal !== "wait") return head + t("model_hit", { hit: nf(m.hit, 1), n: m.n.toLocaleString(I18N.locale), base: nf(m.base, 1) }) + usd;
+  if (m.unreliable) return head + t("model_unrel", { sig: t("sig_" + m.unreliable).toLowerCase() }) + usd;
+  return head + t("model_flat") + usd;
 }
 
 async function analyzeNow(a, btn, out) {
