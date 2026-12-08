@@ -14,8 +14,8 @@
 // Güvenlik: şifreler PBKDF2-SHA256 (100.000 tur, kullanıcıya özel tuz) ile saklanır; oturum ve sıfırlama
 // anahtarlarının yalnızca SHA-256 özeti tutulur; giriş denemeleri sınırlanır; yalnızca sitenin adresine CORS izni.
 
-const ALLOWED_ORIGINS = ["https://uennis35.github.io"];
-const SITE_URL = "https://uennis35.github.io/piyasa-analiz/";
+const ALLOWED_ORIGINS = ["https://worthvvhile.com", "https://www.worthvvhile.com", "https://uennis35.github.io"];
+const SITE_URL = "https://worthvvhile.com/";
 const PBKDF2_ITER = 100000;               // Workers'ın izin verdiği üst sınır
 const SESSION_DAYS = 30;
 const RESET_MINUTES = 30;
