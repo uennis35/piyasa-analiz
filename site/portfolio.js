@@ -265,17 +265,18 @@ function renderTotal(v) {
   const sp = el("section", "panel"); sp.id = "pfmStats"; sp.append(pfmStatsBox("total", T)); v.append(sp);
   // Halka: spot değer + marjin özsermaye
   const slices = [];
-  T.S.rows.forEach((r) => { let val = r.v != null ? convert(r.v, r.from) : null, est = false; if (val == null && r.c > 0) { val = convert(r.c, r.from); est = true; } if (val > 0) slices.push({ key: r.it.s, name: String(r.it.n || r.it.s).replace(/[\s,.;:-]+$/, ""), val, est }); });
+  T.S.rows.forEach((r) => { let val = r.v != null ? convert(r.v, r.from) : null, est = false; if (val == null && r.c > 0) { val = convert(r.c, r.from); est = true; } if (val > 0) slices.push({ key: pfKey(r.it), name: String(r.it.n || r.it.s).replace(/[\s,.;:-]+$/, ""), val, est }); });
   T.rows.forEach((x) => { if (x.eq > 0) slices.push({ key: "m:" + x.it.id, name: pfmLabel(x.it), val: x.eq, est: x.k.est }); });
   slices.sort((a, b) => b.val - a.val);
   const tot = slices.reduce((s, x) => s + x.val, 0);
-  pfxColorize(slices, PFM_GET().map((x) => (x.m ? "m:" + x.id : x.s)));
+  pfxColorize(slices, PFM_GET().map((x) => (x.m ? "m:" + x.id : pfKey(x))));
   const d = pfxDonut({ slices, total: tot }); if (d) { d.querySelector("h2").textContent = t("pfm_mix_total"); v.append(d); }
   // Tüm pozisyonlar tek tabloda
   const lp = el("section", "panel"), tb = el("table", "pf-table pfm-table"), hr = el("tr");
   ["pf_col_asset", "pfm_col_type", "pfm_col_value", "pfm_col_pl"].forEach((k) => hr.append(el("th", "", t(k)))); tb.append(hr);
   T.S.rows.forEach((r) => {
     const tr = el("tr"), nm = el("td", "pf-name"), a = el("a", "", r.it.n || r.it.s); a.href = "#/s/" + encodeURIComponent(r.it.s); nm.append(a);
+    if (r.it.w) { const b = el("span", "wal-badge", t("wal_badge")); b.title = r.it.w; nm.append(" ", b); }
     tr.append(nm, el("td", "", t("pfm_spot")), el("td", "num", r.v != null ? money(r.v, r.it.s, r.it.g) : "–"), el("td", "pf-pl " + plClass(r.pl), r.plp != null ? pct(Math.round(r.plp * 100) / 100) : "–"));
     tb.append(tr);
   });
@@ -312,7 +313,7 @@ function renderMargin(v) {
     });
     const sc = el("div", "scroll"); sc.append(tb); lp.append(sc, el("p", "muted pfx-note", t("pfm_liq_note"))); v.append(lp);
     const slices = T.rows.filter((x) => x.eq > 0).map((x) => ({ key: "m:" + x.it.id, name: pfmLabel(x.it), val: x.eq, est: x.k.est })).sort((a, b) => b.val - a.val);
-    pfxColorize(slices, PFM_GET().map((x) => (x.m ? "m:" + x.id : x.s)));
+    pfxColorize(slices, PFM_GET().map((x) => (x.m ? "m:" + x.id : pfKey(x))));
     const d = pfxDonut({ slices, total: slices.reduce((s, x) => s + x.val, 0) }); if (d) { d.querySelector("h2").textContent = t("pfm_mix_margin"); v.append(d); }
     v.append(pfnPanel("margin"));
   } else { const p = el("section", "panel"); p.append(el("p", "", t("pfm_empty"))); v.append(p); }
@@ -382,6 +383,27 @@ async function pfnAsset(sym) {
   const sm = pfSummary(sym); if (!sm || !sm.file) return null;
   if (!PFN_CACHE[sm.file]) PFN_CACHE[sm.file] = fetch("data/assets/" + encodeURIComponent(sm.file) + ".json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return PFN_CACHE[sm.file];
+}
+// Yapay zekâ yorumu için bir varlığın teknik ve haber özeti (her madde ikisinden de bahsetsin diye ayrı alanlar)
+function pfnTechNews(a, sm) {
+  const H = (a && a.horizons) || {}, tech = [], news = [];
+  ["kisa", "orta", "uzun"].forEach((hk) => {
+    const h = H[hk]; if (!h || h.score == null) return;
+    const used = Object.keys(h.used || {}).map((k) => t("ic_" + k)).join("+");
+    tech.push(t("h_" + hk) + ": " + t("sig_" + (h.signal || "wait")) + ", tech " + sgn(h.score) + (used ? " [" + used + "]" : ""));
+  });
+  const ho = H.orta || H.kisa || {};
+  (ho.reasons || []).slice(0, 3).forEach((r) => tech.push(t("r_" + r.k, r.v)));
+  const tg = (a && a.news_target) || (sm && sm.news_target), ns = NEWS && tg && NEWS.scores && NEWS.scores[tg];
+  if (ns) {
+    ["kisa", "orta", "uzun"].forEach((hk) => { const x = ns[hk]; if (x && x.count) news.push(t("h_" + hk) + " news " + sgn(x.score) + " (" + x.count + ")"); });
+    ((NEWS.themes || {})[tg] || []).slice(0, 3).forEach((th) => news.push((th.dir > 0 ? "+" : "-") + t("th_" + th.theme)));
+    (NEWS.items || []).filter((i) => (i.impacts || []).some((m) => m.target === tg)).slice(0, 2).forEach((i) => {
+      const m = i.impacts.find((x) => x.target === tg);
+      news.push((m && m.direction > 0 ? "+ " : "- ") + String(i.title || "").slice(0, 110));
+    });
+  }
+  return { tech: tech.join("; ").slice(0, 380), news: (news.length ? news.join("; ") : "no news for this market").slice(0, 380) };
 }
 // Bir varlık için yükseliş lehine ve aleyhine noktalar (önem sırasına göre)
 function pfnFactors(a, sm) {
@@ -475,10 +497,11 @@ async function pfnAsk(box, btn, items) {
     const sm = pfSummary(it.s) || {}, h = sm.h || {}, a = await pfnAsset(it.s), f = a ? pfnFactors(a, sm) : { up: [], down: [] };
     let weight = null, pl = null, position = "spot";
     if (it.m) { const k = pfmCalc(it), eq = convert(k.equity, k.from); weight = eq != null ? 100 * eq / tot : null; pl = k.plm; position = `${it.side} ${it.lev}x margin, liquidation ${k.liqDist != null ? nf(k.liqDist, 1) + "% away" : "?"}`; }
-    else { const r = T.S.rows.find((x) => x.it.s === it.s); const v = r && r.v != null ? convert(r.v, r.from) : null; weight = v != null ? 100 * v / tot : null; pl = r ? r.plp : null; }
+    else { const r = T.S.rows.find((x) => pfKey(x.it) === pfKey(it)); const v = r && r.v != null ? convert(r.v, r.from) : null; weight = v != null ? 100 * v / tot : null; pl = r ? r.plp : null; }
+    const tn = pfnTechNews(a, sm);
     return { name: it.n, symbol: it.s, market: sm.section || it.g, position, weight, pl, chg: sm.change_pct, signal: sm.signal || "unknown",
       h1: (h.kisa || {}).s || "-", h2: (h.orta || {}).s || "-", h3: (h.uzun || {}).s || "-",
-      note: ("+ " + f.up.slice(0, 2).join("; ") + " / - " + f.down.slice(0, 2).join("; ")).slice(0, 300) };
+      note: ("+ " + f.up.slice(0, 2).join("; ") + " / - " + f.down.slice(0, 2).join("; ")).slice(0, 300), tech: tn.tech, news: tn.news };
   }));
   try {
     const res = await accCall("POST", "/api/ai/portfolio", { items: payload, lang: I18N.lang });
