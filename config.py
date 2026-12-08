@@ -64,3 +64,18 @@ SECTION_NEWS_TARGET = {"crypto": "crypto", "us": "us", "bist": "bist", "commodit
 # Emtiada metal / enerji ayrımı
 COMMODITY_TARGET = {"GC=F": "metals", "SI=F": "metals", "PL=F": "metals", "PA=F": "metals", "HG=F": "metals",
                     "BZ=F": "energy", "CL=F": "energy", "NG=F": "energy"}
+
+
+def _load_bist100() -> list:
+    """BIST 100 bileşenleri (directory.py haftalık olarak KAP'tan yazar). Dosya yoksa boş: yalnız yukarıdaki listeler."""
+    import json
+    from pathlib import Path
+    try:
+        items = json.loads(Path(__file__).with_name("bist100.json").read_text(encoding="utf-8"))["items"]
+        return [(str(s), str(n)) for s, n in items if str(s).endswith(".IS")]
+    except Exception:
+        return []
+
+
+# Saatlik analize ek olarak girer; piyasa sayfasında (BIST) "diğer hisseler" altında görünür
+BIST100 = _load_bist100()
