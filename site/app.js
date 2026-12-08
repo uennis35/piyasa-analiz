@@ -13,7 +13,7 @@ const DEFAULTS = { tech_weight: { kisa: 0.7, orta: 0.75, uzun: 0.9 }, rank_weigh
 const SECTIONS = ["crypto", "us", "bist", "commodities", "fx", "watch"];
 const COMMODITY = { "GC=F": "metals", "SI=F": "metals", "PL=F": "metals", "PA=F": "metals", "HG=F": "metals", "BZ=F": "energy", "CL=F": "energy", "NG=F": "energy" };
 const SERIES = [["close", "close", "--s1"], ["ema50", "EMA50", "--s2"], ["ema200", "EMA200", "--s3"]];
-const REPO = location.hostname.endsWith("github.io") ? `https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}` : "https://github.com";
+const REPO = location.hostname.endsWith("github.io") ? `https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}` : "https://github.com/uennis35/piyasa-analiz";
 const REQ = REPO + "/actions/workflows/guncelle.yml";
 
 let LATEST = null, NEWS = null, SENT = null, LIVE = [], CURRENT = null;
