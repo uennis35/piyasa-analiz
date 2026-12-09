@@ -419,7 +419,7 @@ function renderAccount() {
     const [le, em] = accField(t("acc_email_opt"), "email", { auto: "email", optional: true });
     // E-postasız kayıtta uyarı ve onay kutusu
     const warn = el("div", "acc-warn"), wl = el("label", "acc-check"), cb = el("input"); cb.type = "checkbox";
-    warn.append(el("p", "", "⚠ " + t("acc_no_email_warn")));
+    warn.append(el("p", "", ico("warn"), " " + t("acc_no_email_warn")));
     wl.append(cb, " " + t("acc_no_email_ok")); warn.append(wl);
     const sync = () => { warn.hidden = !!em.value.trim(); };
     em.addEventListener("input", sync); sync();
@@ -431,7 +431,7 @@ function renderAccount() {
     }));
   } else {
     const [le, em] = accField(t("acc_email_opt").replace(/\s*\(.*\)/, ""), "email", { auto: "email", hint: t("acc_forgot_hint") });
-    const backB = el("button", "linkbtn acc-forgot", "← " + t("acc_login")); backB.type = "button";
+    const backB = el("button", "linkbtn acc-forgot", ico("back"), " " + t("acc_login")); backB.type = "button";
     backB.onclick = () => { ACC_TAB = "login"; renderAccount(); };
     wrap.append(accForm(t("acc_forgot"), [le], t("acc_forgot_send"), async () => {
       await accCall("POST", "/api/forgot", { email: em.value.trim() });
@@ -443,7 +443,7 @@ function renderAccountIn(wrap) {
   const u = ACC.user;
   const top = el("section", "panel acc-top");
   top.append(el("h2", "", t("acc_hello", { u: u.username })), el("p", "muted", t("acc_synced")),
-    el("p", u.email ? "muted" : "acc-warn-line", u.email ? t("acc_email_is", { e: u.email }) : "⚠ " + t("acc_email_none")));
+    el("p", u.email ? "muted" : "acc-warn-line", u.email ? t("acc_email_is", { e: u.email }) : [ico("warn"), " " + t("acc_email_none")]));
   const out = el("button", "btn", t("acc_logout")); out.type = "button";
   out.onclick = async () => { try { await accCall("POST", "/api/logout"); } catch (e) { /* zaten geçersiz */ } accSignedOut(); renderAll(); };
   top.append(out);
@@ -607,7 +607,7 @@ function pfxNotesPanel() {
   p.append(el("h2", "", t("pfx_notes")));
   const w = pfxWarnings();
   if (!w.length) p.append(el("p", "muted", t("pfx_notes_none")));
-  else { const ul = el("ul", "pfx-wlist"); w.forEach(([k, s]) => { const li = el("li", "pfx-w " + k); li.append(el("span", "pfx-wi", k === "warn" ? "⚠" : "ℹ"), el("span", "", s)); ul.append(li); }); p.append(ul); }
+  else { const ul = el("ul", "pfx-wlist"); w.forEach(([k, s]) => { const li = el("li", "pfx-w " + k); li.append(el("span", "pfx-wi", ico(k === "warn" ? "warn" : "info")), el("span", "", s)); ul.append(li); }); p.append(ul); }
   // yapay zekâ
   const ai = el("div", "pfx-ai");
   ai.append(el("h3", "", t("pfx_ai")));
