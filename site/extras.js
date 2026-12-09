@@ -1283,6 +1283,7 @@ async function renderFund(code) {
   bar.append(rg, chLockBtn()); ch.append(bar);
   cp.append(ch, wrap, el("p", "muted ch-note", t("fund_no_signal")));
   v.append(cp);
+  ADV.mount(cp, a, { head: ch, tools: bar, after: ch, wrap });
   const src = el("p", "muted fund-src", t("fund_src"));
   v.append(src);
   requestAnimationFrame(draw);
