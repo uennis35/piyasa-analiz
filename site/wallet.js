@@ -268,7 +268,7 @@ function walPanel() {
   f.onsubmit = async (e) => {
     e.preventDefault(); msg.className = "acc-msg"; msg.textContent = "";
     const v = ia.value.trim();
-    if (walLooksSecret(v)) { ia.value = ""; msg.textContent = "⚠ " + t("wal_e_secret"); msg.className = "acc-msg err"; return; }
+    if (walLooksSecret(v)) { ia.value = ""; msg.replaceChildren(ico("warn"), " " + t("wal_e_secret")); msg.className = "acc-msg err"; return; }
     if (!walChain(v)) { msg.textContent = t("wal_e_bad"); msg.className = "acc-msg err"; return; }
     btn.disabled = true; msg.textContent = t("wal_linking");
     try {
@@ -295,7 +295,7 @@ function walPanel() {
     });
     p.append(h, ul, el("p", "muted wal-note", t("wal_cost_note")));
   }
-  p.append(el("p", "muted wal-note", t("wal_chains") + " " + t("wal_exch")), el("p", "wal-secret", "🔒 " + t("wal_secret")));
+  p.append(el("p", "muted wal-note", t("wal_chains") + " " + t("wal_exch")), el("p", "wal-secret", ico("lock"), " " + t("wal_secret")));
   return p;
 }
 // Cüzdan kalemlerinde düzenle düğmesi yerine "Cüzdan" rozeti (miktar zincirden gelir)
