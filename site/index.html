@@ -620,7 +620,7 @@ footer .madeby b { color: var(--text); font-weight: 600; }
 .scr-table .hz .pill { font-size: 11px; }
 .scr-table td:nth-child(2), .scr-table th:nth-child(2), .scr-table .hz { text-align: center; }
 @media (max-width: 720px) { .scr-table tr:not(:first-child) td:nth-child(4) { border-right: 1px solid var(--bub-rim); border-radius: 0 14px 14px 0; } .scr-table tr:not(:first-child):hover td:nth-child(4) { border-color: var(--text); } .scr-table .hz { display: none; } .scr-name small { display: block; } .scr-table td { white-space: normal; } }
-@media (max-width: 480px) { .scr-table td:nth-child(3), .scr-table th:nth-child(3) { display: none; } .scr-table td { padding: 7px 6px; font-size: 13px; } .scr-table { table-layout: fixed; } .scr-table th:nth-child(2) { width: 68px; } .scr-table th:nth-child(4) { width: 70px; } .scr-name a { overflow-wrap: anywhere; } }
+@media (max-width: 480px) { .scr-table td:nth-child(3), .scr-table th:nth-child(3) { display: none; } .scr-table td { padding: 7px 6px; font-size: 13px; } .scr-table { table-layout: fixed; } .scr-table th:nth-child(2) { width: 84px; } .scr-table td:nth-child(2) .pill { white-space: normal; display: inline-block; line-height: 1.2; max-width: 100%; } .scr-table th:nth-child(4) { width: 70px; } .scr-name a { overflow-wrap: anywhere; } }
 .cmp-legend .lg::before { display: none; }
 /* Karşılaştırma */
 .cmp-ctr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -839,5 +839,7 @@ h2 { font-size: 18px; }
 <script src="portfolio.js" defer></script>
 <script src="wallet.js" defer></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+<!-- Cloudflare Web Analytics: cookieless page-view counts -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "31783b3aaae249fe9576ca183c2edc6a"}'></script>
 </body>
 </html>
