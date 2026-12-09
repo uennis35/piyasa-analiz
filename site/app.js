@@ -2,7 +2,12 @@
 "use strict";
 const { t } = I18N;
 const $ = (id) => document.getElementById(id);
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// el(etiket, sınıf, ...içerik): içerik metin, düğüm (ör. ico()) ya da bunların dizisi olabilir
+const el = (tag, cls, ...kids) => {
+  const e = document.createElement(tag); if (cls) e.className = cls;
+  for (const k of kids) { if (k == null) continue; if (Array.isArray(k)) k.forEach((x) => x != null && e.append(x instanceof Node ? x : String(x))); else e.append(k instanceof Node ? k : String(k)); }
+  return e;
+};
 const NS = "http://www.w3.org/2000/svg";
 const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* gizli mod */ } } };
@@ -46,7 +51,35 @@ function money(v, sym, group) {
 const pct = (v) => v == null ? "–" : (v > 0 ? "+" : "") + nf(v) + "%";
 const sgn = (v) => (v > 0 ? "+" : "") + v;
 const dir = (s) => s >= 15 ? "up" : s <= -15 ? "down" : "flat";
-const ICON = { up: "▲", down: "▼", flat: "■" };
+// Vektör simgeler (emoji/özel karakter yerine; her cihazda aynı ve keskin görünür)
+const SVG_IC = {
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  warn: '<path d="M12 3.2 22 20.5H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.25" fill="currentColor"/>',
+  info: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/>',
+  sun: '<circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  moon: '<path d="M20 14.6A8.5 8.5 0 1 1 9.4 4a7 7 0 0 0 10.6 10.6z" fill="currentColor"/>',
+  star: '<path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
+  "star-o": '<path d="m12 3.6 2.6 5.5 6 .7-4.4 4.1 1.1 6L12 17l-5.3 2.9 1.1-6-4.4-4.1 6-.7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="2"/>',
+  check: '<path d="m4.5 12.5 4.8 4.8L19.5 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  cross: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>',
+  chev: '<path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  up: '<path d="M12 5 20.5 18.5h-17z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+  down: '<path d="M12 19 3.5 5.5h17z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
+  flat: '<rect x="5.5" y="5.5" width="13" height="13" rx="2.5" fill="currentColor"/>',
+  reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 3.5v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function ico(name, cls) {
+  const s = document.createElement("span"); s.className = "vi" + (cls ? " " + cls : ""); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = '<svg viewBox="0 0 24 24" focusable="false">' + (SVG_IC[name] || "") + "</svg>";
+  return s;
+}
+// Çevirilerdeki ☆ işaretini vektör yıldızla değiştirir
+function iconText(str) { const f = document.createDocumentFragment(); String(str).split("☆").forEach((p, i) => { if (i) f.append(ico("star-o")); f.append(p); }); return f; }
+const ICON = { up: "up", down: "down", flat: "flat" };
 const time = (iso) => new Date(iso).toLocaleString(I18N.locale, { dateStyle: "medium", timeStyle: "short" });
 function ago(iso) {
   const m = Math.max(1, Math.round((Date.now() - new Date(iso)) / 60000));
@@ -57,12 +90,12 @@ const signalFor = (s) => s >= settings().signal_threshold ? "long" : s <= -setti
 const fwdText = (h) => { const x = settings().horizons[h]; return t("fwd_" + x.interval, { n: x.fwd }); };
 function sigSpan(score, lab) {
   const s = el("span", "sig " + dir(score));
-  s.append(el("i", "", ICON[dir(score)]), t("lab_" + (lab || labelFor(score))) + " (" + sgn(score) + ")");
+  s.append(el("i", "", ico(ICON[dir(score)])), t("lab_" + (lab || labelFor(score))) + " (" + sgn(score) + ")");
   return s;
 }
 function newsSpan(ns) {
   const s = el("span", "sig " + dir(ns.score));
-  s.append(el("i", "", ICON[dir(ns.score)]), t("nlab_" + ns.label) + " (" + sgn(ns.score) + ")");
+  s.append(el("i", "", ico(ICON[dir(ns.score)])), t("nlab_" + ns.label) + " (" + sgn(ns.score) + ")");
   return s;
 }
 const pill = (sig) => el("span", "pill " + sig, t("sig_" + sig));
@@ -238,7 +271,7 @@ function renderChromeText() {
   document.documentElement.lang = I18N.lang;
   $("t_title").title = t("subtitle");  // logo görsel; kapsam bilgisi ipucu olarak
   const dark = document.documentElement.dataset.theme === "dark";
-  $("theme").textContent = dark ? "☀ " + t("theme_light") : "☾ " + t("theme_dark");
+  $("theme").replaceChildren(ico(dark ? "sun" : "moon"), " " + (dark ? t("theme_light") : t("theme_dark")));
   $("theme").setAttribute("aria-pressed", dark);
   const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = dark ? "#000000" : "#f5f6f8";
   $("lang").setAttribute("aria-label", t("language"));
@@ -369,7 +402,7 @@ async function renderTrack() {
       const li = el("li"), a = el("a"); a.href = "#/s/" + encodeURIComponent(r.s);
       const nm = el("span", "nm", r.n); nm.append(el("small", "", r.s.replace(/-USD$/, "") + " · " + HL(r.h) + " · " + r.d));
       const px = el("span", "muted num", money(r.px, r.s, r.g) + (done ? " → " + money(r.exit, r.s, r.g) : ""));
-      const res = done ? el("span", "num " + (r.hit ? "up" : "down"), (r.hit ? "✓ " : "✗ ") + pct(r.ret)) : el("span", "muted", t("track_due", { date: r.due }));
+      const res = done ? el("span", "num " + (r.hit ? "up" : "down"), ico(r.hit ? "check" : "cross"), " " + pct(r.ret)) : el("span", "muted", t("track_due", { date: r.due }));
       a.append(nm, pill(r.sig), px, res); li.append(a); ul.append(li);
     });
     p.append(ul);
@@ -410,17 +443,17 @@ function sigWithPill(score, sig, edge, pick) {
 // "**kalın** metin" -> <b>kalın</b> metin (çeviriler düz metin kalır)
 function boldText(text) {
   const f = document.createDocumentFragment();
-  text.split("**").forEach((part, i) => f.append(i % 2 ? el("b", "", part) : document.createTextNode(part)));
+  text.split("**").forEach((part, i) => f.append(i % 2 ? el("b", "", iconText(part)) : iconText(part)));
   return f;
 }
 function guidePanel() {
-  const b = el("button", "btn guidebtn", "ⓘ " + t("guide_title")); b.type = "button";
+  const b = el("button", "btn guidebtn", ico("info"), " " + t("guide_title")); b.type = "button";
   b.onclick = openGuide;
   return b;
 }
 function openGuide() {
   const d = el("dialog", "guide-dlg");
-  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
+  const x = el("button", "btn x", ico("x")); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
   const ul = el("ul");
   for (const k of ["guide_price", "guide_signal", "guide_prob", "guide_strength", "guide_fg", "guide_use"]) { const li = el("li"); li.append(boldText(t(k, { L: t("sig_long"), S: t("sig_short"), W: t("sig_wait") }))); ul.append(li); }
   d.append(x, el("h2", "", t("guide_title")), ul, el("p", "muted", t("guide_note")));
@@ -452,7 +485,7 @@ function chgSpan(v) { const c = el("span", "num " + (v > 0 ? "up" : v < 0 ? "dow
 function card(a) {
   const c = el("a", "card"); c.href = "#/a/" + a.file;
   const top = el("div", "top"), nm = el("strong", "", a.name);
-  if (a.user) nm.append(el("span", "badge", "★"));
+  if (a.user) nm.append(el("span", "badge", ico("star")));
   if (typeof starButton === "function") nm.append(starButton(a));
   top.append(nm, pill(a.view || a.signal));
   const price = el("div", "price num", money(a.price, a.symbol, a.group) + " ");
@@ -598,7 +631,7 @@ function foldPanel(p) {
   const h2 = p.querySelector(".panel-head h2");
   const d = el("details", "panel fold");
   const s = el("summary");
-  s.append(el("span", "fold-title", h2 ? h2.textContent : ""), el("span", "chev", "▾"));
+  s.append(el("span", "fold-title", h2 ? h2.textContent : ""), el("span", "chev", ico("chev")));
   if (h2) h2.remove();
   const body = el("div", "fold-body");
   body.append(...p.childNodes);
@@ -723,7 +756,7 @@ function infoPanel(a) {
     head.append(h);
     const rows = [];
     const add = (key, val, extra) => { if (val == null || val === "–") return; rows.push([key, val, extra]); };
-    const chg = (x) => { if (x == null) return null; const s = el("span", "num " + (x > 0 ? "up" : x < 0 ? "down" : "muted"), (x > 0 ? "▲ " : x < 0 ? "▼ " : "") + nf(Math.abs(x), 2) + "%"); return s; };
+    const chg = (x) => { if (x == null) return null; const s = el("span", "num " + (x > 0 ? "up" : x < 0 ? "down" : "muted"), ""); if (x) s.append(ico(x > 0 ? "up" : "down"), " "); s.append(nf(Math.abs(x), 2) + "%"); return s; };
     if (coin) {
       add("mcap", compactMoney(d.market_cap, from), chg(d.mcap_chg));
       add("vol24", compactMoney(d.volume, from));
@@ -801,7 +834,7 @@ function assetTrackPanel(a) {
         const nm = el("span", "nm", t("h_" + r.h)); nm.append(el("small", "", r.d));
         const done = r.exit != null;
         const px = el("span", "muted num", money(r.px, a.symbol, a.group) + (done ? " → " + money(r.exit, a.symbol, a.group) : ""));
-        const res = done ? el("span", "num " + (r.hit ? "up" : "down"), (r.hit ? "✓ " : "✗ ") + pct(r.ret)) : el("span", "muted", t("track_due", { date: r.due }));
+        const res = done ? el("span", "num " + (r.hit ? "up" : "down"), ico(r.hit ? "check" : "cross"), " " + pct(r.ret)) : el("span", "muted", t("track_due", { date: r.due }));
         row.append(nm, pill(r.sig), px, res); li.append(row); ul.append(li);
       });
       p.append(sum, ul);
@@ -830,7 +863,7 @@ function signalPanel(a) {
   if (a.live_at && a.live_prev) {
     const same = a.live_prev === a.signal;
     live.classList.remove("muted"); live.classList.add("live-done");
-    live.textContent = "✓ " + t(same ? "live_done" : "live_changed", { time: time(a.live_at), sig: t("sig_" + a.signal), old: t("sig_" + a.live_prev) });
+    live.replaceChildren(ico("check"), " " + t(same ? "live_done" : "live_changed", { time: time(a.live_at), sig: t("sig_" + a.signal), old: t("sig_" + a.live_prev) }));
   }
   btn.onclick = () => analyzeNow(a, btn, live);
   l.append(btn, live);
@@ -956,7 +989,7 @@ function chLockBtn() {
   const lk = el("button", "ch-lock"); lk.type = "button"; lk.setAttribute("role", "switch");
   const syncLock = () => {
     lk.setAttribute("aria-checked", CHART.lock); lk.title = CHART.lock ? t("ch_lock_tip") : t("ch_lock");
-    lk.replaceChildren(el("span", "lk-ic", CHART.lock ? "🔒" : "🔓"), el("span", "lk-tr"), el("span", "lk-lab", t("ch_lock")));
+    lk.replaceChildren(el("span", "lk-ic", ico(CHART.lock ? "lock" : "unlock")), el("span", "lk-tr"), el("span", "lk-lab", t("ch_lock")));
     document.querySelectorAll(".ch-svg").forEach((s) => s.classList.toggle("locked", CHART.lock));
   };
   lk.onclick = () => { CHART.lock = !CHART.lock; store.set("chlock", CHART.lock ? "1" : "0"); syncLock(); };
@@ -1063,7 +1096,7 @@ function chartView(wrap, bars, type, a) {
   const kids = [svg, tip];
   if (pan) {
     const z = el("div", "ch-zoom");
-    [["−", t("ch_zoom_out"), () => zoom(1.4)], ["+", t("ch_zoom_in"), () => zoom(1 / 1.4)], ["⟲", t("ch_reset"), () => { st.e = bars.t.length; st.s = Math.max(0, st.e - fit); paint(); }]]
+    [["−", t("ch_zoom_out"), () => zoom(1.4)], ["+", t("ch_zoom_in"), () => zoom(1 / 1.4)], [ico("reset"), t("ch_reset"), () => { st.e = bars.t.length; st.s = Math.max(0, st.e - fit); paint(); }]]
       .forEach(([s, lab, fn]) => { const b = el("button", "", s); b.type = "button"; b.title = lab; b.setAttribute("aria-label", lab); b.onclick = fn; z.append(b); });
     kids.push(z);
   }
@@ -1371,7 +1404,7 @@ function newsItem(it, target) {
   for (const m of it.impacts) {
     if (m.target !== target) continue;
     const d = m.direction > 0 ? "up" : "down";
-    chips.append(el("span", "chip " + d, ICON[d] + " " + t("h_" + m.horizon) + (Math.abs(m.direction) > 1 ? " · " + t("strong") : "")));
+    chips.append(el("span", "chip " + d, ico(ICON[d]), " " + t("h_" + m.horizon) + (Math.abs(m.direction) > 1 ? " · " + t("strong") : "")));
   }
   (it.themes || []).forEach((x) => chips.append(el("span", "chip", t("th_" + x))));
   const a = el("a", "", it.title);
