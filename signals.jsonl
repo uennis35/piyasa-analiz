@@ -1014,3 +1014,4 @@
 {"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5705, "px": 0.83348}
 {"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "MPARK.IS", "n": "MLP Sağlık Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.53, "px": 435.75}
 {"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "TRGYO.IS", "n": "Torunlar GYO", "g": "stock", "h": "orta", "sig": "long", "p": 0.5327, "px": 80.15}
+{"d": "2026-12-09", "t": "2026-12-09T14:27+00:00", "s": "AKSA.IS", "n": "Aksa Akrilik Kimya", "g": "stock", "h": "orta", "sig": "long", "p": 0.5291, "px": 10.26}
