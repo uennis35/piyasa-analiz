@@ -277,7 +277,7 @@
 {"d": "2026-12-04", "t": "2026-12-04T09:29+00:00", "s": "GBPUSD=X", "n": "GBP/USD", "g": "fx", "h": "kisa", "sig": "short", "p": 0.446, "px": 1.29, "exit": 1.3, "te": "2026-12-09T09:45+00:00", "ret": -0.78, "hit": false}
 {"d": "2026-12-04", "t": "2026-12-04T09:53+00:00", "s": "ETC-USD", "n": "Ethereum Classic", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5539, "px": 5.17, "exit": 4.3, "te": "2026-12-05T10:08+00:00", "ret": -16.83, "hit": false}
 {"d": "2026-12-04", "t": "2026-12-04T09:53+00:00", "s": "XRP-USD", "n": "XRP", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5523, "px": 0.81590003, "exit": 0.76059997, "te": "2026-12-05T10:08+00:00", "ret": -6.78, "hit": false}
-{"d": "2026-12-04", "t": "2026-12-04T12:54+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5536, "px": 0.83393002}
+{"d": "2026-12-04", "t": "2026-12-04T12:54+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5536, "px": 0.83393002, "exit": 0.83385003, "te": "2026-12-09T13:09+00:00", "ret": -0.01, "hit": false}
 {"d": "2026-12-04", "t": "2026-12-04T14:31+00:00", "s": "AMAT", "n": "Applied Materials", "g": "stock", "h": "orta", "sig": "long", "p": 0.5837, "px": 324.51}
 {"d": "2026-12-04", "t": "2026-12-04T14:31+00:00", "s": "NG=F", "n": "Natural Gas", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5548, "px": 3.61}
 {"d": "2026-12-04", "t": "2026-12-04T14:51+00:00", "s": "LTC-USD", "n": "Litecoin", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5501, "px": 39.04, "exit": 31.88, "te": "2026-12-05T14:58+00:00", "ret": -18.34, "hit": false}
@@ -1008,3 +1008,4 @@
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "RGYAS.IS", "n": "Rönesans Gayrimenkul Yatırım", "g": "stock", "h": "orta", "sig": "long", "p": 0.5331, "px": 150.1}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5363, "px": 106.3}
 {"d": "2026-12-09", "t": "2026-12-09T09:49+00:00", "s": "TRALT.IS", "n": "Türk Altın İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5282, "px": 36.0}
+{"d": "2026-12-09", "t": "2026-12-09T13:09+00:00", "s": "TCELL.IS", "n": "Turkcell İletişim Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5326, "px": 75.2}
