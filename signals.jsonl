@@ -969,3 +969,4 @@
 {"d": "2026-12-09", "t": "2026-12-09T00:17+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "orta", "sig": "short", "p": 0.4655, "px": 30.9}
 {"d": "2026-12-09", "t": "2026-12-09T00:17+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5769, "px": 30.9}
 {"d": "2026-12-09", "t": "2026-12-09T00:17+00:00", "s": "ZOREN.IS", "n": "Zorlu Enerji Elektrik Üretim", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4441, "px": 1.17}
+{"d": "2026-12-09", "t": "2026-12-09T02:11+00:00", "s": "BZ=F", "n": "Brent Crude", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5323, "px": 90.88}
