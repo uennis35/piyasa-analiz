@@ -300,6 +300,15 @@ svg text.lbl { fill: var(--text-2); }
 @media (prefers-reduced-motion: reduce) { .ch-svg.ch-in { animation: none; } .chart-wrap { transition: none; } }
 .ch-svg.pan { cursor: grab; user-select: none; -webkit-user-select: none; }
 .ch-svg.pan.dragging { cursor: grabbing; }
+.ch-svg.locked { touch-action: none; }
+.ch-lock { display: none; align-items: center; gap: 7px; padding: 4px 10px 4px 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ch-lock .lk-ic { font-size: 14px; line-height: 1; }
+.ch-lock .lk-tr { position: relative; width: 30px; height: 18px; border-radius: 999px; background: var(--line); transition: background-color .2s ease; flex: none; }
+.ch-lock .lk-tr::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .2s ease; }
+.ch-lock[aria-checked="true"] { color: var(--text); border-color: var(--text-3); }
+.ch-lock[aria-checked="true"] .lk-tr { background: var(--up); }
+.ch-lock[aria-checked="true"] .lk-tr::after { transform: translateX(12px); background: #fff; }
+@media (hover: none), (pointer: coarse) { .ch-lock { display: inline-flex; } }
 .ch-svg text.lasttag { fill: #fff; font-weight: 600; }
 .seg[hidden] { display: none; }
 .seg button:disabled { opacity: .35; cursor: not-allowed; }
