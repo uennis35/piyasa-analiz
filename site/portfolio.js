@@ -302,7 +302,7 @@ function renderMargin(v) {
       const nm = el("td", "pf-name"), a = el("a", "", it.n || it.s); a.href = "#/s/" + encodeURIComponent(it.s); nm.append(a, el("small", "muted", " " + it.s.replace(/-USD$/, "")));
       const ty = el("td"); ty.append(el("span", "pfm-side " + it.side, `${it.lev}x ${pfmSideTxt(it)}`));
       const liq = el("td", "num" + (k.liqDist != null && k.liqDist < 10 ? " down" : ""), money(k.liq, it.s, it.g) + (k.liqDist != null ? ` (${nf(k.liqDist, 1)}%)` : ""));
-      const act = el("td", "pfm-act"), eb = el("button", "btn ic-btn", "✎"), db = el("button", "btn ic-btn", "✕");
+      const act = el("td", "pfm-act"), eb = el("button", "btn ic-btn", ico("edit")), db = el("button", "btn ic-btn", ico("x"));
       eb.type = db.type = "button"; eb.title = t("pfm_edit_title"); db.title = t("pfm_remove"); eb.setAttribute("aria-label", t("pfm_edit_title")); db.setAttribute("aria-label", t("pfm_remove"));
       eb.onclick = () => { PFM_EDIT = it.id; renderPortfolio(); const f = $("view").querySelector(".pfm-add"); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" }); };
       db.onclick = () => { pfmSave(pfmList().filter((y) => y.id !== it.id)); toast(t("pfm_removed")); renderPortfolio(); };
@@ -453,7 +453,7 @@ function pfnPanel(scope) {
   p.append(el("h2", "", t("pfx_notes")));
   const few = t("pfx_w_few", { n: getPf().length });  // toplam görünümde marjin varsa "az varlık" uyarısı yanıltır
   const w = (scope !== "margin" && getPf().length ? pfxWarnings().filter(([, s]) => !(scope === "total" && pfmList().length && s === few)) : []).concat(scope !== "spot" ? pfmWarnings() : []);
-  if (w.length) { const ul = el("ul", "pfx-wlist"); w.forEach(([k, s]) => { const li = el("li", "pfx-w " + k); li.append(el("span", "pfx-wi", k === "warn" ? "⚠" : "ℹ"), el("span", "", s)); ul.append(li); }); p.append(ul); }
+  if (w.length) { const ul = el("ul", "pfx-wlist"); w.forEach(([k, s]) => { const li = el("li", "pfx-w " + k); li.append(el("span", "pfx-wi", ico(k === "warn" ? "warn" : "info")), el("span", "", s)); ul.append(li); }); p.append(ul); }
   // Varlık başına notlar
   const items = (scope !== "margin" ? getPf().map((it) => ({ it, short: false, label: String(it.n || it.s).replace(/[\s,.;:-]+$/, "") })) : [])
     .concat(scope !== "spot" ? pfmList().map((it) => ({ it, short: it.side === "short", label: pfmLabel(it) })) : []);
@@ -473,8 +473,8 @@ function pfnPanel(scope) {
         const H = a.horizons || {}, line = el("p", "muted pfn-over");
         line.textContent = ["kisa", "orta", "uzun"].filter((k) => H[k] && H[k].combined != null).map((k) => t("pfn_overall", { h: t("h_" + k), lab: t("lab_" + H[k].combined_label).toLowerCase(), score: sgn(H[k].combined) })).join(" · ");
         const f = pfnFactors(a, sm), pro = short ? f.down : f.up, con = short ? f.up : f.down;
-        const col = (cls, title, list) => { const c = el("div", "pfn-col " + cls); c.append(el("span", "pfn-col-h", title)); const ul = el("ul"); (list.length ? list : [t("pfn_none")]).forEach((s) => ul.append(el("li", list.length ? "" : "muted", s))); c.append(ul); return c; };
-        const cols = el("div", "pfn-cols"); cols.append(col("pro", "▲ " + t("pfn_for"), pro), col("con", "▼ " + t("pfn_against"), con));
+        const col = (cls, title, list, icn) => { const c = el("div", "pfn-col " + cls); c.append(el("span", "pfn-col-h", ico(icn), " " + title)); const ul = el("ul"); (list.length ? list : [t("pfn_none")]).forEach((s) => ul.append(el("li", list.length ? "" : "muted", s))); c.append(ul); return c; };
+        const cols = el("div", "pfn-cols"); cols.append(col("pro", t("pfn_for"), pro, "up"), col("con", t("pfn_against"), con, "down"));
         body.append(line, cols);
       });
     });
