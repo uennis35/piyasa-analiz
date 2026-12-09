@@ -1007,3 +1007,4 @@
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "OYAKC.IS", "n": "Oyak Çimento Fabrikaları", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5675, "px": 16.96}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "RGYAS.IS", "n": "Rönesans Gayrimenkul Yatırım", "g": "stock", "h": "orta", "sig": "long", "p": 0.5331, "px": 150.1}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5363, "px": 106.3}
+{"d": "2026-12-09", "t": "2026-12-09T09:49+00:00", "s": "TRALT.IS", "n": "Türk Altın İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5282, "px": 36.0}
