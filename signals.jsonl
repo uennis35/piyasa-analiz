@@ -988,3 +988,13 @@
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "TTRAK.IS", "n": "Türk Traktör Ve Ziraat Makineleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5281, "px": 298.0}
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "TUKAS.IS", "n": "Tukaş Gıda", "g": "stock", "h": "orta", "sig": "long", "p": 0.5286, "px": 1.85}
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "VESTL.IS", "n": "Vestel Elektronik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5291, "px": 11.4}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "ASELS.IS", "n": "Aselsan", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5674, "px": 335.5}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "EGEEN.IS", "n": "Ege Endüstri Ve Ticaret", "g": "stock", "h": "orta", "sig": "long", "p": 0.5362, "px": 3902.5}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "EURTRY=X", "n": "EUR/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5805, "px": 55.53}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "GBPTRY=X", "n": "GBP/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5717, "px": 66.52}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "GRSEL.IS", "n": "Gür-SEL Turizm Taşımacılık Ve Servis Ticaret", "g": "stock", "h": "orta", "sig": "long", "p": 0.5331, "px": 209.9}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "JPY=X", "n": "USD/JPY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5699, "px": 161.2}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "KRDMD.IS", "n": "Kardemir Karabük Demir Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5322, "px": 34.46}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "ODAS.IS", "n": "Odaş Elektrik Üretim Sanayi Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4722, "px": 3.53}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "PETKM.IS", "n": "Petkim Petrokimya Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5363, "px": 14.55}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "TURSG.IS", "n": "Türkiye Sigorta", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4853, "px": 2.65}
