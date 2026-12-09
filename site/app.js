@@ -934,7 +934,7 @@ const CHART = {
   range: CH_RANGES.includes(store.get("crange")) ? store.get("crange") : "3m",
   iv: CH_IVS.includes(store.get("civ")) ? store.get("civ") : "1d",
   type: store.get("ctype") === "line" ? "line" : "candle",
-  cache: {}, seq: 0, st: null,
+  cache: {}, seq: 0, st: null, lock: store.get("chlock") === "1",
   ind: (() => { try { const v = JSON.parse(store.get("cind")); if (Array.isArray(v)) return new Set(v); } catch (e) { /* yok */ } return new Set(["vol", "ema"]); })(),
 };
 // Grafikte açılıp kapanabilen katmanlar: [anahtar, etiket anahtarı, renk]
@@ -966,7 +966,16 @@ function chartPanel(a) {
   const ty = segGroup(t("ch_type"), [["candle", ""], ["line", ""]], CHART.type, (k) => { CHART.type = k; store.set("ctype", k); sync(); drawChart(a); });
   ty.querySelectorAll("button").forEach((b) => { const lab = t(b.dataset.k === "candle" ? "ch_candle" : "ch_line"); b.classList.add("ic"); b.title = lab; b.setAttribute("aria-label", lab); b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' + ICONS[b.dataset.k] + "</svg>"; });
   sync();
-  bar.append(rg, iv, ty);
+  // Dokunmatik ekranlarda kilit: grafik kaymaz, parmak gezdirince değerler okunur
+  const lk = el("button", "ch-lock"); lk.type = "button"; lk.setAttribute("role", "switch");
+  const syncLock = () => {
+    lk.setAttribute("aria-checked", CHART.lock); lk.title = CHART.lock ? t("ch_lock_tip") : t("ch_lock");
+    lk.replaceChildren(el("span", "lk-ic", CHART.lock ? "🔒" : "🔓"), el("span", "lk-tr"), el("span", "lk-lab", t("ch_lock")));
+    document.querySelectorAll(".ch-svg").forEach((s) => s.classList.toggle("locked", CHART.lock));
+  };
+  lk.onclick = () => { CHART.lock = !CHART.lock; store.set("chlock", CHART.lock ? "1" : "0"); syncLock(); };
+  syncLock();
+  bar.append(rg, iv, ty, lk);
   head.append(bar);
   const lg = el("div", "legend ch-chips"); lg.id = "chLegend";
   CH_IND.forEach(([k, lab, c]) => {
@@ -1045,7 +1054,7 @@ function chartView(wrap, bars, type, a) {
   const fit = pan ? Math.max(20, Math.min(n, Math.round((W0 - 72) / (W0 < 600 ? 8 : 9)))) : n;
   const st = { bars, type, a, s: n - fit, e: n, hover: null, fresh: true };
   CHART.st = st;
-  const svg = svgEl("svg", { role: "img", class: "ch-svg" + (pan ? " pan" : ""), "aria-label": t("chart_name", { name: a.name }) });
+  const svg = svgEl("svg", { role: "img", class: "ch-svg" + (pan ? " pan" : "") + (CHART.lock ? " locked" : ""), "aria-label": t("chart_name", { name: a.name }) });
   const tip = el("div", "tip"); tip.hidden = true;
   const kids = [svg, tip];
   if (pan) {
@@ -1208,6 +1217,11 @@ function chartView(wrap, bars, type, a) {
   const toSvg = (ev) => { const r = svg.getBoundingClientRect(); return { px: ((ev.clientX - r.left) / r.width) * geo.W, py: ((ev.clientY - r.top) / r.height) * geo.H, r }; };
   let drag = null;
   svg.addEventListener("pointerdown", (ev) => {
+    if (CHART.lock && geo && ev.pointerType !== "mouse") {  // kilitli: kaydırma yok, dokunulan mum okunur
+      const p = toSvg(ev); st.hover = { px: p.px, py: p.py }; hover();
+      try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* yok */ }
+      return;
+    }
     if (!pan || ev.button > 0) return;
     drag = { x: ev.clientX, s: st.s, e: st.e, id: ev.pointerId, moved: false };
   }, { signal: ac.signal });
@@ -1227,11 +1241,11 @@ function chartView(wrap, bars, type, a) {
   const end = () => { drag = null; svg.classList.remove("dragging"); };
   svg.addEventListener("pointerup", end, { signal: ac.signal });
   svg.addEventListener("pointercancel", end, { signal: ac.signal });
-  svg.addEventListener("pointerleave", () => { if (!drag) { st.hover = null; hover(); } }, { signal: ac.signal });
+  svg.addEventListener("pointerleave", (ev) => { if (!drag && !(CHART.lock && ev.pointerType !== "mouse")) { st.hover = null; hover(); } }, { signal: ac.signal });
   // Dokunmatik yüzey: iki parmakla yatay kaydırma sola-sağa taşır, sıkıştırma (ctrl+tekerlek) yakınlaştırır.
   // Düz dikey tekerlek sayfayı kaydırmaya devam eder.
   svg.addEventListener("wheel", (ev) => {
-    if (!pan || !geo) return;
+    if (!pan || !geo || CHART.lock) return;
     if (ev.ctrlKey || ev.metaKey) {
       ev.preventDefault();
       const p = toSvg(ev);
