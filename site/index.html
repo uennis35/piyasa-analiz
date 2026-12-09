@@ -301,6 +301,12 @@ svg text.lbl { fill: var(--text-2); }
 .ch-svg.pan { cursor: grab; user-select: none; -webkit-user-select: none; }
 .ch-svg.pan.dragging { cursor: grabbing; }
 .ch-svg.locked { touch-action: none; }
+/* TEFAS fon sayfası */
+.fret { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.fret-c { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.fret-c span { font-size: 12.5px; } .fret-c b { font-size: 17px; }
+.fret-meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; font-size: 14px; }
+.fund-src { font-size: 12.5px; margin: 4px 2px 18px; }
 .ch-lock { display: none; align-items: center; gap: 7px; padding: 4px 10px 4px 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ch-lock .lk-ic { font-size: 14px; line-height: 1; }
 .ch-lock .lk-tr { position: relative; width: 30px; height: 18px; border-radius: 999px; background: var(--line); transition: background-color .2s ease; flex: none; }
