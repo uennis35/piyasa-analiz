@@ -1,5 +1,5 @@
 /* Uygulama kabuğu çevrimdışı açılsın; veriler her zaman önce ağdan (yoksa son kaydedilen). */
-const VERSION = "pa-v27";
+const VERSION = "pa-v28";
 const SHELL = ["./", "index.html", "app.js", "analiz.js", "i18n.js", "extras.js", "advanced.js", "tools.js", "research.js", "wallet.js", "account.js", "portfolio.js", "manifest.webmanifest", "icon.svg", "icon-192.png"];
 
 self.addEventListener("install", (e) => {
