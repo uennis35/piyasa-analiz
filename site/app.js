@@ -251,6 +251,8 @@ function renderChromeText() {
   if (cr) {
     cr.replaceChildren(t("credit_data") + " ", link("CoinGecko", "https://www.coingecko.com"), ", ", link("Binance", "https://www.binance.com"), ", ", link("Yahoo Finance", "https://finance.yahoo.com"), ", ", link("CoinMarketCap", "https://coinmarketcap.com"), ". " + t("credit_note"));
   }
+  const mb = $("madeby");
+  if (mb) { const nm = el("b", "", "Utku Emen"); const [x, y] = t("made_by").split("{name}"); mb.replaceChildren("© " + new Date().getFullYear() + " Worthvvhile · " + x, nm, y || ""); }
   if (typeof trackNav === "function") trackNav();
   $("updated").textContent = LATEST ? t("updated", { time: time(LATEST.generated_at) }) : "";
   const fg = $("fg"); fg.replaceChildren();
