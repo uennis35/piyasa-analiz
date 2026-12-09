@@ -183,16 +183,16 @@ const ADV = (() => {
   }
 
   // ---------------------------------------------------------------- çizimler (zaman + fiyat olarak saklanır; aralık/mum değişse de yerinde kalır)
-  const TOOLS = [
-    ["trend", 2, '<path d="M4 19L20 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4" cy="19" r="2" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/>'],
-    ["ray", 2, '<path d="M4 18L21 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="currentColor"/><path d="M18 5l3 1-1 3" fill="none" stroke="currentColor" stroke-width="1.6"/>'],
-    ["hline", 1, '<path d="M3 12h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/>'],
-    ["vline", 1, '<path d="M12 3v18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/>'],
-    ["rect", 2, '<rect x="4" y="6" width="16" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/>'],
-    ["fib", 2, '<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18" stroke="currentColor" stroke-width="1.5"/><path d="M5 19L19 5" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/>'],
-    ["channel", 3, '<path d="M3 15L15 5M9 20L21 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
-    ["text", 1, '<path d="M5 6h14M12 6v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
-    ["measure", 2, '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'],
+  const TOOLS = [  // [araç, nokta sayısı, simge, grup]
+    ["trend", 2, '<path d="M6.2 17.8 17.8 6.2"/><circle cx="5" cy="19" r="1.9" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="1.9" fill="currentColor" stroke="none"/>', 1],
+    ["ray", 2, '<path d="M6.3 17.4 20 7"/><circle cx="5" cy="18.4" r="1.9" fill="currentColor" stroke="none"/><path d="M15.8 6.6H20.4V11"/>', 1],
+    ["hline", 1, '<path d="M3 12h6.8M14.2 12H21"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/>', 1],
+    ["vline", 1, '<path d="M12 3v6.8M12 14.2V21"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/>', 1],
+    ["channel", 3, '<path d="M5 15.5 15.5 5M8.5 19 19 8.5"/><circle cx="5" cy="15.5" r="1.9" fill="currentColor" stroke="none"/><circle cx="15.5" cy="5" r="1.9" fill="currentColor" stroke="none"/>', 1],
+    ["rect", 2, '<rect x="4.5" y="6.5" width="15" height="11" rx="1.2"/><circle cx="4.5" cy="6.5" r="1.9" fill="currentColor" stroke="none"/><circle cx="19.5" cy="17.5" r="1.9" fill="currentColor" stroke="none"/>', 2],
+    ["fib", 2, '<path d="M3.5 5h17M3.5 19h17"/><path d="M3.5 9.6h17M3.5 12.6h17M3.5 15.3h17" stroke-opacity=".55"/>', 2],
+    ["text", 1, '<path d="M6 6.5V5h12v1.5M12 5v14M9.5 19h5"/>', 3],
+    ["measure", 2, '<path d="M12 5.5v13M9 8.5l3-3 3 3M9 15.5l3 3 3-3M5 3.5h14M5 20.5h14"/>', 3],
   ];
   const NPTS = Object.fromEntries(TOOLS.map(([k, n]) => [k, n]));
   const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -369,24 +369,27 @@ const ADV = (() => {
     box.append(r1, r2);
     return box;
   }
+  const icn = (p) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>";
   function drawBar(a) {
     const bar = el("div", "adv-only drw-bar"); bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", t("adv_draw"));
     const cur = el("button", "drw-b"); cur.type = "button"; cur.dataset.tool = ""; cur.title = t("adv_t_cursor"); cur.setAttribute("aria-label", cur.title);
-    cur.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3l12 9-5.5 1.2L15.5 20l-2.6 1.1-2.6-6.6L6 18z" fill="currentColor"/></svg>';
+    cur.innerHTML = icn('<path d="M6 4.2 18.2 11l-5.4 1.5-2.6 5.3z"/>');
     cur.onclick = () => setTool(null);
     bar.append(cur);
-    TOOLS.forEach(([k, , icon]) => {
+    let grp = 0;
+    TOOLS.forEach(([k, , icon, g]) => {
+      if (g !== grp) { bar.append(el("span", "drw-sep")); grp = g; }
       const b = el("button", "drw-b"); b.type = "button"; b.dataset.tool = k; b.title = t("adv_t_" + k); b.setAttribute("aria-label", b.title);
-      b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' + icon + "</svg>";
+      b.innerHTML = icn(icon);
       b.onclick = () => setTool(S.tool === k ? null : k);
       bar.append(b);
     });
     const sep = el("span", "drw-sep"); bar.append(sep);
     const undo = el("button", "drw-b"); undo.type = "button"; undo.title = t("adv_undo"); undo.setAttribute("aria-label", undo.title);
-    undo.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 7H4V2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.5 7A8 8 0 1 1 6 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    undo.innerHTML = icn('<path d="M9 13.5 4.5 9 9 4.5"/><path d="M4.5 9h10a5 5 0 0 1 0 10H11"/>');
     undo.onclick = () => { const l = load(a); l.pop(); save(a, l); S.sel = -1; syncBar(); repaint(); };
     const del = el("button", "drw-b drw-del"); del.type = "button"; del.title = t("adv_delete"); del.setAttribute("aria-label", del.title);
-    del.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+    del.innerHTML = icn('<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.4 1.4 0 0 0 1.4 1.3h6.4a1.4 1.4 0 0 0 1.4-1.3L17.5 7M10.2 10.8v6M13.8 10.8v6"/>');
     del.onclick = () => { if (S.sel < 0) return; const l = load(a); l.splice(S.sel, 1); save(a, l); S.sel = -1; syncBar(); repaint(); };
     const clr = el("button", "drw-clr"); clr.type = "button";
     clr.onclick = () => {
