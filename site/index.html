@@ -326,12 +326,14 @@ svg text.lbl { fill: var(--text-2); }
 .adv-ind .chip[aria-pressed="true"] { border-color: var(--neon-p); color: var(--text); box-shadow: 0 0 8px color-mix(in srgb, var(--neon-p) 40%, transparent); }
 .drw-bar { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px; }
 .drw-bar::-webkit-scrollbar { display: none; }
-.drw-b { flex: none; width: 34px; height: 32px; display: grid; place-items: center; padding: 0; color: var(--text-2); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
-.drw-b:hover { color: var(--text); border-color: var(--text-3); }
-.drw-b[aria-pressed="true"] { color: #fff; background: var(--neon-p); border-color: var(--neon-p); box-shadow: 0 0 10px rgba(176, 38, 255, .6); }
+.drw-bar { gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); width: fit-content; max-width: 100%; }
+.drw-b { flex: none; width: 32px; height: 30px; display: grid; place-items: center; padding: 0; color: var(--text-2); background: transparent; border: 0; border-radius: 8px; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.drw-b:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.drw-b[aria-pressed="true"] { color: #fff; background: var(--neon-p); box-shadow: 0 0 10px rgba(176, 38, 255, .55); }
 .drw-b:disabled { opacity: .35; cursor: default; }
-.drw-sep { flex: none; width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
-.drw-clr { flex: none; height: 32px; padding: 0 12px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-2); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; white-space: nowrap; }
+.drw-sep { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
+.drw-clr { flex: none; height: 30px; padding: 0 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--text-2); background: transparent; border: 0; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.drw-clr:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .drw-clr.arm { color: #fff; background: var(--down); border-color: var(--down); }
 .ch-svg.drawing { cursor: crosshair; touch-action: none; }
 .ch-svg .drw-t { font-size: 10.5px; fill: #b45cff; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
