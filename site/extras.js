@@ -196,7 +196,7 @@ function starButton(a) {
   b.type = "button";
   const paint = () => {
     const on = isWatched(key);
-    b.textContent = on ? "★" : "☆";
+    b.replaceChildren(ico(on ? "star" : "star-o"));
     b.classList.toggle("on", on);
     b.title = t(on ? "watch_remove" : "watch_add");
     b.setAttribute("aria-label", b.title);
@@ -223,12 +223,12 @@ function myWatchPanel() {
   p.id = "mywatch";
   head.append(el("h2", "", t("sec_mywatch")));
   p.append(head);
-  if (!w.length) { p.append(el("p", "muted", t("watch_empty"))); return p; }
+  if (!w.length) { p.append(el("p", "muted", iconText(t("watch_empty")))); return p; }
   const cards = el("div", "cards");
   for (const it of w) {
     const known = knownSummary(it.s);
     const wrap = el("div", "wcard");
-    const x = el("button", "wx", "✕"); x.type = "button"; x.title = t("watch_remove"); x.setAttribute("aria-label", t("watch_remove") + ": " + it.n);
+    const x = el("button", "wx", ico("x")); x.type = "button"; x.title = t("watch_remove"); x.setAttribute("aria-label", t("watch_remove") + ": " + it.n);
     x.onclick = (e) => { e.preventDefault(); toggleWatch(it.s, it.n); wrap.remove(); if (!getWatch().length) renderHome(); };
     if (isFundSym(it.s)) { wrap.append(fundCard(it), x); cards.append(wrap); continue; }
     const bell = bellButton(it);
@@ -277,7 +277,7 @@ function trackNav() {
   if (NAV_BACK) NAV_BACK = false;
   else if (NAV[NAV.length - 1] !== h) NAV.push(h);
   const b = $("backBtn");
-  if (b) { b.hidden = h === "#/" || h === ""; b.replaceChildren("←", el("span", "bl", " " + t("back_btn"))); b.title = t("back_btn"); }
+  if (b) { b.hidden = h === "#/" || h === ""; b.replaceChildren(ico("back"), el("span", "bl", " " + t("back_btn"))); b.title = t("back_btn"); }
 }
 (function setupBack() {
   const b = $("backBtn");
@@ -338,7 +338,7 @@ function sideWatch() {
   if (!box) { box = el("div", "side-watch"); box.id = "sideWatch"; d.append(box); }
   const w = getWatch();
   box.replaceChildren(el("h3", "", t("sec_mywatch")));
-  if (!w.length) { box.append(el("p", "muted", t("watch_empty_short"))); return; }
+  if (!w.length) { box.append(el("p", "muted", iconText(t("watch_empty_short")))); return; }
   for (const it of w.slice(0, 12)) {
     const k = knownSummary(it.s), a = el("a");
     a.href = k && k.file ? "#/a/" + k.file : "#/s/" + encodeURIComponent(it.s);
@@ -657,7 +657,7 @@ function bellButton(it) {
 }
 function openAlert(it) {
   const d = el("dialog", "guide-dlg");
-  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
+  const x = el("button", "btn x", ico("x")); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
   const cur = curPrice(it.s);
   const form = el("form", "alert-form");
   const inp = el("input"); inp.type = "number"; inp.step = "any"; inp.min = "0"; inp.required = true; inp.inputMode = "decimal";
@@ -853,7 +853,7 @@ function pfButton(a) {
 function openPfDialog(a, after) {
   const it = pfItem(a.s), ccy = nativeCcy(a.s, a.g), sym = ccy ? CCY_SYM[ccy].trim() || ccy : "";
   const d = el("dialog", "guide-dlg");
-  const x = el("button", "btn x", "✕"); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
+  const x = el("button", "btn x", ico("x")); x.type = "button"; x.setAttribute("aria-label", t("menu_close")); x.onclick = () => closeDialog(d);
   const form = el("form", "pf-form");
   const field = (lab, val) => { const l = el("label", "pf-field"); const i = el("input"); i.type = "number"; i.step = "any"; i.min = "0"; i.required = true; i.inputMode = "decimal"; i.value = val; l.append(el("span", "muted", lab), i); return [l, i]; };
   const cur = curPrice(a.s);
@@ -932,7 +932,7 @@ function renderPortfolio() {
     const ps = el("span", "", money(r.p, r.it.s, r.it.g));
     if (r.sm && typeof markLive === "function") { const live = el("span", "num"); live.textContent = money(r.p, r.it.s, r.it.g) + " "; ps.replaceChildren(live); markLive(live, r.sm, "price"); }
     price.append(ps);
-    const ed = el("td"), eb = el("button", "btn ic-btn", "✎"); eb.type = "button"; eb.title = t("pf_edit"); eb.setAttribute("aria-label", t("pf_edit"));
+    const ed = el("td"), eb = el("button", "btn ic-btn", ico("edit")); eb.type = "button"; eb.title = t("pf_edit"); eb.setAttribute("aria-label", t("pf_edit"));
     eb.onclick = () => openPfDialog(r.it, () => renderPortfolio()); ed.append(eb);
     tr.append(nm, el("td", "num", nf(r.it.q, r.it.q < 1 ? 6 : 2)), el("td", "num", money(r.it.c, r.it.s, r.it.g)), price,
       el("td", "num pf-v", r.v != null ? money(r.v, r.it.s, r.it.g) : "–"), el("td", "pf-pl " + plClass(r.pl), r.plp != null ? pct(Math.round(r.plp * 100) / 100) : "–"), ed);
