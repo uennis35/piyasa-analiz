@@ -29,7 +29,7 @@ let CCY = CCY_SYM[store.get("ccy")] ? store.get("ccy") : "USD";
 function nativeCcy(sym, group) {
   sym = String(sym || "");
   if (group === "index" || group === "fx" || /^\^/.test(sym) || /=X$/.test(sym) || /^XU\d+\.IS$/.test(sym)) return null;
-  return sym.endsWith(".IS") ? "TRY" : "USD";
+  return sym.endsWith(".IS") || sym.endsWith(".TF") ? "TRY" : "USD";  // .TF: TEFAS fonu
 }
 function convert(v, from) {
   if (v == null || !from || from === CCY) return v;
@@ -951,6 +951,18 @@ function segGroup(label, items, cur, onPick, disabled) {
   });
   return g;
 }
+// Dokunmatik ekranlarda kilit: grafik kaymaz, parmak gezdirince değerler okunur
+function chLockBtn() {
+  const lk = el("button", "ch-lock"); lk.type = "button"; lk.setAttribute("role", "switch");
+  const syncLock = () => {
+    lk.setAttribute("aria-checked", CHART.lock); lk.title = CHART.lock ? t("ch_lock_tip") : t("ch_lock");
+    lk.replaceChildren(el("span", "lk-ic", CHART.lock ? "🔒" : "🔓"), el("span", "lk-tr"), el("span", "lk-lab", t("ch_lock")));
+    document.querySelectorAll(".ch-svg").forEach((s) => s.classList.toggle("locked", CHART.lock));
+  };
+  lk.onclick = () => { CHART.lock = !CHART.lock; store.set("chlock", CHART.lock ? "1" : "0"); syncLock(); };
+  syncLock();
+  return lk;
+}
 function chartPanel(a) {
   const p = el("section", "panel chart-panel"), head = el("div", "panel-head ch-head");
   head.append(el("h2", "", t("chart_name", { name: a.name })));
@@ -966,16 +978,7 @@ function chartPanel(a) {
   const ty = segGroup(t("ch_type"), [["candle", ""], ["line", ""]], CHART.type, (k) => { CHART.type = k; store.set("ctype", k); sync(); drawChart(a); });
   ty.querySelectorAll("button").forEach((b) => { const lab = t(b.dataset.k === "candle" ? "ch_candle" : "ch_line"); b.classList.add("ic"); b.title = lab; b.setAttribute("aria-label", lab); b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' + ICONS[b.dataset.k] + "</svg>"; });
   sync();
-  // Dokunmatik ekranlarda kilit: grafik kaymaz, parmak gezdirince değerler okunur
-  const lk = el("button", "ch-lock"); lk.type = "button"; lk.setAttribute("role", "switch");
-  const syncLock = () => {
-    lk.setAttribute("aria-checked", CHART.lock); lk.title = CHART.lock ? t("ch_lock_tip") : t("ch_lock");
-    lk.replaceChildren(el("span", "lk-ic", CHART.lock ? "🔒" : "🔓"), el("span", "lk-tr"), el("span", "lk-lab", t("ch_lock")));
-    document.querySelectorAll(".ch-svg").forEach((s) => s.classList.toggle("locked", CHART.lock));
-  };
-  lk.onclick = () => { CHART.lock = !CHART.lock; store.set("chlock", CHART.lock ? "1" : "0"); syncLock(); };
-  syncLock();
-  bar.append(rg, iv, ty, lk);
+  bar.append(rg, iv, ty, chLockBtn());
   head.append(bar);
   const lg = el("div", "legend ch-chips"); lg.id = "chLegend";
   CH_IND.forEach(([k, lab, c]) => {
