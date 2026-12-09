@@ -7,7 +7,10 @@ function normText(s) {
   return String(s || "").replace(/[ıİşŞğĞüÜöÖçÇ]/g, (c) => TR_MAP[c]).normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 }
-const bareSym = (s) => String(s).toUpperCase().replace(/-USD$|\.IS$|=X$|=F$/, "").replace(/^\^/, "");
+const bareSym = (s) => String(s).toUpperCase().replace(/-USD$|\.IS$|\.TF$|=X$|=F$/, "").replace(/^\^/, "");
+const isFundSym = (s) => /\.TF$/i.test(String(s || ""));  // TEFAS fonu: KOD.TF
+const fundCode = (s) => String(s).toUpperCase().replace(/\.TF$/, "");
+const dispSym = (s) => (isFundSym(s) ? fundCode(s) : s);
 const isCryptoSym = (s) => /-USD$|USDT$/i.test(s);
 const cryptoKey = (s) => String(s).toUpperCase().replace(/USDT$/, "").replace(/-USD$/, "") + "-USD";
 function knownSummary(sym) {
@@ -19,7 +22,7 @@ function knownSummary(sym) {
 
 // ---------------------------------------------------------------- arama rehberi
 let DIR = null, DIR_LOADING = null;
-const KIND_LABEL = { s: "g_stock", e: "g_etf", c: "g_crypto", b: "BIST", i: "g_index", f: "g_commodity", x: "g_fx" };
+const KIND_LABEL = { s: "g_stock", e: "g_etf", c: "g_crypto", b: "BIST", i: "g_index", f: "g_commodity", x: "g_fx", t: "g_fund" };
 function dirItem(row) {
   const [s, n, k, r, al] = row;
   return { s, n, k, r, al: al || [], ns: normText(n), bs: bareSym(s), nal: (al || []).map(normText) };
@@ -41,6 +44,12 @@ function loadDir() {
     for (const row of j.items.concat(baseDir())) { if (!seen.has(row[0])) { seen.add(row[0]); out.push(dirItem(row)); } }
     DIR = out;
   }).catch(() => { DIR_LOADING = null; });
+  // TEFAS fonları ayrı gelir (köprü üzerinden); gelince rehbere eklenir ve açık öneri listesi yenilenir
+  loadFunds().then((F) => {
+    if (!F || !DIR || DIR.some((x) => x.k === "t")) return;
+    const add = () => { for (const f of F.by.values()) DIR.push(dirItem([f[0] + ".TF", fundTitle(f[1]), "t", 5000])); };
+    (DIR_LOADING || Promise.resolve()).then(() => { if (!DIR.some((x) => x.k === "t")) add(); if (document.activeElement === $("q")) renderSuggest(); });
+  });
   return DIR_LOADING || Promise.resolve();
 }
 // Eşleşme puanı: sembol tam > takma ad tam > sembol başı > ad başı > kelime başları > içinde geçer > harf sırası
@@ -104,7 +113,7 @@ function renderSuggest() {
     const k = KIND_LABEL[it.k] || "";
     const st = starButton({ symbol: it.s, name: it.n, watchKey: isCryptoSym(it.s) ? cryptoKey(it.s) : it.s });
     const nmw = el("span", "nmw"); nmw.append(st, el("span", "nm", it.n));
-    li.append(nmw, el("span", "muted", it.s + (k ? " · " + (k.startsWith("g_") ? t(k) : k) : "")));
+    li.append(nmw, el("span", "muted", dispSym(it.s) + (k ? " · " + (k.startsWith("g_") ? t(k) : k) : "")));
     li.addEventListener("mousedown", (e) => { e.preventDefault(); openItem(it); });
     ul.append(li);
   });
@@ -152,6 +161,7 @@ function goLive(a) {
   location.hash = "#/s/" + encodeURIComponent(key);
 }
 async function openSymbol(sym) {
+  if (isFundSym(sym)) return renderFund(fundCode(sym));
   const known = knownSummary(sym);
   if (known) { location.replace("#/a/" + known.file); return; }
   const v = $("view");
@@ -220,6 +230,7 @@ function myWatchPanel() {
     const wrap = el("div", "wcard");
     const x = el("button", "wx", "✕"); x.type = "button"; x.title = t("watch_remove"); x.setAttribute("aria-label", t("watch_remove") + ": " + it.n);
     x.onclick = (e) => { e.preventDefault(); toggleWatch(it.s, it.n); wrap.remove(); if (!getWatch().length) renderHome(); };
+    if (isFundSym(it.s)) { wrap.append(fundCard(it), x); cards.append(wrap); continue; }
     const bell = bellButton(it);
     if (known) { wrap.append(card(known), bell, x); cards.append(wrap); continue; }
     const c = el("a", "card"); c.href = "#/s/" + encodeURIComponent(it.s);
@@ -1166,3 +1177,132 @@ function fabOpen() {
   if (window.matchMedia) matchMedia("(hover: none) and (pointer: coarse) and (max-width: 900px)").addEventListener?.("change", apply);
   apply();
 })();
+
+// ---------------------------------------------------------------- TEFAS fonları (#/s/KOD.TF): arama, sayfa, izleme kartı
+// Veri köprü Worker'ından gelir (TEFAS tarayıcıdan doğrudan çağrılamaz). Fonlar günde bir fiyat yayımlar.
+let FUNDS = null, FUNDS_P = null;
+function loadFunds() {
+  if (FUNDS_P) return FUNDS_P;
+  if (!window.PIYASA_KOPRU) return Promise.resolve(null);
+  FUNDS_P = fetch(window.PIYASA_KOPRU + "/tefas/list").then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || !Array.isArray(j.funds) || !j.funds.length) { FUNDS_P = null; return null; }
+    FUNDS = { at: j.at, kinds: j.kinds || [], cats: j.cats || [], by: new Map(j.funds.map((f) => [f[0], f])) };
+    return FUNDS;
+  }).catch(() => { FUNDS_P = null; return null; });
+  return FUNDS_P;
+}
+// "AK PORTFÖY YENİ TEKNOLOJİLER" -> "Ak Portföy Yeni Teknolojiler"
+const fundTitle = (s) => String(s || "").toLocaleLowerCase("tr").replace(/(^|[\s(\-/.])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase("tr")).trim();
+const FUND_HIST = {};
+async function fundHistory(code) {
+  const c = FUND_HIST[code];
+  if (c && Date.now() - c.at < 30 * 60e3) return c.d;
+  const r = await fetch(window.PIYASA_KOPRU + "/tefas/fund?code=" + encodeURIComponent(code));
+  if (!r.ok) throw new Error(r.status === 404 ? "not_found" : "tefas");
+  const d = await r.json();
+  if (!d || !Array.isArray(d.p) || !d.p.length) throw new Error("not_found");
+  FUND_HIST[code] = { at: Date.now(), d };
+  return d;
+}
+const fundChange = (d) => { const n = d.p.length; return n > 1 && d.p[n - 2] ? 100 * (d.p[n - 1] / d.p[n - 2] - 1) : null; };
+// Liste gelmezse getiriler fiyat geçmişinden hesaplanır
+function fundRet(d, days) {
+  const ts = d.d.map((x) => Date.parse(x + "T00:00:00Z")), end = ts[ts.length - 1], target = end - days * 864e5;
+  if (ts[0] > target + 7 * 864e5) return null;
+  const i = ts.findIndex((x) => x >= target);
+  return i < 0 || i >= ts.length - 1 ? null : 100 * (d.p[d.p.length - 1] / d.p[i] - 1);
+}
+function fundYtd(d) {
+  const y = d.d[d.d.length - 1].slice(0, 4), i = d.d.findIndex((x) => x.slice(0, 4) === y);
+  return i <= 0 ? null : 100 * (d.p[d.p.length - 1] / d.p[i - 1] - 1);
+}
+function emaArr(c, n) { const k = 2 / (n + 1); let e = null; return c.map((v, i) => { e = e == null ? v : v * k + e * (1 - k); return i >= n - 1 ? e : null; }); }
+const FUND_RANGES = ["1m", "3m", "1y", "5y"];
+const FUNDCH = { range: FUND_RANGES.includes(store.get("frange")) ? store.get("frange") : "1y" };
+function fundBars(d, range) {
+  const span = { "1m": 31, "3m": 92, "1y": 366, "5y": 5 * 366 }[range] * 864e5;
+  const ts = d.d.map((x) => Date.parse(x + "T00:00:00Z")), end = ts[ts.length - 1];
+  let from = ts.findIndex((x) => x >= end - span); if (from < 0) from = 0; from = Math.min(from, Math.max(0, ts.length - 2));
+  const ind = Analiz.indicators(d.p), cut = (arr) => arr.slice(from).map((v) => (Number.isFinite(v) ? v : null)), ic = {};
+  for (const k in ind) ic[k] = cut(ind[k]);
+  return { t: ts.slice(from), o: null, h: null, l: null, v: null, c: d.p.slice(from), ema50: cut(emaArr(d.p, 50)), ema200: cut(emaArr(d.p, 200)), ...ic, intraday: false, range };
+}
+async function renderFund(code) {
+  const v = $("view"), hash = "#/s/" + encodeURIComponent(code + ".TF");
+  v.replaceChildren(el("p", "muted", t("fund_loading")));
+  let d, F;
+  try { [d, F] = await Promise.all([fundHistory(code), loadFunds()]); }
+  catch (e) {
+    if (location.hash === hash) { const b = el("a", "back", t("back")); b.href = "#/"; v.replaceChildren(b, el("div", "banner", t("fund_fail"))); }
+    return;
+  }
+  if (location.hash !== hash) return;  // bu arada başka sayfaya geçildi
+  const row = F && F.by.get(code), name = fundTitle((row && row[1]) || d.name || code), sym = code + ".TF";
+  const a = { symbol: sym, name, watchKey: sym, group: "fund" };
+  CURRENT = null;
+  v.replaceChildren();
+  const back = el("a", "back", t("back")); back.href = "#/"; v.append(back);
+  // başlık
+  const head = el("div", "ahead"), left = el("div");
+  const h = el("h2", "", name); h.style.fontSize = "22px";
+  h.append(starButton(a));
+  const kind = row ? F.kinds[row[2]] : null, cat = row ? F.cats[row[3]] : "";
+  const sub = [code, "TEFAS", kind ? t("fund_kind_" + kind) : "", cat].filter(Boolean).join(" · ");
+  left.append(h, el("div", "muted", sub));
+  if (row && !row[12]) left.append(el("div", "muted", t("fund_not_tefas")));
+  const n = d.p.length, right = el("div"), price = el("span", "price num", money(d.p[n - 1], sym) + " ");
+  price.append(chgSpan(fundChange(d)));
+  const dt = new Date(d.d[n - 1] + "T00:00:00Z").toLocaleDateString(I18N.locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  right.append(price, el("div", "muted", t("fund_price_at", { date: dt })));
+  head.append(left, right); v.append(head);
+  // getiriler
+  const rp = el("section", "panel");
+  rp.append(el("h2", "", t("fund_returns")));
+  const R = [["fund_r1m", 4, 31], ["fund_r3m", 5, 92], ["fund_r6m", 6, 183], ["fund_rytd", 8, null], ["fund_r1y", 7, 366], ["fund_r3y", 9, 3 * 366], ["fund_r5y", 10, 5 * 366]];
+  const grid = el("div", "fret");
+  for (const [k, idx, days] of R) {
+    let val = row ? row[idx] : null;
+    if (val == null) val = days ? fundRet(d, days) : fundYtd(d);
+    const cell = el("div", "fret-c");
+    const vv = el("b", "num " + (val > 0 ? "up" : val < 0 ? "down" : "muted"), val == null ? "–" : pct(Math.round(val * 100) / 100));
+    cell.append(el("span", "muted", t(k)), vv);
+    grid.append(cell);
+  }
+  rp.append(grid);
+  const meta = el("div", "fret-meta");
+  if (row && row[11]) { const r = el("div"); r.append(el("span", "muted", t("fund_risk") + " "), el("b", "", row[11] + " / 7")); meta.append(r); }
+  if (d.rank && d.of) { const r = el("div"); r.append(el("span", "muted", t("fund_rank") + " "), el("b", "", t("fund_rank_v", { rank: d.rank, of: d.of }))); meta.append(r); }
+  if (meta.childNodes.length) rp.append(meta);
+  v.append(rp);
+  // grafik
+  const cp = el("section", "panel chart-panel"), ch = el("div", "panel-head ch-head");
+  ch.append(el("h2", "", t("fund_chart", { name: code })));
+  const bar = el("div", "ch-tools"), wrap = el("div", "chart-wrap");
+  const draw = () => chartView(wrap, fundBars(d, FUNDCH.range), "line", a);
+  const rg = segGroup(t("ch_range"), FUND_RANGES.map((r) => [r, t("rng_" + r)]), FUNDCH.range, (r) => { FUNDCH.range = r; store.set("frange", r); draw(); });
+  bar.append(rg, chLockBtn()); ch.append(bar);
+  cp.append(ch, wrap, el("p", "muted ch-note", t("fund_no_signal")));
+  v.append(cp);
+  const src = el("p", "muted fund-src", t("fund_src"));
+  v.append(src);
+  requestAnimationFrame(draw);
+}
+// İzleme listesindeki fon kartı
+function fundCard(it) {
+  const code = fundCode(it.s), c = el("a", "card"); c.href = "#/s/" + encodeURIComponent(it.s);
+  const top = el("div", "top"); top.append(el("strong", "", String(it.n || code)));
+  const price = el("div", "price num", "…"), info = el("div", "minis muted", t("loading_live"));
+  c.append(top, el("div", "muted", code + " · " + t("g_fund")), price, info);
+  Promise.all([fundHistory(code), loadFunds()]).then(([d, F]) => {
+    price.textContent = money(d.p[d.p.length - 1], it.s) + " ";
+    const chg = chgSpan(fundChange(d)); chg.style.fontSize = "13px"; price.append(chg);
+    const row = F && F.by.get(code);
+    info.replaceChildren();
+    [["fund_r1m", 4, 31], ["fund_r1y", 7, 366]].forEach(([k, idx, days]) => {
+      const val = row && row[idx] != null ? row[idx] : fundRet(d, days), r = el("div");
+      r.append(el("span", "muted", t(k)), el("span", "num " + (val > 0 ? "up" : val < 0 ? "down" : "muted"), val == null ? "–" : pct(Math.round(val * 100) / 100)));
+      info.append(r);
+    });
+  }).catch(() => { price.textContent = "–"; info.textContent = t("fund_fail"); });
+  return c;
+}
