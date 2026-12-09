@@ -1002,6 +1002,7 @@ function chartPanel(a) {
   }
   det.append(tb);
   p.append(head, lg, wrap, note, det);
+  ADV.mount(p, a, { head, tools: bar, after: lg, wrap });
   return p;
 }
 // Günlük kapanışlardan (varlık dosyası) yedek veri: köprü/Binance yanıt vermezse
@@ -1057,7 +1058,7 @@ function chartView(wrap, bars, type, a) {
   const fit = pan ? Math.max(20, Math.min(n, Math.round((W0 - 72) / (W0 < 600 ? 8 : 9)))) : n;
   const st = { bars, type, a, s: n - fit, e: n, hover: null, fresh: true };
   CHART.st = st;
-  const svg = svgEl("svg", { role: "img", class: "ch-svg" + (pan ? " pan" : "") + (CHART.lock ? " locked" : ""), "aria-label": t("chart_name", { name: a.name }) });
+  const svg = svgEl("svg", { role: "img", class: "ch-svg" + (pan ? " pan" : "") + (CHART.lock ? " locked" : "") + (ADV.active() ? " drawing" : ""), "aria-label": t("chart_name", { name: a.name }) });
   const tip = el("div", "tip"); tip.hidden = true;
   const kids = [svg, tip];
   if (pan) {
@@ -1086,7 +1087,7 @@ function chartView(wrap, bars, type, a) {
     const N = bars.t.length, on = (k) => CHART.ind.has(k);
     const W = Math.max(320, wrap.clientWidth || 1000), L = 8, R = 64, T = 12, B = 26, NT = W < 600 ? 2 : 4;
     const PH = W < 600 ? 230 : 300, SH = W < 600 ? 64 : 80, GAP = 10;
-    const subs = [on("rsi") && bars.rsi ? "rsi" : null, on("macd") && bars.macd ? "macd" : null].filter(Boolean);
+    const subs = [on("rsi") && bars.rsi ? "rsi" : null, on("macd") && bars.macd ? "macd" : null].filter(Boolean).concat(ADV.subKinds(bars));
     const H = T + PH + subs.length * (SH + GAP) + B;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const candle = st.type === "candle" && bars.o;
@@ -1096,6 +1097,7 @@ function chartView(wrap, bars, type, a) {
     if (!candle) lines.push(["c", t("close"), "--s1", 2]);
     if (on("ema")) lines.push(["ema50", "EMA50", "--s2", 1.5], ["ema200", "EMA200", "--s3", 1.5]);
     if (on("bb") && bars.bbU) lines.push(["bbU", "BB ↑", "--s4", 1], ["bbM", "BB", "--s4", 1], ["bbL", "BB ↓", "--s4", 1]);
+    ADV.addLines(lines, bars);
     let lo = Infinity, hi = -Infinity;
     for (let i = s; i < e; i++) { if (candle) { lo = Math.min(lo, bars.l[i]); hi = Math.max(hi, bars.h[i]); } else { lo = Math.min(lo, bars.c[i]); hi = Math.max(hi, bars.c[i]); } }
     const rng0 = hi - lo || Math.abs(hi) * 0.01 || 1;
@@ -1149,14 +1151,17 @@ function chartView(wrap, bars, type, a) {
         svgEl("path", { d: up, fill: "var(--up)" }), svgEl("path", { d: dn, fill: "var(--down)" }));
     }
     const pathOf = (arr, yf) => { let d = "", pen = false; for (let i = Math.max(0, s - 1); i < Math.min(N, e + 1); i++) { const v = arr[i]; if (v == null) { pen = false; continue; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + yf(v).toFixed(1); pen = true; } return d; };
-    [...lines].reverse().forEach(([k, , c, sw]) => {
+    [...lines].reverse().forEach(([k, , c, sw, custom]) => {
+      if (custom) return;  // gelişmiş moddaki özel çizimler (bulut, SAR noktaları, Supertrend) ayrıca çizilir
       const d = pathOf(bars[k], y);
       if (d) g.append(svgEl("path", { d, fill: "none", stroke: `var(${c})`, "stroke-width": sw, "stroke-linejoin": "round", opacity: k.startsWith("bb") ? 0.75 : candle ? 0.9 : 1, "stroke-dasharray": k === "bbM" ? "4 3" : "none" }));
     });
-    // Alt paneller: RSI ve MACD (kendi ölçekleriyle)
+    ADV.drawOverlays(g, { bars, s, e, x, y, bw, pathOf });
+    // Alt paneller: RSI ve MACD (kendi ölçekleriyle); gelişmiş moddakiler ADV ile
     subs.forEach((kind, j) => {
       const top = paneTop(j), yb = top + SH;
       svg.append(svgEl("line", { x1: L, x2: W - R, y1: top - GAP / 2, y2: top - GAP / 2, stroke: "var(--line)" }));
+      if (kind !== "rsi" && kind !== "macd") { ADV.drawSub(kind, { svg, g, L, W, R, top, SH, s, e, bars, pathOf }); return; }
       const lab = svgEl("text", { x: L + 4, y: top + 11, class: "lbl" }); lab.textContent = kind === "rsi" ? "RSI 14" : "MACD 12·26·9"; svg.append(lab);
       if (kind === "rsi") {
         const ry = (v) => top + (1 - v / 100) * SH;
@@ -1186,6 +1191,7 @@ function chartView(wrap, bars, type, a) {
       const tx = svgEl("text", { x: W - R + 6, y: yy + 4, class: "lasttag" }); tx.textContent = lastC >= 1000 ? nf(lastC, 0) : fmtP(lastC);
       svg.append(tag, tx);
     }
+    ADV.drawDrawings(svg, geo, st);
     if (st.fresh) { svg.classList.add("ch-in"); st.fresh = false; } else svg.classList.remove("ch-in");
     hover();
   }
@@ -1213,13 +1219,16 @@ function chartView(wrap, bars, type, a) {
     if (geo.vol && bars.v[i] != null) tip.append(row(t("chip_vol"), compactNum(bars.v[i]), "--text-3"));
     if (geo.subs.includes("rsi") && bars.rsi[i] != null) tip.append(row("RSI", nf(bars.rsi[i], 1), "--s5"));
     if (geo.subs.includes("macd") && bars.macd[i] != null) tip.append(row("MACD", fmtP(bars.macd[i]), "--s1"), row(t("chip_signal"), fmtP(bars.macdSig[i]), "--s2"));
+    ADV.hoverRows(tip, geo.subs, bars, i, row);
     tip.hidden = false;
     const r = svg.getBoundingClientRect(), left = (x(i) / W) * r.width;
     tip.style.left = (left > r.width / 2 ? left - tip.offsetWidth - 12 : left + 12) + "px";
   }
   const toSvg = (ev) => { const r = svg.getBoundingClientRect(); return { px: ((ev.clientX - r.left) / r.width) * geo.W, py: ((ev.clientY - r.top) / r.height) * geo.H, r }; };
   let drag = null;
+  const advCtx = () => ({ svg, geo, st, toSvg, req });
   svg.addEventListener("pointerdown", (ev) => {
+    if (ADV.onPointer(ev, "down", advCtx())) { st.hover = null; return; }
     if (CHART.lock && geo && ev.pointerType !== "mouse") {  // kilitli: kaydırma yok, dokunulan mum okunur
       const p = toSvg(ev); st.hover = { px: p.px, py: p.py }; hover();
       try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* yok */ }
@@ -1230,6 +1239,7 @@ function chartView(wrap, bars, type, a) {
   }, { signal: ac.signal });
   svg.addEventListener("pointermove", (ev) => {
     if (!geo) return;
+    if (ADV.active() && ADV.onPointer(ev, "move", advCtx())) { const q = toSvg(ev); st.hover = { px: q.px, py: q.py }; hover(); return; }
     const p = toSvg(ev);
     if (drag && ev.pointerId === drag.id) {
       const dx = ev.clientX - drag.x;
@@ -1241,14 +1251,14 @@ function chartView(wrap, bars, type, a) {
     }
     st.hover = { px: p.px, py: p.py }; hover();
   }, { signal: ac.signal });
-  const end = () => { drag = null; svg.classList.remove("dragging"); };
+  const end = (ev) => { if (ev && ADV.active()) ADV.onPointer(ev, "up", advCtx()); drag = null; svg.classList.remove("dragging"); };
   svg.addEventListener("pointerup", end, { signal: ac.signal });
   svg.addEventListener("pointercancel", end, { signal: ac.signal });
   svg.addEventListener("pointerleave", (ev) => { if (!drag && !(CHART.lock && ev.pointerType !== "mouse")) { st.hover = null; hover(); } }, { signal: ac.signal });
   // Dokunmatik yüzey: iki parmakla yatay kaydırma sola-sağa taşır, sıkıştırma (ctrl+tekerlek) yakınlaştırır.
   // Düz dikey tekerlek sayfayı kaydırmaya devam eder.
   svg.addEventListener("wheel", (ev) => {
-    if (!pan || !geo || CHART.lock) return;
+    if (!pan || !geo || CHART.lock || ADV.active()) return;
     if (ev.ctrlKey || ev.metaKey) {
       ev.preventDefault();
       const p = toSvg(ev);
