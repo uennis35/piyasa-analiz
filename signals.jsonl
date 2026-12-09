@@ -1010,3 +1010,7 @@
 {"d": "2026-12-09", "t": "2026-12-09T09:49+00:00", "s": "TRALT.IS", "n": "Türk Altın İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5282, "px": 36.0}
 {"d": "2026-12-09", "t": "2026-12-09T13:09+00:00", "s": "TCELL.IS", "n": "Turkcell İletişim Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5326, "px": 75.2}
 {"d": "2026-12-09", "t": "2026-12-09T13:58+00:00", "s": "VAKBN.IS", "n": "Türkiye Vakıflar Bankası T.a.o.", "g": "stock", "h": "orta", "sig": "long", "p": 0.5326, "px": 28.44}
+{"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "ENKAI.IS", "n": "Enka İnşaat Ve", "g": "stock", "h": "orta", "sig": "long", "p": 0.5335, "px": 78.35}
+{"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5705, "px": 0.83348}
+{"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "MPARK.IS", "n": "MLP Sağlık Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.53, "px": 435.75}
+{"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "TRGYO.IS", "n": "Torunlar GYO", "g": "stock", "h": "orta", "sig": "long", "p": 0.5327, "px": 80.15}
