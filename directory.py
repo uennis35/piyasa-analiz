@@ -58,6 +58,45 @@ EXTRA = [  # endeks, emtia, döviz: (sembol, ad, tür, takma adlar)
     ("GBPTRY=X", "GBP/TRY", "x", ["sterlin", "sterlin tl"]), ("JPY=X", "USD/JPY", "x", ["yen"]),
     ("CHF=X", "USD/CHF", "x", ["frank"]), ("EURGBP=X", "EUR/GBP", "x", []),
 ]
+POPULAR_ETFS = [  # aramada öne çıkan bilinen ETF'ler: (sembol, ad, takma adlar)
+    ('SPY', 'SPDR S&P 500 ETF Trust', ['s&p 500 etf', 'sp500 etf']),
+    ('VOO', 'Vanguard S&P 500 ETF', ['vanguard s&p 500']),
+    ('IVV', 'iShares Core S&P 500 ETF', []),
+    ('QQQ', 'Invesco QQQ Trust', ['nasdaq etf', 'nasdaq 100 etf']),
+    ('VTI', 'Vanguard Total Stock Market ETF', ['total market etf']),
+    ('DIA', 'SPDR Dow Jones Industrial Average ETF', ['dow jones etf']),
+    ('IWM', 'iShares Russell 2000 ETF', ['russell 2000 etf']),
+    ('VEA', 'Vanguard FTSE Developed Markets ETF', []),
+    ('VWO', 'Vanguard FTSE Emerging Markets ETF', ['gelişen piyasalar etf']),
+    ('EEM', 'iShares MSCI Emerging Markets ETF', ['emerging markets etf']),
+    ('VT', 'Vanguard Total World Stock ETF', ['dünya etf', 'world etf']),
+    ('GLD', 'SPDR Gold Shares', ['altın etf', 'gold etf']),
+    ('IAU', 'iShares Gold Trust', []),
+    ('SLV', 'iShares Silver Trust', ['gümüş etf', 'silver etf']),
+    ('TLT', 'iShares 20+ Year Treasury Bond ETF', ['tahvil etf', 'bond etf']),
+    ('IEF', 'iShares 7-10 Year Treasury Bond ETF', []),
+    ('BND', 'Vanguard Total Bond Market ETF', []),
+    ('HYG', 'iShares iBoxx $ High Yield Corporate Bond ETF', []),
+    ('LQD', 'iShares iBoxx $ Investment Grade Corporate Bond ETF', []),
+    ('XLK', 'Technology Select Sector SPDR Fund', ['teknoloji etf', 'tech etf']),
+    ('XLF', 'Financial Select Sector SPDR Fund', ['finans etf']),
+    ('XLE', 'Energy Select Sector SPDR Fund', ['enerji etf']),
+    ('XLV', 'Health Care Select Sector SPDR Fund', ['sağlık etf']),
+    ('SMH', 'VanEck Semiconductor ETF', ['çip etf', 'semiconductor etf']),
+    ('SOXX', 'iShares Semiconductor ETF', []),
+    ('ARKK', 'ARK Innovation ETF', ['ark', 'cathie wood']),
+    ('SCHD', 'Schwab U.S. Dividend Equity ETF', ['temettü etf', 'dividend etf']),
+    ('JEPI', 'JPMorgan Equity Premium Income ETF', []),
+    ('VUG', 'Vanguard Growth ETF', []),
+    ('VIG', 'Vanguard Dividend Appreciation ETF', []),
+    ('IBIT', 'iShares Bitcoin Trust ETF', ['bitcoin etf']),
+    ('FBTC', 'Fidelity Wise Origin Bitcoin Fund', []),
+    ('ETHA', 'iShares Ethereum Trust ETF', ['ethereum etf']),
+    ('TQQQ', 'ProShares UltraPro QQQ', ['3x nasdaq']),
+    ('SQQQ', 'ProShares UltraPro Short QQQ', []),
+    ('USO', 'United States Oil Fund', ['petrol etf', 'oil etf']),
+    ('TUR', 'iShares MSCI Turkey ETF', ['türkiye etf', 'turkey etf']),
+]
 TOKENIZED = re.compile(r"xstock|tokeni[sz]ed|bstocks|wrapped|bridged|staked", re.I)  # hisse token'ları ve sarmalanmış coinler
 SKIP_NAME = re.compile(r"\b(warrants?|units?|rights?|notes? due|preferred|depositary shares? representing|% )\b", re.I)
 TRIM = re.compile(r"\s*-\s*(common stock|class [a-z] common stock|ordinary shares?|class [a-z] ordinary shares?|american depositary shares?.*|"
@@ -207,6 +246,8 @@ def build(fetch=get, bist100_out: Path | None = None) -> list:
             errors.append(f"kap endeks: {type(e).__name__}: {e}")
     for sym, name, kind, aliases in EXTRA:
         add(sym, name, kind, 20, aliases)
+    for sym, name, aliases in POPULAR_ETFS:
+        add(sym, name, "e", 30, aliases)
     # sitede takip edilenler en önde (kendi adlarıyla)
     for sec, rows in list(SECTIONS.items()) + list(RANK_UNIVERSE.items()):
         for sym, name in rows:
