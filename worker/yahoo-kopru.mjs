@@ -1,9 +1,12 @@
 // Piyasa Analiz — Yahoo Finance köprüsü (Cloudflare Worker, ücretsiz plan).
 //
 // Tarayıcılar Yahoo'yu doğrudan çağıramaz (CORS izni yok). Bu Worker yalnızca
-// fiyat grafiği verisini alıp siteye iletir. Başka hiçbir adrese istek yapmaz.
+// fiyat grafiği verisini alıp siteye iletir. Ayrıca TEFAS'ın herkese açık fon
+// verisini (yalnızca iki uç) iletir. Başka hiçbir adrese istek yapmaz.
 //
 //   GET /chart?symbol=AAPL&interval=1d     (interval: 1h | 1d | 1wk)
+//   GET /tefas/list                          TEFAS'taki tüm fonlar (kod, ad, tür, getiriler, risk)
+//   GET /tefas/fund?code=AFT                 bir fonun son 5 yıllık günlük fiyatı
 //
 // Yayınlamak: Cloudflare → Workers & Pages → Create → Hello World → bu kodu yapıştır → Deploy.
 
@@ -25,6 +28,7 @@ export default {
     if (request.method !== "GET") return json({ error: "yalnızca GET" }, 405, cors);
 
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/tefas/")) return tefas(url, cors, ctx);
     if (url.pathname !== "/chart") return json({ ok: true, kullanim: "/chart?symbol=AAPL&interval=1d" }, 200, cors);
 
     const symbol = (url.searchParams.get("symbol") || "").trim().toUpperCase();
@@ -59,6 +63,64 @@ export default {
     return withHeaders(response, cors);
   },
 };
+
+// ---------------------------------------------------------------- TEFAS (Türkiye fonları)
+const TEFAS = "https://www.tefas.gov.tr/api/funds/";
+const TEFAS_HEADERS = { "Content-Type": "application/json", Accept: "application/json", "User-Agent": "Worthvvhile/1.0 (+https://worthvvhile.com)" };
+const FUND_RE = /^[A-Z0-9]{2,5}$/;
+const KINDS = ["YAT", "EMK", "BYF"];
+const num = (v) => (v == null || !Number.isFinite(+v) ? null : Math.round(+v * 100) / 100);
+
+async function tefasPost(endpoint, payload) {
+  const r = await fetch(TEFAS + endpoint, { method: "POST", headers: TEFAS_HEADERS, body: JSON.stringify(payload) });
+  if (!r.ok) throw new Error("TEFAS " + r.status);
+  const j = await r.json();
+  return (j && j.resultList) || [];
+}
+
+async function tefas(url, cors, ctx) {
+  const cache = caches.default;
+  let key, build, maxAge;
+  if (url.pathname === "/tefas/list") {
+    key = "https://kopru.cache/tefas/list/v1"; maxAge = 6 * 3600;
+    build = async () => {
+      const lists = await Promise.all(KINDS.map((k) => tefasPost("fonGetiriBazliBilgiGetir", {
+        dil: "TR", fonTipi: k, kurucuKodu: null, sfonTurKod: null, fonTurAciklama: null, islem: 1, fonTurKod: null, fonGrubu: null,
+        donemGetiri1a: "1", donemGetiri3a: "1", donemGetiri6a: "1", donemGetiri1y: "1", donemGetiriyb: "1", donemGetiri3y: "1", donemGetiri5y: "1",
+        basTarih: null, bitTarih: null, calismaTipi: 2, getiriOrani: "1",
+      })));
+      const cats = [], funds = [];
+      lists.forEach((rows, ki) => rows.forEach((r) => {
+        if (!r || !FUND_RE.test(r.fonKodu || "")) return;
+        let ci = cats.indexOf(r.fonTurAciklama || ""); if (ci < 0) { cats.push(r.fonTurAciklama || ""); ci = cats.length - 1; }
+        funds.push([r.fonKodu, r.fonUnvan || r.fonKodu, ki, ci, num(r.getiri1a), num(r.getiri3a), num(r.getiri6a), num(r.getiri1y), num(r.getiriyb), num(r.getiri3y), num(r.getiri5y), r.riskDegeri ? +r.riskDegeri : null, r.tefasDurum ? 1 : 0]);
+      }));
+      if (!funds.length) throw new Error("TEFAS boş liste");
+      return { at: new Date().toISOString(), kinds: KINDS, cats, funds };
+    };
+  } else if (url.pathname === "/tefas/fund") {
+    const code = (url.searchParams.get("code") || "").trim().toUpperCase();
+    if (!FUND_RE.test(code)) return json({ error: "geçersiz fon kodu" }, 400, cors);
+    key = "https://kopru.cache/tefas/fund/" + code; maxAge = 3 * 3600;
+    build = async () => {
+      const rows = (await tefasPost("fonFiyatBilgiGetir", { fonKodu: code, dil: "TR", periyod: 60 })).filter((r) => r && r.tarih && Number.isFinite(+r.fiyat) && +r.fiyat > 0);
+      if (!rows.length) return null;
+      rows.sort((a, b) => (a.tarih < b.tarih ? -1 : 1));
+      const last = rows[rows.length - 1];
+      return { code, name: last.fonUnvan || code, rank: last.kategoriDerece ?? null, of: last.kategoriFonSay ?? null, d: rows.map((r) => r.tarih.slice(0, 10)), p: rows.map((r) => +r.fiyat) };
+    };
+  } else return json({ error: "bilinmeyen adres" }, 404, cors);
+
+  const cacheKey = new Request(key);
+  const hit = await cache.match(cacheKey);
+  if (hit) return withHeaders(hit, cors);
+  let data;
+  try { data = await build(); } catch (e) { return json({ error: "TEFAS yanıt vermedi" }, 502, cors); }
+  if (!data) return json({ error: "bulunamadı" }, 404, cors);
+  const response = new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}` } });
+  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return withHeaders(response, cors);
+}
 
 function json(obj, status, headers) {
   return new Response(JSON.stringify(obj), { status, headers: { ...headers, "Content-Type": "application/json" } });
