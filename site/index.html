@@ -7,6 +7,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="author" content="Utku Emen">
 <meta name="theme-color" content="#f5f6f8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -465,6 +466,8 @@ summary { cursor: pointer; color: var(--text-2); }
 .sources a { word-break: break-all; }
 footer { color: var(--text-2); font-size: 12.5px; margin-top: 24px; }
 footer .muted, footer a { color: var(--text-2); }
+footer .madeby { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--text-2); letter-spacing: .01em; }
+footer .madeby b { color: var(--text); font-weight: 600; }
 /* Veriler gelene kadar alt bilgi ekranın altında kalsın: yüklenince sayfa zıplamasın */
 #view { min-height: 70vh; }
 /* Korku/açgözlülük kutuları sonradan gelir: yerleri baştan ayrılsın, düğme aşağı kaymasın */
@@ -823,7 +826,7 @@ h2 { font-size: 18px; }
   <div id="searchMsg" class="banner" aria-live="polite"></div>
   <div id="banner"></div>
   <div id="view"><p class="muted" id="loading">Loading…</p></div>
-  <footer><p id="disclaimer"></p><p class="muted credits" id="credits"></p><p class="muted" id="updated"></p></footer>
+  <footer><p id="disclaimer"></p><p class="muted credits" id="credits"></p><p class="muted" id="updated"></p><p class="madeby" id="madeby"></p></footer>
 </main>
 <script>window.PIYASA_KOPRU = "https://piyasa-kopru.utkuemen36.workers.dev"; window.PIYASA_HESAP = "https://piyasa-hesap.utkuemen36.workers.dev";</script>
 <script src="i18n.js" defer></script>
