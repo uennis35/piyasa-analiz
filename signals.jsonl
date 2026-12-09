@@ -1009,3 +1009,4 @@
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5363, "px": 106.3}
 {"d": "2026-12-09", "t": "2026-12-09T09:49+00:00", "s": "TRALT.IS", "n": "Türk Altın İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5282, "px": 36.0}
 {"d": "2026-12-09", "t": "2026-12-09T13:09+00:00", "s": "TCELL.IS", "n": "Turkcell İletişim Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5326, "px": 75.2}
+{"d": "2026-12-09", "t": "2026-12-09T13:58+00:00", "s": "VAKBN.IS", "n": "Türkiye Vakıflar Bankası T.a.o.", "g": "stock", "h": "orta", "sig": "long", "p": 0.5326, "px": 28.44}
