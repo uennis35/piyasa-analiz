@@ -668,6 +668,11 @@ footer .madeby b { color: var(--text); font-weight: 600; }
 .scr-table th { text-align: left; font-weight: 500; color: var(--text-2); font-size: 12.5px; padding: 4px 8px; white-space: nowrap; }
 .scr-table th.num, .scr-table td.num { text-align: right; }
 .scr-table td { padding: 8px; white-space: nowrap; }
+.fl-table td.fl-name { white-space: normal; min-width: 170px; }
+.fl-table td.fl-name small { display: block; margin-top: 2px; font-size: 12px; }
+.fl-q { flex: 1 1 220px; min-width: 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+.fl-more { display: block; margin: 10px auto 4px; }
+.fl-note { font-size: 12.5px; margin-top: 10px; }
 .scr-table tr:not(:first-child) { cursor: pointer; transform-origin: 50% 50%; transition: transform .24s cubic-bezier(.2, .8, .2, 1); will-change: transform; backface-visibility: hidden; }
 /* Yalnızca üzerine gelinen satır büyür: sadece transform değişir, ekran kartında çizilir, akıcı kalır */
 @media (hover: hover) { .scr-table tr:not(:first-child):hover { transform: scale(1.018); } }
@@ -684,6 +689,8 @@ footer .madeby b { color: var(--text); font-weight: 600; }
 .scr-table td:nth-child(2), .scr-table th:nth-child(2), .scr-table .hz { text-align: center; }
 @media (max-width: 720px) { .scr-table tr:not(:first-child) td:nth-child(4) { border-right: 1px solid var(--bub-rim); border-radius: 0 14px 14px 0; } .scr-table tr:not(:first-child):hover td:nth-child(4) { border-color: var(--text); } .scr-table .hz { display: none; } .scr-name small { display: block; } .scr-table td { white-space: normal; } }
 @media (max-width: 480px) { .scr-table td:nth-child(3), .scr-table th:nth-child(3) { display: none; } .scr-table td { padding: 7px 6px; font-size: 13px; } .scr-table { table-layout: fixed; } .scr-table th:nth-child(2) { width: 84px; } .scr-table td:nth-child(2) .pill { white-space: normal; display: inline-block; line-height: 1.2; max-width: 100%; } .scr-table th:nth-child(4) { width: 70px; } .scr-name a { overflow-wrap: anywhere; } }
+.fl-table td:nth-child(2), .fl-table th:nth-child(2) { text-align: right; }
+@media (max-width: 480px) { .fl-table td:nth-child(3), .fl-table th:nth-child(3) { display: table-cell; } .fl-table { table-layout: auto; } .fl-table th:nth-child(2), .fl-table th:nth-child(4) { width: auto; } .fl-table th { white-space: normal; padding: 4px 5px; } .fl-table td.num { white-space: nowrap; font-size: 12.5px; padding: 7px 4px; } .fl-table td.fl-name { min-width: 0; } }
 .cmp-legend .lg::before { display: none; }
 /* Karşılaştırma */
 .cmp-ctr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
