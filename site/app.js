@@ -312,7 +312,9 @@ function renderChromeText() {
 // ---------------------------------------------------------------- ana ekran
 function renderHome() {
   const v = $("view"); v.replaceChildren();
-  v.append(guidePanel());
+  const tabs = el("div", "home-tabs"); tabs.append(guidePanel());
+  if (typeof proTab === "function") tabs.append(proTab());
+  v.append(tabs);
   if (typeof pfHomePanel === "function") { const pp = pfHomePanel(); if (pp) v.append(pp); }
   if (typeof myWatchPanel === "function") v.append(myWatchPanel());
   if (!LATEST) { v.append(el("div", "banner", t("load_fail"))); return; }
@@ -723,7 +725,7 @@ function renderAsset(a) {
   right.append(price, el("div", "muted", a.live_at ? t("live_at", { time: time(a.live_at), src: t(a.source === "binance" ? "src_binance_s" : "src_yahoo_s") })
     : a.generated_at ? t("updated", { time: time(a.generated_at) }) : ""));
   head.append(left, right); v.append(head);
-  v.append(infoPanel(a), signalPanel(a), assetTrackPanel(a), chartPanel(a), typeof comparePanel === "function" ? comparePanel(a) : "", horizonsGrid(a), newsPanel(a), sourcesPanel(a));
+  v.append(infoPanel(a), signalPanel(a), assetTrackPanel(a), chartPanel(a), typeof comparePanel === "function" ? comparePanel(a) : "", typeof proPanels === "function" ? proPanels(a) : "", horizonsGrid(a), newsPanel(a), sourcesPanel(a));
   requestAnimationFrame(() => drawChart(a));
 }
 
@@ -1495,6 +1497,7 @@ $("search").addEventListener("submit", async (e) => {
   e.preventDefault();
   const q = $("q").value.trim();
   if (!q) return;
+  if (typeof proCommand === "function" && await proCommand(q)) return;  // "NVDA GP", "apple CF", "help"
   const Q = q.toUpperCase();
   const known = findKnown(Q);
   if (known) { say(); location.hash = "#/a/" + known.file; return; }
@@ -1547,6 +1550,8 @@ function route() {
   else if (h === "#/portfoy") { CURRENT = null; renderPortfolio(); }
   else if (h === "#/tarayici" && typeof renderScreener === "function") { CURRENT = null; renderScreener(); }
   else if (h === "#/fonlar" && typeof renderFunds === "function") { CURRENT = null; renderFunds(); }
+  else if ((m = h.match(/^#\/bt\/(.+)$/)) && typeof renderBacktest === "function") { CURRENT = null; renderBacktest(decodeURIComponent(m[1])); }
+  else if (h === "#/pro" && typeof renderPro === "function") { CURRENT = null; renderPro(); }
   else if (h === "#/etf" && typeof renderEtfs === "function") { CURRENT = null; renderEtfs(); }
   else if (h === "#/arastirma" && typeof renderResearch === "function") { CURRENT = null; renderResearch(); }
   else if (h === "#/takvim" && typeof renderCalendar === "function") { CURRENT = null; renderCalendar(); }
@@ -1561,6 +1566,8 @@ function renderAll() {
   else if (location.hash === "#/portfoy") renderPortfolio();
   else if (location.hash === "#/tarayici" && typeof renderScreener === "function") renderScreener();
   else if (location.hash === "#/fonlar" && typeof renderFunds === "function") renderFunds();
+  else if (location.hash.startsWith("#/bt/") && typeof renderBacktest === "function") renderBacktest(decodeURIComponent(location.hash.slice(5)));
+  else if (location.hash === "#/pro" && typeof renderPro === "function") renderPro();
   else if (location.hash === "#/etf" && typeof renderEtfs === "function") renderEtfs();
   else if (location.hash === "#/arastirma" && typeof renderResearch === "function") renderResearch();
   else if (location.hash === "#/takvim" && typeof renderCalendar === "function") renderCalendar();
