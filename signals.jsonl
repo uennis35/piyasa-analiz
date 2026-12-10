@@ -1148,3 +1148,11 @@
 {"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "TURSG.IS", "n": "Türkiye Sigorta", "g": "stock", "h": "orta", "sig": "short", "p": 0.4633, "px": 2.67}
 {"d": "2026-12-10", "t": "2026-12-10T08:16+00:00", "s": "ISDMR.IS", "n": "İskenderun Demir Ve Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5298, "px": 50.45}
 {"d": "2026-12-10", "t": "2026-12-10T08:16+00:00", "s": "TURSG.IS", "n": "Türkiye Sigorta", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4833, "px": 2.66}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "ANHYT.IS", "n": "Anadolu Hayat Emeklilik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4632, "px": 77.0}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "EKGYO.IS", "n": "Emlak Konut GYO", "g": "stock", "h": "orta", "sig": "short", "p": 0.454, "px": 14.8}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "GARAN.IS", "n": "Garanti BBVA", "g": "stock", "h": "orta", "sig": "short", "p": 0.471, "px": 136.1}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "ODAS.IS", "n": "Odaş Elektrik Üretim Sanayi Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4719, "px": 3.6}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "RYSAS.IS", "n": "Reysaş Taşımacılık Ve Lojistik Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4736, "px": 22.12}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "SNGYO.IS", "n": "Sinpaş GYO", "g": "stock", "h": "orta", "sig": "short", "p": 0.4547, "px": 2.18}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "TCKRC.IS", "n": "Kıraç Galvaniz Telekominikasyon Metal Makine İnşaat Elektrik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4659, "px": 113.4}
+{"d": "2026-12-10", "t": "2026-12-10T09:51+00:00", "s": "TSKB.IS", "n": "Türkiye Sınai Kalkınma Bankası", "g": "stock", "h": "orta", "sig": "short", "p": 0.4609, "px": 8.59}
