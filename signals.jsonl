@@ -1139,3 +1139,10 @@
 {"d": "2026-12-10", "t": "2026-12-10T01:47+00:00", "s": "JPY=X", "n": "USD/JPY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5767, "px": 160.82}
 {"d": "2026-12-10", "t": "2026-12-10T01:51+00:00", "s": "CL=F", "n": "WTI Crude", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5312, "px": 81.33}
 {"d": "2026-12-10", "t": "2026-12-10T01:51+00:00", "s": "EURTRY=X", "n": "EUR/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5687, "px": 55.72}
+{"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "BRYAT.IS", "n": "Borusan Yatırım Ve Pazarlama", "g": "stock", "h": "orta", "sig": "long", "p": 0.53, "px": 1171.0}
+{"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "GBPTRY=X", "n": "GBP/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5841, "px": 66.57}
+{"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "GLYHO.IS", "n": "Global Yatırım Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4729, "px": 13.79}
+{"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "PETKM.IS", "n": "Petkim Petrokimya Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5313, "px": 14.55}
+{"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "RGYAS.IS", "n": "Rönesans Gayrimenkul Yatırım", "g": "stock", "h": "orta", "sig": "long", "p": 0.5305, "px": 150.7}
+{"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "TRALT.IS", "n": "Türk Altın İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5299, "px": 36.3}
+{"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "TURSG.IS", "n": "Türkiye Sigorta", "g": "stock", "h": "orta", "sig": "short", "p": 0.4633, "px": 2.67}
