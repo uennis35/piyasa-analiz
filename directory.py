@@ -28,7 +28,7 @@ EQUITY_MARKETS = ("YILDIZ PAZAR", "ANA PAZAR", "ALT PAZAR", "YAKIN İZLEME PAZAR
 BIST100_FILE = Path(__file__).with_name("bist100.json")
 COINGECKO = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1"
 
-# tür kodları: s hisse, e ETF, c kripto, b BIST, i endeks, f emtia, x döviz
+# tür kodları: s hisse, e ETF, c kripto, b BIST, i endeks, f emtia, x döviz, m ABD yatırım fonu (t: TEFAS fonu, sitede eklenir)
 BIST = [
     ("XU100", "BIST 100 Endeksi"), ("XU030", "BIST 30 Endeksi"), ("AKBNK", "Akbank"), ("ARCLK", "Arçelik"),
     ("ASELS", "Aselsan"), ("BIMAS", "BİM Birleşik Mağazalar"), ("EKGYO", "Emlak Konut GYO"), ("ENKAI", "Enka İnşaat"),
@@ -96,6 +96,81 @@ POPULAR_ETFS = [  # aramada öne çıkan bilinen ETF'ler: (sembol, ad, takma adl
     ('SQQQ', 'ProShares UltraPro Short QQQ', []),
     ('USO', 'United States Oil Fund', ['petrol etf', 'oil etf']),
     ('TUR', 'iShares MSCI Turkey ETF', ['türkiye etf', 'turkey etf']),
+]
+POPULAR_EU_ETFS = [  # Avrupa'da (Xetra .DE, Milano .MI, Amsterdam .AS, Paris .PA) euro ile işlem gören bilinen UCITS ETF'ler
+    ('VWCE.DE', 'Vanguard FTSE All-World UCITS ETF (Acc)', ['vwce', 'all world', 'ftse all world', 'tüm dünya etf']),
+    ('VWRL.AS', 'Vanguard FTSE All-World UCITS ETF (Dist)', ['vwrl', 'vwrd']),
+    ('SWDA.MI', 'iShares Core MSCI World UCITS ETF (Acc)', ['swda', 'iwda', 'eunl', 'msci world', 'dünya etf ucits']),
+    ('XDWD.DE', 'Xtrackers MSCI World UCITS ETF 1C', ['xdwd', 'msci world']),
+    ('SPPW.DE', 'SPDR MSCI World UCITS ETF', ['sppw']),
+    ('IUSQ.DE', 'iShares MSCI ACWI UCITS ETF (Acc)', ['iusq', 'acwi', 'ssac']),
+    ('CSSPX.MI', 'iShares Core S&P 500 UCITS ETF (Acc)', ['cspx', 'sxr8', 's&p 500 ucits', 'sp500 ucits']),
+    ('VUSA.DE', 'Vanguard S&P 500 UCITS ETF (Dist)', ['vusa', 'vuaa', 'vanguard s&p 500 ucits']),
+    ('EQQQ.DE', 'Invesco EQQQ Nasdaq-100 UCITS ETF', ['eqqq', 'nasdaq 100 ucits']),
+    ('SXRV.DE', 'iShares Nasdaq 100 UCITS ETF (Acc)', ['sxrv', 'cndx', 'cssx']),
+    ('EIMI.MI', 'iShares Core MSCI EM IMI UCITS ETF (Acc)', ['eimi', 'is3n', 'emerging markets ucits', 'gelişen piyasalar ucits']),
+    ('VFEM.DE', 'Vanguard FTSE Emerging Markets UCITS ETF (Dist)', ['vfem']),
+    ('MEUD.PA', 'Amundi Core Stoxx Europe 600 UCITS ETF (Acc)', ['meud', 'stoxx 600']),
+    ('EXSA.DE', 'iShares STOXX Europe 600 UCITS ETF (DE)', ['exsa', 'stoxx europe 600']),
+    ('SMEA.MI', 'iShares Core MSCI Europe UCITS ETF (Acc)', ['smea', 'imae', 'msci europe', 'avrupa etf']),
+    ('VEUR.AS', 'Vanguard FTSE Developed Europe UCITS ETF', ['veur']),
+    ('SXRT.DE', 'iShares Core EURO STOXX 50 UCITS ETF (Acc)', ['sxrt', 'cse', 'euro stoxx 50']),
+    ('EXS1.DE', 'iShares Core DAX UCITS ETF (DE)', ['exs1', 'dax etf']),
+    ('IUSN.DE', 'iShares MSCI World Small Cap UCITS ETF (Acc)', ['iusn', 'wsml', 'world small cap']),
+    ('ZPRV.DE', 'SPDR MSCI USA Small Cap Value Weighted UCITS ETF', ['zprv', 'small cap value']),
+    ('XDEM.DE', 'Xtrackers MSCI World Momentum UCITS ETF 1C', ['xdem', 'momentum']),
+    ('XDWT.DE', 'Xtrackers MSCI World Information Technology UCITS ETF 1C', ['xdwt', 'teknoloji ucits']),
+    ('QDVE.DE', 'iShares S&P 500 Information Technology Sector UCITS ETF (Acc)', ['qdve', 'iuit']),
+    ('IQQH.DE', 'iShares Global Clean Energy Transition UCITS ETF', ['iqqh', 'inrg', 'temiz enerji etf', 'clean energy']),
+    ('ICGA.DE', 'iShares MSCI China UCITS ETF (Acc)', ['icga', 'çin etf', 'china ucits']),
+    ('VHYL.MI', 'Vanguard FTSE All-World High Dividend Yield UCITS ETF', ['vhyl', 'temettü etf', 'dividend ucits']),
+    ('AGGH.MI', 'iShares Core Global Aggregate Bond UCITS ETF EUR Hedged (Acc)', ['aggh', 'tahvil ucits', 'bond ucits']),
+    ('EUN5.DE', 'iShares Core € Corp Bond UCITS ETF', ['eun5', 'ieac', 'şirket tahvili etf', 'corporate bond ucits']),
+    ('IBCI.MI', 'iShares € Inflation Linked Govt Bond UCITS ETF (Acc)', ['ibci', 'enflasyon tahvil', 'inflation linked']),
+    ('DBXG.DE', 'Xtrackers II Eurozone Government Bond 25+ UCITS ETF 1C', ['dbxg', 'euro devlet tahvili']),
+    ('SGLD.MI', 'Invesco Physical Gold ETC', ['sgld', 'altın etc', 'gold etc']),
+    ('4GLD.DE', 'Xetra-Gold', ['4gld', 'xetra gold', 'altın xetra']),
+]
+POPULAR_FUNDS = [  # ABD'nin bilinen yatırım fonları (borsada işlem görmez; günde bir fiyat)
+    ('VFIAX', 'Vanguard 500 Index Fund Admiral', ['vanguard s&p 500 fund', 's&p 500 fon']),
+    ('FXAIX', 'Fidelity 500 Index Fund', ['fidelity s&p 500']),
+    ('SWPPX', 'Schwab S&P 500 Index Fund', ['schwab s&p 500']),
+    ('VTSAX', 'Vanguard Total Stock Market Index Fund Admiral', ['total stock market fund']),
+    ('FSKAX', 'Fidelity Total Market Index Fund', []),
+    ('FZROX', 'Fidelity ZERO Total Market Index Fund', ['fidelity zero']),
+    ('SWTSX', 'Schwab Total Stock Market Index Fund', []),
+    ('VTIAX', 'Vanguard Total International Stock Index Fund Admiral', ['international fund']),
+    ('FTIHX', 'Fidelity Total International Index Fund', []),
+    ('SWISX', 'Schwab International Index Fund', []),
+    ('VTWAX', 'Vanguard Total World Stock Index Fund Admiral', ['world fund']),
+    ('VBTLX', 'Vanguard Total Bond Market Index Fund Admiral', ['bond fund', 'tahvil fonu']),
+    ('FXNAX', 'Fidelity U.S. Bond Index Fund', []),
+    ('VIGAX', 'Vanguard Growth Index Fund Admiral', []),
+    ('VIMAX', 'Vanguard Mid-Cap Index Fund Admiral', []),
+    ('VSMAX', 'Vanguard Small-Cap Index Fund Admiral', []),
+    ('VSIAX', 'Vanguard Small-Cap Value Index Fund Admiral', []),
+    ('VEXAX', 'Vanguard Extended Market Index Fund Admiral', []),
+    ('VGSLX', 'Vanguard Real Estate Index Fund Admiral', ['reit fund', 'gayrimenkul fonu']),
+    ('VBIAX', 'Vanguard Balanced Index Fund Admiral', []),
+    ('VWELX', 'Vanguard Wellington Fund', ['wellington']),
+    ('VWINX', 'Vanguard Wellesley Income Fund', ['wellesley']),
+    ('VWIAX', 'Vanguard Wellesley Income Fund Admiral', []),
+    ('VPMAX', 'Vanguard PRIMECAP Fund Admiral', ['primecap']),
+    ('VGHCX', 'Vanguard Health Care Fund', ['sağlık fonu']),
+    ('VTIVX', 'Vanguard Target Retirement 2045 Fund', ['target retirement']),
+    ('VFFVX', 'Vanguard Target Retirement 2055 Fund', ['target retirement']),
+    ('VTTSX', 'Vanguard Target Retirement 2060 Fund', ['target retirement']),
+    ('FCNTX', 'Fidelity Contrafund', ['contrafund']),
+    ('FMAGX', 'Fidelity Magellan Fund', ['magellan']),
+    ('FDGRX', 'Fidelity Growth Company Fund', []),
+    ('FBALX', 'Fidelity Balanced Fund', []),
+    ('FOCPX', 'Fidelity OTC Portfolio', []),
+    ('AGTHX', 'American Funds The Growth Fund of America (A)', ['growth fund of america']),
+    ('AMCPX', 'American Funds AMCAP Fund (A)', ['amcap']),
+    ('DODGX', 'Dodge & Cox Stock Fund', ['dodge cox']),
+    ('PRGFX', 'T. Rowe Price Growth Stock Fund', ['t rowe price']),
+    ('TRBCX', 'T. Rowe Price Blue Chip Growth Fund', ['blue chip growth']),
+    ('PIMIX', 'PIMCO Income Fund (Institutional)', ['pimco income']),
 ]
 TOKENIZED = re.compile(r"xstock|tokeni[sz]ed|bstocks|wrapped|bridged|staked", re.I)  # hisse token'ları ve sarmalanmış coinler
 SKIP_NAME = re.compile(r"\b(warrants?|units?|rights?|notes? due|preferred|depositary shares? representing|% )\b", re.I)
@@ -248,6 +323,10 @@ def build(fetch=get, bist100_out: Path | None = None) -> list:
         add(sym, name, kind, 20, aliases)
     for sym, name, aliases in POPULAR_ETFS:
         add(sym, name, "e", 30, aliases)
+    for sym, name, aliases in POPULAR_EU_ETFS:
+        add(sym, name, "e", 32, aliases)
+    for sym, name, aliases in POPULAR_FUNDS:
+        add(sym, name, "m", 35, aliases)
     # sitede takip edilenler en önde (kendi adlarıyla)
     for sec, rows in list(SECTIONS.items()) + list(RANK_UNIVERSE.items()):
         for sym, name in rows:
