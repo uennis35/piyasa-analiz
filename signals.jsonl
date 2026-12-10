@@ -1160,3 +1160,6 @@
 {"d": "2026-12-10", "t": "2026-12-10T12:23+00:00", "s": "ARCLK.IS", "n": "Arçelik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4754, "px": 58.5}
 {"d": "2026-12-10", "t": "2026-12-10T12:23+00:00", "s": "CANTE.IS", "n": "Çan2 Termik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4665, "px": 0.81999999}
 {"d": "2026-12-10", "t": "2026-12-10T12:23+00:00", "s": "ECILC.IS", "n": "EİS Eczacıbaşı İlaç Sınai Ve Finansal Yatırımlar", "g": "stock", "h": "orta", "sig": "short", "p": 0.4783, "px": 46.22}
+{"d": "2026-12-10", "t": "2026-12-10T12:48+00:00", "s": "AEFES.IS", "n": "Anadolu Efes Biracılık Ve Malt", "g": "stock", "h": "orta", "sig": "long", "p": 0.5336, "px": 15.33}
+{"d": "2026-12-10", "t": "2026-12-10T12:48+00:00", "s": "GWIND.IS", "n": "Galata Wınd Enerji", "g": "stock", "h": "orta", "sig": "short", "p": 0.4749, "px": 17.06}
+{"d": "2026-12-10", "t": "2026-12-10T12:48+00:00", "s": "SOKM.IS", "n": "ŞOK Marketler Ticaret", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5676, "px": 34.88}
