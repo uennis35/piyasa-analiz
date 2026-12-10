@@ -314,6 +314,12 @@ function menuText() {
     if (location.hash === "#/m/" + sec) a.setAttribute("aria-current", "page");
     li.append(a); list.append(li);
   }
+  for (const [h, k] of [["#/fonlar", "nav_funds"], ["#/etf", "nav_etfs"]]) {
+    const li = el("li"), a = el("a", "", t(k));
+    a.href = h; a.onclick = () => setMenu(false);
+    if (location.hash === h) a.setAttribute("aria-current", "page");
+    li.append(a); list.append(li);
+  }
   const li = el("li", "sep"), a = el("a", "", t("track_title"));
   a.href = "#/sicil"; a.onclick = () => setMenu(false);
   if (location.hash === "#/sicil") a.setAttribute("aria-current", "page");
@@ -457,7 +463,7 @@ async function oUnzoom(go, already) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const back = e.target.closest && e.target.closest("#view a.back");
     if (back) { e.preventDefault(); oUnzoom(() => { location.hash = back.getAttribute("href") || "#/"; }); return; }
-    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil'], a[href='#/portfoy'], a[href='#/tarayici'], a[href='#/takvim'], a[href='#/arastirma']");
+    const a = e.target.closest && e.target.closest("a[href^='#/a/'], a[href^='#/s/'], a[href^='#/m/'], a[href='#/sicil'], a[href='#/portfoy'], a[href='#/tarayici'], a[href='#/takvim'], a[href='#/arastirma'], a[href='#/fonlar'], a[href='#/etf']");
     if (!a || !(a.closest("#view") || a.closest("#drawer"))) return;
     const href = a.getAttribute("href");
     if (href === location.hash) return;
@@ -1306,4 +1312,173 @@ function fundCard(it) {
     });
   }).catch(() => { price.textContent = "–"; info.textContent = t("fund_fail"); });
   return c;
+}
+
+// ---------------------------------------------------------------- Fonlar ve ETF'ler sayfaları (☰ menüsünden)
+// Fonlar: TEFAS'taki tüm Türk fonları (getirilere göre sıralanır, süzülür) ve bilinen ABD yatırım fonları.
+// ETF'ler: ABD'nin ve Avrupa'nın bilinen ETF'leri; fiyatlar ekrana gelince köprüden çekilir (aynı anda en fazla 6 istek).
+const FL = { src: store.get("flsrc") || "tr", kind: "all", cat: "all", q: "", sort: store.get("flsort") || "r1y", shown: 60 };
+const ETF_L = { src: store.get("etfsrc") || "us" };
+const FL_RET = [["r1m", 4], ["r3m", 5], ["r6m", 6], ["rytd", 8], ["r1y", 7], ["r3y", 9], ["r5y", 10]];
+const EU_EX = { DE: "Xetra", MI: "Milano", AS: "Amsterdam", PA: "Paris" };
+const FL_PX = {};
+function flRet(v) { const td = el("td", "num"); td.append(v == null ? "–" : chgSpan(Math.round(v * 100) / 100)); return td; }
+function flPage(titleKey) {
+  const v = $("view"); v.replaceChildren();
+  const back = el("a", "back", t("back")); back.href = "#/"; v.append(back);
+  const head = el("div", "sec market-head"), cnt = el("span", "muted");
+  head.append(el("h2", "", t(titleKey)), cnt); v.append(head);
+  return { v, cnt };
+}
+function flSeg(opts, cur, on) {
+  const s = el("div", "seg"); s.setAttribute("role", "group");
+  opts.forEach(([k, lab]) => {
+    const b = el("button", "", lab); b.type = "button"; b.setAttribute("aria-pressed", k === cur);
+    b.onclick = () => { s.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); on(k); };
+    s.append(b);
+  });
+  return s;
+}
+function flSel(label, opts, cur, on) {
+  const l = el("label", "scr-sel"), s = el("select"); l.append(el("span", "muted", label), s);
+  opts.forEach(([k, lab]) => { const o = el("option", "", lab); o.value = k; if (k === cur) o.selected = true; s.append(o); });
+  s.onchange = () => on(s.value);
+  if (typeof bubbleSelect === "function") bubbleSelect(s);
+  return l;
+}
+function flLink(tr, href) {
+  tr.tabIndex = 0; tr.setAttribute("role", "link");
+  tr.onclick = () => { location.hash = href; };
+  tr.onkeydown = (e) => { if (e.key === "Enter") location.hash = href; };
+}
+function flName(href, name, sub) {
+  const td = el("td", "scr-name fl-name"), a = el("a", "", name); a.href = href; a.onclick = (e) => e.stopPropagation();
+  td.append(a, el("small", "muted", sub));
+  return td;
+}
+function renderFunds() {
+  const { v, cnt } = flPage("nav_funds");
+  const top = el("div", "scr-bar"), body = el("div");
+  top.append(flSeg([["tr", t("fl_tr")], ["us", t("fl_us")]], FL.src, (k) => { FL.src = k; store.set("flsrc", k); paint(); }));
+  v.append(top, body);
+  const paint = () => (FL.src === "us" ? quoteList(body, cnt, (it) => it.k === "m", "fl_us_note") : tefasList(body, cnt));
+  paint();
+}
+function renderEtfs() {
+  const { v, cnt } = flPage("nav_etfs");
+  const top = el("div", "scr-bar"), body = el("div");
+  top.append(flSeg([["us", t("fl_us")], ["eu", t("fl_eu")]], ETF_L.src, (k) => { ETF_L.src = k; store.set("etfsrc", k); paint(); }));
+  v.append(top, body);
+  const eu = (s) => /\.(DE|MI|AS|PA)$/.test(s);
+  const paint = () => quoteList(body, cnt, ETF_L.src === "eu" ? (it) => it.k === "e" && eu(it.s) : (it) => it.k === "e" && it.r <= 30 && !eu(it.s), ETF_L.src === "eu" ? "fl_eu_note" : "fl_etf_note");
+  paint();
+}
+function tefasList(body, cnt) {
+  cnt.textContent = "";
+  body.replaceChildren(el("p", "muted", t("fund_loading")));
+  loadFunds().then((F) => {
+    if (FL.src !== "tr" || !body.isConnected) return;
+    if (!F) { body.replaceChildren(el("div", "banner", t("fund_fail"))); return; }
+    const bar = el("div", "scr-bar"), inp = el("input", "fl-q");
+    inp.type = "search"; inp.placeholder = t("fl_filter"); inp.value = FL.q; inp.setAttribute("aria-label", t("fl_filter"));
+    const cats = F.cats.map((c, i) => [String(i), c]).filter((x) => x[1]).sort((a, b) => a[1].localeCompare(b[1], "tr"));
+    bar.append(inp,
+      flSel(t("fl_type"), [["all", t("fl_all")], ...F.kinds.map((k, i) => [String(i), t("fund_kind_" + k)])], FL.kind, (k) => { FL.kind = k; FL.shown = 60; draw(); }),
+      flSel(t("fl_cat"), [["all", t("fl_all")], ...cats], FL.cat, (k) => { FL.cat = k; FL.shown = 60; draw(); }),
+      flSel(t("scr_sort"), [...FL_RET.map(([k]) => [k, t("fund_" + k)]), ["risk", t("fund_risk")], ["name", t("scr_sort_name")]], FL.sort, (k) => { FL.sort = k; store.set("flsort", k); draw(); }));
+    let tm; inp.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { FL.q = inp.value; FL.shown = 60; draw(); }, 150); };
+    const panel = el("section", "panel scr-panel"), wrap = el("div", "scroll"), more = el("button", "btn fl-more");
+    more.type = "button";
+    panel.append(wrap, more);
+    body.replaceChildren(bar, panel, el("p", "muted fl-note", t("fund_src")));
+    function draw() {
+      const q = normText(FL.q), idx = (FL_RET.find((x) => x[0] === FL.sort) || [])[1];
+      const rows = [...F.by.values()].filter((f) => (FL.kind === "all" || String(f[2]) === FL.kind) && (FL.cat === "all" || String(f[3]) === FL.cat) && (!q || normText(f[0] + " " + f[1]).includes(q)));
+      if (FL.sort === "name") rows.sort((a, b) => fundTitle(a[1]).localeCompare(fundTitle(b[1]), "tr"));
+      else if (FL.sort === "risk") rows.sort((a, b) => (b[11] ?? -1) - (a[11] ?? -1));
+      else rows.sort((a, b) => (b[idx] ?? -1e9) - (a[idx] ?? -1e9));
+      cnt.textContent = t("fl_count", { n: rows.length });
+      const col = idx != null && FL.sort !== "r1y" ? FL.sort : "r1m", ci = FL_RET.find((x) => x[0] === col)[1];
+      const tb = el("table", "scr-table fl-table"), hr = el("tr");
+      [["fl_fund", ""], ["fund_" + col, "num"], ["fund_r1y", "num"], ["fund_risk", "num"]].forEach(([k, c]) => hr.append(el("th", c, t(k))));
+      tb.append(hr);
+      rows.slice(0, FL.shown).forEach((f) => {
+        const tr = el("tr"), href = "#/s/" + encodeURIComponent(f[0] + ".TF");
+        flLink(tr, href);
+        tr.append(flName(href, fundTitle(f[1]), f[0] + " · " + (F.cats[f[3]] || t("fund_kind_" + F.kinds[f[2]]))), flRet(f[ci]), flRet(f[7]), el("td", "num", f[11] != null ? f[11] + "/7" : "–"));
+        tb.append(tr);
+      });
+      wrap.replaceChildren(rows.length ? tb : el("p", "muted", t("scr_empty")));
+      more.hidden = rows.length <= FL.shown;
+      more.textContent = t("fl_more", { n: rows.length - FL.shown });
+      more.onclick = () => { FL.shown += 100; draw(); };
+    }
+    draw();
+  });
+}
+// Bir sembolün son fiyatı, günlük ve 1 yıllık değişimi (günlük kapanışlardan; köprü önbelleğinden gelir)
+function flQuote(sym) {
+  if (FL_PX[sym]) return FL_PX[sym];
+  if (!window.PIYASA_KOPRU) return Promise.resolve(null);
+  FL_PX[sym] = fetch(window.PIYASA_KOPRU + "/chart?interval=1d&symbol=" + encodeURIComponent(sym)).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    const r = j && j.chart && j.chart.result && j.chart.result[0];
+    if (!r || !r.timestamp) return null;
+    const c = (r.indicators && r.indicators.quote && r.indicators.quote[0].close) || [], pts = [];
+    r.timestamp.forEach((x, i) => { if (c[i] != null) pts.push([x, c[i]]); });
+    if (!pts.length) return null;
+    const last = pts[pts.length - 1], prev = pts.length > 1 ? pts[pts.length - 2][1] : null, yr = pts.find((p) => p[0] >= last[0] - 365 * 86400);
+    return { p: last[1], d: prev ? 100 * (last[1] / prev - 1) : null, y: yr && yr !== last ? 100 * (last[1] / yr[1] - 1) : null };
+  }).catch(() => null).then((q) => { if (!q) delete FL_PX[sym]; return q; });
+  return FL_PX[sym];
+}
+function quoteList(body, cnt, pick, noteKey) {
+  cnt.textContent = "";
+  body.replaceChildren(el("p", "muted", t("loading_live")));
+  const mine = {};
+  body.dataset.tok = mine.tok = String(Math.random());
+  loadDir().then(() => {
+    if (body.dataset.tok !== mine.tok || !body.isConnected) return;
+    const items = (DIR || []).filter(pick).sort((a, b) => a.n.localeCompare(b.n, I18N.locale));
+    cnt.textContent = t("fl_count_n", { n: items.length });
+    const sort = el("div", "scr-bar"), panel = el("section", "panel scr-panel"), wrap = el("div", "scroll");
+    panel.append(wrap);
+    body.replaceChildren(sort, panel, el("p", "muted fl-note", t(noteKey)));
+    const Q = {};
+    let by = "name", FILL = {};
+    sort.append(flSel(t("scr_sort"), [["name", t("scr_sort_name")], ["d", t("fl_day")], ["y", t("fund_r1y")]], by, (k) => { by = k; draw(); }));
+    function draw() {
+      const rows = items.slice();
+      FILL = {};
+      if (by !== "name") rows.sort((a, b) => ((Q[b.s] && Q[b.s][by]) ?? -1e9) - ((Q[a.s] && Q[a.s][by]) ?? -1e9));
+      const tb = el("table", "scr-table fl-table"), hr = el("tr");
+      [["fl_name", ""], ["fl_price", "num"], ["fl_day", "num"], ["fund_r1y", "num"]].forEach(([k, c]) => hr.append(el("th", c, t(k))));
+      tb.append(hr);
+      rows.forEach((it) => {
+        const tr = el("tr"), href = "#/s/" + encodeURIComponent(it.s), ex = it.s.match(/\.([A-Z]{2})$/);
+        flLink(tr, href);
+        const px = el("td", "num", "…"), d = el("td", "num", ""), y = el("td", "num", "");
+        tr.append(flName(href, it.n, it.s.replace(/\.[A-Z]{2}$/, "") + (ex && EU_EX[ex[1]] ? " · " + EU_EX[ex[1]] : "")), px, d, y);
+        const fill = (q) => {
+          if (!q) { px.textContent = "–"; return; }
+          px.textContent = money(q.p, it.s);
+          d.replaceChildren(q.d == null ? "–" : chgSpan(Math.round(q.d * 100) / 100));
+          y.replaceChildren(q.y == null ? "–" : chgSpan(Math.round(q.y * 100) / 100));
+        };
+        if (it.s in Q) fill(Q[it.s]); else FILL[it.s] = fill;
+        tb.append(tr);
+      });
+      wrap.replaceChildren(tb);
+    }
+    draw();
+    let i = 0;
+    const next = () => {
+      if (i >= items.length || body.dataset.tok !== mine.tok || !body.isConnected) return;
+      const it = items[i++];
+      flQuote(it.s).then((q) => {
+        Q[it.s] = q;
+        if (FILL[it.s]) FILL[it.s](q);
+      }).finally(next);
+    };
+    for (let k = 0; k < 6; k++) next();
+  });
 }
