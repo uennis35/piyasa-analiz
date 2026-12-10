@@ -406,6 +406,7 @@ const ADV = (() => {
     if (!s || /\.TF$/.test(s)) return null;
     if (/-USD$/.test(s)) return "BINANCE:" + s.replace(/-USD$/, "") + "USDT";
     if (/\.IS$/.test(s)) return "BIST:" + s.replace(/\.IS$/, "");
+    const eu = s.match(/^([A-Z0-9]+)\.(DE|MI|AS|PA)$/); if (eu) return { DE: "XETR", MI: "MIL", AS: "EURONEXT", PA: "EURONEXT" }[eu[2]] + ":" + eu[1];
     const M = { "^GSPC": "SP:SPX", "^NDX": "NASDAQ:NDX", "^IXIC": "NASDAQ:IXIC", "^DJI": "DJ:DJI", "^RUT": "TVC:RUT", "^VIX": "TVC:VIX", "^GDAXI": "XETR:DAX", "^FTSE": "TVC:UKX", "^N225": "TVC:NI225",
       "GC=F": "TVC:GOLD", "SI=F": "TVC:SILVER", "CL=F": "TVC:USOIL", "BZ=F": "TVC:UKOIL", "NG=F": "NYMEX:NG1!", "HG=F": "COMEX:HG1!", "PL=F": "TVC:PLATINUM", "PA=F": "TVC:PALLADIUM", "ZW=F": "CBOT:ZW1!", "ZC=F": "CBOT:ZC1!" };
     if (M[s]) return M[s];
