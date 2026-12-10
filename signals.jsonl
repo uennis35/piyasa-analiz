@@ -1163,3 +1163,7 @@
 {"d": "2026-12-10", "t": "2026-12-10T12:48+00:00", "s": "AEFES.IS", "n": "Anadolu Efes Biracılık Ve Malt", "g": "stock", "h": "orta", "sig": "long", "p": 0.5336, "px": 15.33}
 {"d": "2026-12-10", "t": "2026-12-10T12:48+00:00", "s": "GWIND.IS", "n": "Galata Wınd Enerji", "g": "stock", "h": "orta", "sig": "short", "p": 0.4749, "px": 17.06}
 {"d": "2026-12-10", "t": "2026-12-10T12:48+00:00", "s": "SOKM.IS", "n": "ŞOK Marketler Ticaret", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5676, "px": 34.88}
+{"d": "2026-12-10", "t": "2026-12-10T14:06+00:00", "s": "AGHOL.IS", "n": "AG Anadolu Grubu Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5351, "px": 24.22}
+{"d": "2026-12-10", "t": "2026-12-10T14:06+00:00", "s": "ANSGR.IS", "n": "Anadolu Anonim Türk Sigorta Şirketi", "g": "stock", "h": "orta", "sig": "long", "p": 0.5287, "px": 20.76}
+{"d": "2026-12-10", "t": "2026-12-10T14:06+00:00", "s": "ANSGR.IS", "n": "Anadolu Anonim Türk Sigorta Şirketi", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5733, "px": 20.76}
+{"d": "2026-12-10", "t": "2026-12-10T14:06+00:00", "s": "TCELL.IS", "n": "Turkcell İletişim Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.536, "px": 79.2}
