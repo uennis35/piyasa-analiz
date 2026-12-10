@@ -1546,6 +1546,8 @@ function route() {
   else if (h === "#/sicil") { CURRENT = null; renderTrack(); }
   else if (h === "#/portfoy") { CURRENT = null; renderPortfolio(); }
   else if (h === "#/tarayici" && typeof renderScreener === "function") { CURRENT = null; renderScreener(); }
+  else if (h === "#/fonlar" && typeof renderFunds === "function") { CURRENT = null; renderFunds(); }
+  else if (h === "#/etf" && typeof renderEtfs === "function") { CURRENT = null; renderEtfs(); }
   else if (h === "#/arastirma" && typeof renderResearch === "function") { CURRENT = null; renderResearch(); }
   else if (h === "#/takvim" && typeof renderCalendar === "function") { CURRENT = null; renderCalendar(); }
   else if (h.startsWith("#/hesap") && typeof renderAccount === "function") { CURRENT = null; renderAccount(); }
@@ -1558,6 +1560,8 @@ function renderAll() {
   else if (location.hash === "#/sicil") renderTrack();
   else if (location.hash === "#/portfoy") renderPortfolio();
   else if (location.hash === "#/tarayici" && typeof renderScreener === "function") renderScreener();
+  else if (location.hash === "#/fonlar" && typeof renderFunds === "function") renderFunds();
+  else if (location.hash === "#/etf" && typeof renderEtfs === "function") renderEtfs();
   else if (location.hash === "#/arastirma" && typeof renderResearch === "function") renderResearch();
   else if (location.hash === "#/takvim" && typeof renderCalendar === "function") renderCalendar();
   else if (location.hash.startsWith("#/hesap") && typeof renderAccount === "function") renderAccount();
