@@ -34,7 +34,8 @@ let CCY = CCY_SYM[store.get("ccy")] ? store.get("ccy") : "USD";
 function nativeCcy(sym, group) {
   sym = String(sym || "");
   if (group === "index" || group === "fx" || /^\^/.test(sym) || /=X$/.test(sym) || /^XU\d+\.IS$/.test(sym)) return null;
-  return sym.endsWith(".IS") || sym.endsWith(".TF") ? "TRY" : "USD";  // .TF: TEFAS fonu
+  if (sym.endsWith(".IS") || sym.endsWith(".TF")) return "TRY";  // .TF: TEFAS fonu
+  return /\.(DE|MI|AS|PA)$/.test(sym) ? "EUR" : "USD";  // Xetra, Milano, Amsterdam, Paris: euro
 }
 function convert(v, from) {
   if (v == null || !from || from === CCY) return v;
