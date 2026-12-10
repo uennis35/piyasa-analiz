@@ -2,11 +2,14 @@
 //
 // Tarayıcılar Yahoo'yu doğrudan çağıramaz (CORS izni yok). Bu Worker yalnızca
 // fiyat grafiği verisini alıp siteye iletir. Ayrıca TEFAS'ın herkese açık fon
-// verisini (yalnızca iki uç) iletir. Başka hiçbir adrese istek yapmaz.
+// verisini (yalnızca iki uç) ve SEC EDGAR'ın herkese açık bildirim listesini iletir.
+// Başka hiçbir adrese istek yapmaz.
 //
 //   GET /chart?symbol=AAPL&interval=1d     (interval: 1h | 1d | 1wk)
 //   GET /tefas/list                          TEFAS'taki tüm fonlar (kod, ad, tür, getiriler, risk)
 //   GET /tefas/fund?code=AFT                 bir fonun son 5 yıllık günlük fiyatı
+//   GET /chart?symbol=AAPL&interval=1d&range=10y   strateji testi için 10 yıllık günlük veri
+//   GET /sec/filings?symbol=AAPL             SEC EDGAR'daki son bildirimler (ABD hisseleri)
 //
 // Yayınlamak: Cloudflare → Workers & Pages → Create → Hello World → bu kodu yapıştır → Deploy.
 
@@ -29,18 +32,20 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname.startsWith("/tefas/")) return tefas(url, cors, ctx);
+    if (url.pathname.startsWith("/sec/")) return sec(url, cors, ctx);
     if (url.pathname !== "/chart") return json({ ok: true, kullanim: "/chart?symbol=AAPL&interval=1d" }, 200, cors);
 
     const symbol = (url.searchParams.get("symbol") || "").trim().toUpperCase();
     const interval = url.searchParams.get("interval") || "1d";
     if (!SYMBOL_RE.test(symbol) || !(interval in RANGES)) return json({ error: "geçersiz sembol veya aralık" }, 400, cors);
+    const long = interval === "1d" && url.searchParams.get("range") === "10y";
 
     const cache = caches.default;
-    const cacheKey = new Request(`https://kopru.cache/chart/${encodeURIComponent(symbol)}/${interval}`);
+    const cacheKey = new Request(`https://kopru.cache/chart/${encodeURIComponent(symbol)}/${interval}${long ? "/10y" : ""}`);
     const hit = await cache.match(cacheKey);
     if (hit) return withHeaders(hit, cors);
 
-    const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=${RANGES[interval]}&interval=${interval}&includePrePost=false&events=div%2Csplits`;
+    const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=${long ? "10y" : RANGES[interval]}&interval=${interval}&includePrePost=false&events=div%2Csplits`;
     let upstream;
     for (const host of ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"]) {
       upstream = await fetch(host + path, {
@@ -57,7 +62,7 @@ export default {
     if (!parsed?.chart?.result?.[0]?.timestamp) return json({ error: "bulunamadı" }, 404, cors);
 
     const response = new Response(body, {
-      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${CACHE_SECONDS[interval]}` },
+      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${long ? 3600 : CACHE_SECONDS[interval]}` },
     });
     ctx.waitUntil(cache.put(cacheKey, response.clone()));
     return withHeaders(response, cors);
@@ -130,4 +135,56 @@ function withHeaders(response, headers) {
   const r = new Response(response.body, response);
   for (const [k, v] of Object.entries(headers)) r.headers.set(k, v);
   return r;
+}
+
+// ---------------------------------------------------------------- SEC EDGAR (ABD şirket bildirimleri)
+// SEC, otomatik isteklerde iletişim bilgisi içeren bir User-Agent ister ve saniyede en fazla 10 istek kabul eder;
+// sonuçlar önbellekte tutulduğu için SEC'e giden istek çok azdır.
+const SEC_UA = "Worthvvhile/1.0 (https://worthvvhile.com; utkuemen36@gmail.com)";
+const TICKER_RE = /^[A-Z][A-Z0-9.\-]{0,9}$/;
+const KEEP_FORMS = /^(10-K|10-Q|8-K|20-F|6-K|40-F|S-1|S-3|S-4|F-1|DEF 14A|SC 13D|SC 13G|13F-HR|424B\d)(\/A)?$/;
+
+async function secTickers(cache, ctx) {
+  const key = new Request("https://kopru.cache/sec/tickers/v1");
+  const hit = await cache.match(key);
+  if (hit) return hit.json();
+  const r = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: { "User-Agent": SEC_UA, Accept: "application/json" } });
+  if (!r.ok) throw new Error("SEC " + r.status);
+  const j = await r.json(), map = {};
+  for (const k in j) { const x = j[k]; if (x && x.ticker) map[String(x.ticker).toUpperCase()] = x.cik_str; }
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(map), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" } })));
+  return map;
+}
+
+async function sec(url, cors, ctx) {
+  if (url.pathname !== "/sec/filings") return json({ error: "bilinmeyen adres" }, 404, cors);
+  const sym = (url.searchParams.get("symbol") || "").trim().toUpperCase();
+  if (!TICKER_RE.test(sym)) return json({ error: "geçersiz sembol" }, 400, cors);
+  const cache = caches.default, key = new Request("https://kopru.cache/sec/filings/v1/" + sym);
+  const hit = await cache.match(key);
+  if (hit) return withHeaders(hit, cors);
+  let data = null;
+  try {
+    const map = await secTickers(cache, ctx);
+    const cik = map[sym] || map[sym.replace(/\./g, "-")] || map[sym.replace(/-/g, ".")];
+    if (cik) {
+      const r = await fetch(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, "0")}.json`, { headers: { "User-Agent": SEC_UA, Accept: "application/json" } });
+      if (!r.ok) throw new Error("SEC " + r.status);
+      const j = await r.json(), f = (j.filings && j.filings.recent) || {}, out = [];
+      for (let i = 0; i < (f.form || []).length && out.length < 60; i++) {
+        const form = f.form[i];
+        if (!KEEP_FORMS.test(form)) continue;
+        const acc = String(f.accessionNumber[i] || "").replace(/-/g, "");
+        out.push([form, f.filingDate[i] || "", (f.reportDate && f.reportDate[i]) || "", (f.primaryDocDescription && f.primaryDocDescription[i]) || "",
+          `https://www.sec.gov/Archives/edgar/data/${+cik}/${acc}/${f.primaryDocument[i] || ""}`]);
+      }
+      data = { symbol: sym, cik: +cik, name: j.name || "", filings: out };
+    }
+  } catch (e) {
+    return json({ error: "SEC yanıt vermedi" }, 502, cors);
+  }
+  if (!data) return json({ error: "bulunamadı" }, 404, cors);
+  const response = new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+  ctx.waitUntil(cache.put(key, response.clone()));
+  return withHeaders(response, cors);
 }
