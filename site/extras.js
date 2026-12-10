@@ -7,7 +7,7 @@ function normText(s) {
   return String(s || "").replace(/[ıİşŞğĞüÜöÖçÇ]/g, (c) => TR_MAP[c]).normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 }
-const bareSym = (s) => String(s).toUpperCase().replace(/-USD$|\.IS$|\.TF$|=X$|=F$/, "").replace(/^\^/, "");
+const bareSym = (s) => String(s).toUpperCase().replace(/-USD$|\.IS$|\.TF$|\.(DE|MI|AS|PA)$|=X$|=F$/, "").replace(/^\^/, "");
 const isFundSym = (s) => /\.TF$/i.test(String(s || ""));  // TEFAS fonu: KOD.TF
 const fundCode = (s) => String(s).toUpperCase().replace(/\.TF$/, "");
 const dispSym = (s) => (isFundSym(s) ? fundCode(s) : s);
@@ -22,7 +22,7 @@ function knownSummary(sym) {
 
 // ---------------------------------------------------------------- arama rehberi
 let DIR = null, DIR_LOADING = null;
-const KIND_LABEL = { s: "g_stock", e: "g_etf", c: "g_crypto", b: "BIST", i: "g_index", f: "g_commodity", x: "g_fx", t: "g_fund" };
+const KIND_LABEL = { s: "g_stock", e: "g_etf", c: "g_crypto", b: "BIST", i: "g_index", f: "g_commodity", x: "g_fx", t: "g_fund", m: "g_fund" };
 function dirItem(row) {
   const [s, n, k, r, al] = row;
   return { s, n, k, r, al: al || [], ns: normText(n), bs: bareSym(s), nal: (al || []).map(normText) };
