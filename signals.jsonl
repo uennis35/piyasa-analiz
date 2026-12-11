@@ -1338,3 +1338,8 @@
 {"d": "2026-12-11", "t": "2026-12-11T14:59+00:00", "s": "PANW", "n": "Palo Alto Networks", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6615, "px": 442.36}
 {"d": "2026-12-11", "t": "2026-12-11T14:59+00:00", "s": "TSLA", "n": "Tesla", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6635, "px": 346.33}
 {"d": "2026-12-11", "t": "2026-12-11T16:46+00:00", "s": "SOL-USD", "n": "Solana", "g": "crypto", "h": "uzun", "sig": "short", "p": 0.316, "px": 56.48}
+{"d": "2026-12-11", "t": "2026-12-11T21:50+00:00", "s": "AEFES.IS", "n": "Anadolu Efes Biracılık Ve Malt", "g": "stock", "h": "orta", "sig": "long", "p": 0.5367, "px": 15.53}
+{"d": "2026-12-11", "t": "2026-12-11T21:50+00:00", "s": "AGHOL.IS", "n": "AG Anadolu Grubu Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5332, "px": 24.08}
+{"d": "2026-12-11", "t": "2026-12-11T21:50+00:00", "s": "ANSGR.IS", "n": "Anadolu Anonim Türk Sigorta Şirketi", "g": "stock", "h": "orta", "sig": "long", "p": 0.5327, "px": 20.86}
+{"d": "2026-12-11", "t": "2026-12-11T21:50+00:00", "s": "BRYAT.IS", "n": "Borusan Yatırım Ve Pazarlama", "g": "stock", "h": "orta", "sig": "long", "p": 0.5389, "px": 1197.0}
+{"d": "2026-12-11", "t": "2026-12-11T21:50+00:00", "s": "CCOLA.IS", "n": "Coca-Cola İçecek", "g": "stock", "h": "orta", "sig": "long", "p": 0.5286, "px": 78.6}
