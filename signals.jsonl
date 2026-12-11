@@ -1327,3 +1327,5 @@
 {"d": "2026-12-11", "t": "2026-12-11T08:45+00:00", "s": "TCKRC.IS", "n": "Kıraç Galvaniz Telekominikasyon Metal Makine İnşaat Elektrik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4698, "px": 108.9}
 {"d": "2026-12-11", "t": "2026-12-11T08:45+00:00", "s": "TSKB.IS", "n": "Türkiye Sınai Kalkınma Bankası", "g": "stock", "h": "orta", "sig": "short", "p": 0.4691, "px": 8.3}
 {"d": "2026-12-11", "t": "2026-12-11T08:45+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "orta", "sig": "short", "p": 0.4539, "px": 30.96}
+{"d": "2026-12-11", "t": "2026-12-11T09:08+00:00", "s": "FENER.IS", "n": "Fenerbahçe Futbol", "g": "stock", "h": "orta", "sig": "short", "p": 0.4781, "px": 1.65}
+{"d": "2026-12-11", "t": "2026-12-11T09:08+00:00", "s": "GUBRF.IS", "n": "Gübre Fabrikaları", "g": "stock", "h": "orta", "sig": "short", "p": 0.4778, "px": 275.25}
