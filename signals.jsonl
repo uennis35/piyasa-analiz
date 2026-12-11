@@ -1331,3 +1331,5 @@
 {"d": "2026-12-11", "t": "2026-12-11T09:08+00:00", "s": "GUBRF.IS", "n": "Gübre Fabrikaları", "g": "stock", "h": "orta", "sig": "short", "p": 0.4778, "px": 275.25}
 {"d": "2026-12-11", "t": "2026-12-11T10:28+00:00", "s": "PGSUS.IS", "n": "Pegasus Hava Taşımacılığı", "g": "stock", "h": "orta", "sig": "long", "p": 0.5305, "px": 156.5}
 {"d": "2026-12-11", "t": "2026-12-11T10:28+00:00", "s": "ULKER.IS", "n": "Ülker Bisküvi", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4837, "px": 58.85}
+{"d": "2026-12-11", "t": "2026-12-11T12:09+00:00", "s": "DOHOL.IS", "n": "Doğan Şirketler Grubu Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5298, "px": 14.84}
+{"d": "2026-12-11", "t": "2026-12-11T12:09+00:00", "s": "SI=F", "n": "Silver", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5202, "px": 44.5}
