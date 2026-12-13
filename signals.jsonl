@@ -687,7 +687,7 @@
 {"d": "2026-12-08", "t": "2026-12-08T00:40+00:00", "s": "NG=F", "n": "Natural Gas", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5923, "px": 3.5, "exit": 3.97, "te": "2026-12-13T01:02+00:00", "ret": 13.43, "hit": true}
 {"d": "2026-12-08", "t": "2026-12-08T01:33+00:00", "s": "INTC", "n": "Intel", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5802, "px": 58.51}
 {"d": "2026-12-08", "t": "2026-12-08T01:33+00:00", "s": "QCOM", "n": "Qualcomm", "g": "stock", "h": "orta", "sig": "long", "p": 0.5801, "px": 161.97}
-{"d": "2026-12-08", "t": "2026-12-08T02:21+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.535, "px": 0.83656001}
+{"d": "2026-12-08", "t": "2026-12-08T02:21+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.535, "px": 0.83656001, "exit": 0.83372003, "te": "2026-12-13T03:01+00:00", "ret": -0.34, "hit": false}
 {"d": "2026-12-08", "t": "2026-12-08T02:26+00:00", "s": "AEFES.IS", "n": "Anadolu Efes Biracılık Ve Malt", "g": "stock", "h": "orta", "sig": "long", "p": 0.5966, "px": 15.22}
 {"d": "2026-12-08", "t": "2026-12-08T02:26+00:00", "s": "AEFES.IS", "n": "Anadolu Efes Biracılık Ve Malt", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6533, "px": 15.22}
 {"d": "2026-12-08", "t": "2026-12-08T02:26+00:00", "s": "AGHOL.IS", "n": "AG Anadolu Grubu Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.6153, "px": 23.94}
