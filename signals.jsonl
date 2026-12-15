@@ -977,7 +977,7 @@
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "ALBRK.IS", "n": "Albaraka Türk Katılım Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5765, "px": 6.99}
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "ANHYT.IS", "n": "Anadolu Hayat Emeklilik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4774, "px": 79.8}
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "AYGAZ.IS", "n": "Aygaz", "g": "stock", "h": "orta", "sig": "long", "p": 0.5355, "px": 232.0}
-{"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "CHF=X", "n": "USD/CHF", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5809, "px": 0.85575998}
+{"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "CHF=X", "n": "USD/CHF", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5809, "px": 0.85575998, "exit": 0.86747003, "te": "2026-12-15T02:53+00:00", "ret": 1.37, "hit": true}
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "GARAN.IS", "n": "Garanti BBVA", "g": "stock", "h": "orta", "sig": "short", "p": 0.4758, "px": 137.2}
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "GLRMK.IS", "n": "Gülermak Ağır Sanayi İnşaat Ve Taahhüt", "g": "stock", "h": "orta", "sig": "long", "p": 0.545, "px": 110.9}
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "GLYHO.IS", "n": "Global Yatırım Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4771, "px": 14.0}
@@ -990,10 +990,10 @@
 {"d": "2026-12-09", "t": "2026-12-09T08:06+00:00", "s": "VESTL.IS", "n": "Vestel Elektronik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5291, "px": 11.4}
 {"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "ASELS.IS", "n": "Aselsan", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5674, "px": 335.5}
 {"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "EGEEN.IS", "n": "Ege Endüstri Ve Ticaret", "g": "stock", "h": "orta", "sig": "long", "p": 0.5362, "px": 3902.5}
-{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "EURTRY=X", "n": "EUR/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5805, "px": 55.53}
-{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "GBPTRY=X", "n": "GBP/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5717, "px": 66.52}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "EURTRY=X", "n": "EUR/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5805, "px": 55.53, "exit": 55.05, "te": "2026-12-15T02:53+00:00", "ret": -0.86, "hit": false}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "GBPTRY=X", "n": "GBP/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5717, "px": 66.52, "exit": 65.8, "te": "2026-12-15T02:53+00:00", "ret": -1.08, "hit": false}
 {"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "GRSEL.IS", "n": "Gür-SEL Turizm Taşımacılık Ve Servis Ticaret", "g": "stock", "h": "orta", "sig": "long", "p": 0.5331, "px": 209.9}
-{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "JPY=X", "n": "USD/JPY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5699, "px": 161.2}
+{"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "JPY=X", "n": "USD/JPY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5699, "px": 161.2, "exit": 161.76, "te": "2026-12-15T02:53+00:00", "ret": 0.35, "hit": true}
 {"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "KRDMD.IS", "n": "Kardemir Karabük Demir Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5322, "px": 34.46}
 {"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "ODAS.IS", "n": "Odaş Elektrik Üretim Sanayi Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4722, "px": 3.53}
 {"d": "2026-12-09", "t": "2026-12-09T08:53+00:00", "s": "PETKM.IS", "n": "Petkim Petrokimya Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5363, "px": 14.55}
@@ -1003,7 +1003,7 @@
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "ENKAI.IS", "n": "Enka İnşaat Ve", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5675, "px": 77.9}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "EREGL.IS", "n": "Ereğli Demir Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5376, "px": 30.9}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "FROTO.IS", "n": "Ford Otosan", "g": "stock", "h": "orta", "sig": "long", "p": 0.5317, "px": 63.9}
-{"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "NG=F", "n": "Natural Gas", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5301, "px": 3.59}
+{"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "NG=F", "n": "Natural Gas", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5301, "px": 3.59, "exit": 3.88, "te": "2026-12-15T02:53+00:00", "ret": 8.08, "hit": true}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "OYAKC.IS", "n": "Oyak Çimento Fabrikaları", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5675, "px": 16.96}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "RGYAS.IS", "n": "Rönesans Gayrimenkul Yatırım", "g": "stock", "h": "orta", "sig": "long", "p": 0.5331, "px": 150.1}
 {"d": "2026-12-09", "t": "2026-12-09T09:45+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5363, "px": 106.3}
@@ -1011,7 +1011,7 @@
 {"d": "2026-12-09", "t": "2026-12-09T13:09+00:00", "s": "TCELL.IS", "n": "Turkcell İletişim Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5326, "px": 75.2}
 {"d": "2026-12-09", "t": "2026-12-09T13:58+00:00", "s": "VAKBN.IS", "n": "Türkiye Vakıflar Bankası T.a.o.", "g": "stock", "h": "orta", "sig": "long", "p": 0.5326, "px": 28.44}
 {"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "ENKAI.IS", "n": "Enka İnşaat Ve", "g": "stock", "h": "orta", "sig": "long", "p": 0.5335, "px": 78.35}
-{"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5705, "px": 0.83348}
+{"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "EURGBP=X", "n": "EUR/GBP", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5705, "px": 0.83348, "exit": 0.83613998, "te": "2026-12-15T02:53+00:00", "ret": 0.32, "hit": true}
 {"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "MPARK.IS", "n": "MLP Sağlık Hizmetleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.53, "px": 435.75}
 {"d": "2026-12-09", "t": "2026-12-09T14:24+00:00", "s": "TRGYO.IS", "n": "Torunlar GYO", "g": "stock", "h": "orta", "sig": "long", "p": 0.5327, "px": 80.15}
 {"d": "2026-12-09", "t": "2026-12-09T14:27+00:00", "s": "AKSA.IS", "n": "Aksa Akrilik Kimya", "g": "stock", "h": "orta", "sig": "long", "p": 0.5291, "px": 10.26}
@@ -1020,9 +1020,9 @@
 {"d": "2026-12-09", "t": "2026-12-09T15:27+00:00", "s": "ALTNY.IS", "n": "Altınay Savunma Teknolojileri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5314, "px": 10.24}
 {"d": "2026-12-09", "t": "2026-12-09T15:27+00:00", "s": "ASELS.IS", "n": "Aselsan", "g": "stock", "h": "orta", "sig": "long", "p": 0.5283, "px": 350.0}
 {"d": "2026-12-09", "t": "2026-12-09T15:27+00:00", "s": "ISDMR.IS", "n": "İskenderun Demir Ve Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5432, "px": 51.15}
-{"d": "2026-12-09", "t": "2026-12-09T19:23+00:00", "s": "EURUSD=X", "n": "EUR/USD", "g": "fx", "h": "kisa", "sig": "long", "p": 0.6085, "px": 1.08}
-{"d": "2026-12-09", "t": "2026-12-09T19:23+00:00", "s": "GBPUSD=X", "n": "GBP/USD", "g": "fx", "h": "kisa", "sig": "long", "p": 0.6119, "px": 1.3}
-{"d": "2026-12-09", "t": "2026-12-09T19:23+00:00", "s": "PA=F", "n": "Palladium", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5382, "px": 915.0}
+{"d": "2026-12-09", "t": "2026-12-09T19:23+00:00", "s": "EURUSD=X", "n": "EUR/USD", "g": "fx", "h": "kisa", "sig": "long", "p": 0.6085, "px": 1.08, "exit": 1.07, "te": "2026-12-15T02:53+00:00", "ret": -0.93, "hit": false}
+{"d": "2026-12-09", "t": "2026-12-09T19:23+00:00", "s": "GBPUSD=X", "n": "GBP/USD", "g": "fx", "h": "kisa", "sig": "long", "p": 0.6119, "px": 1.3, "exit": 1.28, "te": "2026-12-15T02:53+00:00", "ret": -1.54, "hit": false}
+{"d": "2026-12-09", "t": "2026-12-09T19:23+00:00", "s": "PA=F", "n": "Palladium", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5382, "px": 915.0, "exit": 886.5, "te": "2026-12-15T02:53+00:00", "ret": -3.11, "hit": false}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "AAPL", "n": "Apple Inc.", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6653, "px": 352.27}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "AEFES.IS", "n": "Anadolu Efes Biracılık Ve Malt", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6284, "px": 14.79}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "AGHOL.IS", "n": "AG Anadolu Grubu Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6093, "px": 22.88}
@@ -1054,7 +1054,7 @@
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CANTE.IS", "n": "Çan2 Termik", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4342, "px": 0.81999999}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CCOLA.IS", "n": "Coca-Cola İçecek", "g": "stock", "h": "orta", "sig": "long", "p": 0.5353, "px": 79.65}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CCOLA.IS", "n": "Coca-Cola İçecek", "g": "stock", "h": "uzun", "sig": "long", "p": 0.7428, "px": 79.65}
-{"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CHF=X", "n": "USD/CHF", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5804, "px": 0.85342997}
+{"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CHF=X", "n": "USD/CHF", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5804, "px": 0.85342997, "exit": 0.86747003, "te": "2026-12-15T02:53+00:00", "ret": 1.65, "hit": true}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CIMSA.IS", "n": "Çimsa Çimento", "g": "stock", "h": "orta", "sig": "long", "p": 0.53, "px": 38.64}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CIMSA.IS", "n": "Çimsa Çimento", "g": "stock", "h": "uzun", "sig": "long", "p": 0.616, "px": 38.64}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "CL=F", "n": "WTI Crude", "g": "commodity", "h": "orta", "sig": "long", "p": 0.525, "px": 82.16}
@@ -1124,7 +1124,7 @@
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TRENJ.IS", "n": "TR Doğal Enerji Kaynakları Araştırma Ve Üretim", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6502, "px": 70.75}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5293, "px": 104.9}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6625, "px": 104.9}
-{"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TRY=X", "n": "USD/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5891, "px": 51.09}
+{"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TRY=X", "n": "USD/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5891, "px": 51.09, "exit": 51.25, "te": "2026-12-15T02:53+00:00", "ret": 0.31, "hit": true}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TRY=X", "n": "USD/TRY", "g": "fx", "h": "orta", "sig": "long", "p": 0.879, "px": 51.09}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TRY=X", "n": "USD/TRY", "g": "fx", "h": "uzun", "sig": "long", "p": 0.9487, "px": 51.09}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "TTRAK.IS", "n": "Türk Traktör Ve Ziraat Makineleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.536, "px": 300.5}
@@ -1136,9 +1136,9 @@
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "orta", "sig": "short", "p": 0.4686, "px": 31.06}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5816, "px": 31.06}
 {"d": "2026-12-10", "t": "2026-12-10T00:58+00:00", "s": "ZOREN.IS", "n": "Zorlu Enerji Elektrik Üretim", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4338, "px": 1.16}
-{"d": "2026-12-10", "t": "2026-12-10T01:47+00:00", "s": "JPY=X", "n": "USD/JPY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5767, "px": 160.82}
-{"d": "2026-12-10", "t": "2026-12-10T01:51+00:00", "s": "CL=F", "n": "WTI Crude", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5312, "px": 81.33}
-{"d": "2026-12-10", "t": "2026-12-10T01:51+00:00", "s": "EURTRY=X", "n": "EUR/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5687, "px": 55.72}
+{"d": "2026-12-10", "t": "2026-12-10T01:47+00:00", "s": "JPY=X", "n": "USD/JPY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5767, "px": 160.82, "exit": 161.76, "te": "2026-12-15T02:53+00:00", "ret": 0.58, "hit": true}
+{"d": "2026-12-10", "t": "2026-12-10T01:51+00:00", "s": "CL=F", "n": "WTI Crude", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5312, "px": 81.33, "exit": 77.47, "te": "2026-12-15T02:53+00:00", "ret": -4.75, "hit": false}
+{"d": "2026-12-10", "t": "2026-12-10T01:51+00:00", "s": "EURTRY=X", "n": "EUR/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5687, "px": 55.72, "exit": 55.05, "te": "2026-12-15T02:53+00:00", "ret": -1.2, "hit": false}
 {"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "BRYAT.IS", "n": "Borusan Yatırım Ve Pazarlama", "g": "stock", "h": "orta", "sig": "long", "p": 0.53, "px": 1171.0}
 {"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "GBPTRY=X", "n": "GBP/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.5841, "px": 66.57}
 {"d": "2026-12-10", "t": "2026-12-10T07:26+00:00", "s": "GLYHO.IS", "n": "Global Yatırım Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4729, "px": 13.79}
@@ -1608,13 +1608,13 @@
 {"d": "2026-12-13", "t": "2026-12-13T00:22+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5738, "px": 31.4}
 {"d": "2026-12-13", "t": "2026-12-13T00:22+00:00", "s": "ZOREN.IS", "n": "Zorlu Enerji Elektrik Üretim", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4422, "px": 1.16}
 {"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "AKFYE.IS", "n": "Akfen Yenilenebilir Enerji", "g": "stock", "h": "orta", "sig": "short", "p": 0.4769, "px": 2.6}
-{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "ATOM-USD", "n": "Cosmos", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5139, "px": 0.98629999}
-{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "AVAX-USD", "n": "Avalanche", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.425, "px": 5.82}
+{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "ATOM-USD", "n": "Cosmos", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5139, "px": 0.98629999, "exit": 0.93349999, "te": "2026-12-15T02:53+00:00", "ret": -5.35, "hit": false}
+{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "AVAX-USD", "n": "Avalanche", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.425, "px": 5.82, "exit": 5.51, "te": "2026-12-15T02:53+00:00", "ret": 5.33, "hit": true}
 {"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "CRWD", "n": "CrowdStrike", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6571, "px": 231.4}
-{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "HBAR-USD", "n": "Hedera", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4354, "px": 0.0475}
+{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "HBAR-USD", "n": "Hedera", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4354, "px": 0.0475, "exit": 0.04527, "te": "2026-12-15T02:53+00:00", "ret": 4.69, "hit": true}
 {"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "LMKDC.IS", "n": "Limak Doğu Anadolu Çimento", "g": "stock", "h": "orta", "sig": "short", "p": 0.4778, "px": 19.37}
-{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "LTC-USD", "n": "Litecoin", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4279, "px": 39.58}
-{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "XLM-USD", "n": "Stellar", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4338, "px": 0.123527}
+{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "LTC-USD", "n": "Litecoin", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4279, "px": 39.58, "exit": 39.65, "te": "2026-12-15T02:53+00:00", "ret": -0.18, "hit": false}
+{"d": "2026-12-13", "t": "2026-12-13T15:06+00:00", "s": "XLM-USD", "n": "Stellar", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4338, "px": 0.123527, "exit": 0.118426, "te": "2026-12-15T02:53+00:00", "ret": 4.13, "hit": true}
 {"d": "2026-12-14", "t": "2026-12-14T05:58+00:00", "s": "AAPL", "n": "Apple Inc.", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6932, "px": 338.65}
 {"d": "2026-12-14", "t": "2026-12-14T05:58+00:00", "s": "AAVE-USD", "n": "Aave", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4369, "px": 90.73}
 {"d": "2026-12-14", "t": "2026-12-14T05:58+00:00", "s": "ADA-USD", "n": "Cardano", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4456, "px": 0.12552001}
@@ -1754,3 +1754,123 @@
 {"d": "2026-12-14", "t": "2026-12-14T07:59+00:00", "s": "SAHOL.IS", "n": "Hacı Ömer Sabancı Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4762, "px": 74.05}
 {"d": "2026-12-14", "t": "2026-12-14T07:59+00:00", "s": "SOL-USD", "n": "Solana", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4541, "px": 57.75}
 {"d": "2026-12-14", "t": "2026-12-14T07:59+00:00", "s": "TKFEN.IS", "n": "Tekfen Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4637, "px": 188.8}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AAPL", "n": "Apple Inc.", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6767, "px": 332.67}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ADA-USD", "n": "Cardano", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5117, "px": 0.11796}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AEFES.IS", "n": "Anadolu Efes Biracılık Ve Malt", "g": "stock", "h": "uzun", "sig": "long", "p": 0.629, "px": 15.22}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AGHOL.IS", "n": "AG Anadolu Grubu Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.606, "px": 23.36}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AHGAZ.IS", "n": "Ahlatcı Doğal GAZ Dağıtım Enerji Ve Yatırım", "g": "stock", "h": "orta", "sig": "short", "p": 0.4447, "px": 47.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AHGAZ.IS", "n": "Ahlatcı Doğal GAZ Dağıtım Enerji Ve Yatırım", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5789, "px": 47.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AKBNK.IS", "n": "Akbank", "g": "stock", "h": "orta", "sig": "short", "p": 0.465, "px": 56.65}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AKBNK.IS", "n": "Akbank", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5837, "px": 56.65}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AKCNS.IS", "n": "Akçansa Çimento", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6103, "px": 157.1}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AKSA.IS", "n": "Aksa Akrilik Kimya", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6175, "px": 10.02}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AKSEN.IS", "n": "Aksa Enerji Üretim", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6112, "px": 63.1}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ALARK.IS", "n": "Alarko Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.634, "px": 100.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ALBRK.IS", "n": "Albaraka Türk Katılım Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.575, "px": 7.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ANHYT.IS", "n": "Anadolu Hayat Emeklilik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4701, "px": 76.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ARCLK.IS", "n": "Arçelik", "g": "stock", "h": "uzun", "sig": "short", "p": 0.3363, "px": 59.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ASTOR.IS", "n": "Astor Enerji", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6086, "px": 155.3}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AVAX-USD", "n": "Avalanche", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5155, "px": 5.51}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AYGAZ.IS", "n": "Aygaz", "g": "stock", "h": "orta", "sig": "long", "p": 0.5662, "px": 222.4}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "AYGAZ.IS", "n": "Aygaz", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5991, "px": 222.4}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BERA.IS", "n": "Bera Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4677, "px": 9.24}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BIMAS.IS", "n": "BİM", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6419, "px": 375.75}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BINHO.IS", "n": "1000 Yatırımlar Holding", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4254, "px": 2.94}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BNB-USD", "n": "BNB", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5302, "px": 434.4}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BRSAN.IS", "n": "Borusan Birleşik Boru Fabrikaları", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6571, "px": 652.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BTC-USD", "n": "Bitcoin", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5337, "px": 45350.18}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BTCIM.IS", "n": "Batıçim Batı Anadolu", "g": "stock", "h": "orta", "sig": "short", "p": 0.476, "px": 1.64}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BTCIM.IS", "n": "Batıçim Batı Anadolu", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4719, "px": 1.64}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "BZ=F", "n": "Brent Crude", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5527, "px": 84.71}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "CANTE.IS", "n": "Çan2 Termik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4488, "px": 0.81}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "CANTE.IS", "n": "Çan2 Termik", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4246, "px": 0.81}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "CCOLA.IS", "n": "Coca-Cola İçecek", "g": "stock", "h": "uzun", "sig": "long", "p": 0.746, "px": 77.1}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "CIMSA.IS", "n": "Çimsa Çimento", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5986, "px": 39.38}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "CL=F", "n": "WTI Crude", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5536, "px": 77.47}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "COST", "n": "Costco", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6806, "px": 1036.56}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "CVKMD.IS", "n": "CVK Maden İşletmeleri", "g": "stock", "h": "orta", "sig": "short", "p": 0.4124, "px": 11.68}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "DOGE-USD", "n": "Dogecoin", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5284, "px": 0.0456}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ECILC.IS", "n": "EİS Eczacıbaşı İlaç Sınai Ve Finansal Yatırımlar", "g": "stock", "h": "orta", "sig": "short", "p": 0.4712, "px": 46.02}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "EGEEN.IS", "n": "Ege Endüstri Ve Ticaret", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5935, "px": 4042.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "EGGUB.IS", "n": "Ege Gübre", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5735, "px": 75.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ENERY.IS", "n": "Enerya Enerji", "g": "stock", "h": "orta", "sig": "short", "p": 0.42, "px": 15.75}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ENERY.IS", "n": "Enerya Enerji", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6188, "px": 15.75}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ENJSA.IS", "n": "Enerjisa Enerji", "g": "stock", "h": "orta", "sig": "long", "p": 0.5308, "px": 100.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ENJSA.IS", "n": "Enerjisa Enerji", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5989, "px": 100.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ENTRA.IS", "n": "IC Enterra Yenilenebilir Enerji", "g": "stock", "h": "orta", "sig": "short", "p": 0.452, "px": 4.54}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ENTRA.IS", "n": "IC Enterra Yenilenebilir Enerji", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6129, "px": 4.54}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "EREGL.IS", "n": "Ereğli Demir Çelik", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6451, "px": 30.22}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ETC-USD", "n": "Ethereum Classic", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4469, "px": 4.55}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ETH-USD", "n": "Ethereum", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.529, "px": 1385.9}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ETH-USD", "n": "Ethereum", "g": "crypto", "h": "uzun", "sig": "short", "p": 0.2263, "px": 1385.9}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "FENER.IS", "n": "Fenerbahçe Futbol", "g": "stock", "h": "uzun", "sig": "short", "p": 0.3277, "px": 1.71}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "FIL-USD", "n": "Filecoin", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.512, "px": 0.3743}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "GARAN.IS", "n": "Garanti BBVA", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5919, "px": 138.8}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "GBPTRY=X", "n": "GBP/TRY", "g": "fx", "h": "uzun", "sig": "long", "p": 0.8357, "px": 65.8}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "GC=F", "n": "Gold", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5386, "px": 3705.1}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "GLYHO.IS", "n": "Global Yatırım Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4277, "px": 13.56}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "GLYHO.IS", "n": "Global Yatırım Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.583, "px": 13.56}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "GUBRF.IS", "n": "Gübre Fabrikaları", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6002, "px": 277.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "HALKB.IS", "n": "Türkiye Halk Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5977, "px": 36.98}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "HEKTS.IS", "n": "Hektaş Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4691, "px": 1.42}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "HEKTS.IS", "n": "Hektaş Ticaret", "g": "stock", "h": "uzun", "sig": "short", "p": 0.474, "px": 1.42}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "HG=F", "n": "Copper", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5369, "px": 5.29}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ISCTR.IS", "n": "Türkiye İş Bankası", "g": "stock", "h": "orta", "sig": "short", "p": 0.4521, "px": 11.23}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ISCTR.IS", "n": "Türkiye İş Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.603, "px": 11.23}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ISDMR.IS", "n": "İskenderun Demir Ve Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5312, "px": 51.45}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ISDMR.IS", "n": "İskenderun Demir Ve Çelik", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6121, "px": 51.45}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KARSN.IS", "n": "Karsan Otomotiv", "g": "stock", "h": "orta", "sig": "short", "p": 0.4739, "px": 6.51}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KARSN.IS", "n": "Karsan Otomotiv", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5878, "px": 6.51}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KCAER.IS", "n": "Kocaer Çelik", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6111, "px": 9.42}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KCHOL.IS", "n": "Koç Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5342, "px": 178.6}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KCHOL.IS", "n": "Koç Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6563, "px": 178.6}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KORDS.IS", "n": "Kordsa Teknik Tekstil", "g": "stock", "h": "orta", "sig": "short", "p": 0.4652, "px": 2.17}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KORDS.IS", "n": "Kordsa Teknik Tekstil", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6091, "px": 2.17}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "KRDMD.IS", "n": "Kardemir Karabük Demir Çelik", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6539, "px": 35.16}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "LINK-USD", "n": "Chainlink", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5255, "px": 6.85}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "MAVI.IS", "n": "Mavi Giyim", "g": "stock", "h": "orta", "sig": "long", "p": 0.5296, "px": 27.02}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "MAVI.IS", "n": "Mavi Giyim", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4777, "px": 27.02}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "MGROS.IS", "n": "Migros Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4732, "px": 402.75}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "MPARK.IS", "n": "MLP Sağlık Hizmetleri", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6003, "px": 439.75}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "OBAMS.IS", "n": "OBA Makarnacılık", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4056, "px": 2.94}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ODAS.IS", "n": "Odaş Elektrik Üretim Sanayi Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4565, "px": 3.54}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "OTKAR.IS", "n": "Otokar Otomotiv Ve Savunma", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6209, "px": 292.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "PA=F", "n": "Palladium", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5318, "px": 886.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "PETKM.IS", "n": "Petkim Petrokimya Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6117, "px": 14.27}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "PGSUS.IS", "n": "Pegasus Hava Taşımacılığı", "g": "stock", "h": "orta", "sig": "long", "p": 0.552, "px": 158.9}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "PGSUS.IS", "n": "Pegasus Hava Taşımacılığı", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5923, "px": 158.9}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "PL=F", "n": "Platinum", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5309, "px": 1265.4}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "RYSAS.IS", "n": "Reysaş Taşımacılık Ve Lojistik Ticaret", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6364, "px": 22.72}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "SAHOL.IS", "n": "Hacı Ömer Sabancı Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5934, "px": 73.35}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "SI=F", "n": "Silver", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5373, "px": 42.35}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "SNGYO.IS", "n": "Sinpaş GYO", "g": "stock", "h": "orta", "sig": "short", "p": 0.4462, "px": 2.16}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "SOKM.IS", "n": "ŞOK Marketler Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4496, "px": 34.98}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "SOL-USD", "n": "Solana", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5302, "px": 55.43}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TABGD.IS", "n": "TAB Gıda", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4327, "px": 166.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TAVHL.IS", "n": "TAV Havalimanları Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5976, "px": 291.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TCKRC.IS", "n": "Kıraç Galvaniz Telekominikasyon Metal Makine İnşaat Elektrik", "g": "stock", "h": "orta", "sig": "short", "p": 0.4742, "px": 111.8}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TCKRC.IS", "n": "Kıraç Galvaniz Telekominikasyon Metal Makine İnşaat Elektrik", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5729, "px": 111.8}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "THYAO.IS", "n": "Türk Hava Yolları", "g": "stock", "h": "orta", "sig": "long", "p": 0.5371, "px": 334.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "THYAO.IS", "n": "Türk Hava Yolları", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5869, "px": 334.0}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TKFEN.IS", "n": "Tekfen Holding", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6133, "px": 186.6}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TOASO.IS", "n": "Tofaş Türk Otomobil Fabrikası", "g": "stock", "h": "orta", "sig": "long", "p": 0.5675, "px": 272.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TOASO.IS", "n": "Tofaş Türk Otomobil Fabrikası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6213, "px": 272.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRALT.IS", "n": "Türk Altın İşletmeleri", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6428, "px": 35.82}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRENJ.IS", "n": "TR Doğal Enerji Kaynakları Araştırma Ve Üretim", "g": "stock", "h": "orta", "sig": "long", "p": 0.5309, "px": 71.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRENJ.IS", "n": "TR Doğal Enerji Kaynakları Araştırma Ve Üretim", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6282, "px": 71.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6578, "px": 104.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRX-USD", "n": "TRON", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4059, "px": 0.27933413}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRY=X", "n": "USD/TRY", "g": "fx", "h": "kisa", "sig": "long", "p": 0.7604, "px": 51.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRY=X", "n": "USD/TRY", "g": "fx", "h": "orta", "sig": "long", "p": 0.8912, "px": 51.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TRY=X", "n": "USD/TRY", "g": "fx", "h": "uzun", "sig": "long", "p": 0.9416, "px": 51.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TTRAK.IS", "n": "Türk Traktör Ve Ziraat Makineleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5345, "px": 300.75}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TUKAS.IS", "n": "Tukaş Gıda", "g": "stock", "h": "uzun", "sig": "long", "p": 0.7466, "px": 1.79}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TUPRS.IS", "n": "Tüpraş", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6091, "px": 317.5}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "TURSG.IS", "n": "Türkiye Sigorta", "g": "stock", "h": "orta", "sig": "short", "p": 0.4708, "px": 2.7}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ULKER.IS", "n": "Ülker Bisküvi", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4734, "px": 58.25}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "VAKBN.IS", "n": "Türkiye Vakıflar Bankası T.a.o.", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6163, "px": 28.64}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "XRP-USD", "n": "XRP", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5333, "px": 0.74949998}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "XU100.IS", "n": "BIST 100", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6001, "px": 10888.3}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "orta", "sig": "short", "p": 0.4578, "px": 31.4}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "YKBNK.IS", "n": "Yapı Ve Kredi Bankası", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5741, "px": 31.4}
+{"d": "2026-12-15", "t": "2026-12-15T02:53+00:00", "s": "ZOREN.IS", "n": "Zorlu Enerji Elektrik Üretim", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4398, "px": 1.16}
