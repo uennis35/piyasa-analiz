@@ -1334,7 +1334,7 @@
 {"d": "2026-12-11", "t": "2026-12-11T12:09+00:00", "s": "DOHOL.IS", "n": "Doğan Şirketler Grubu Holding", "g": "stock", "h": "orta", "sig": "long", "p": 0.5298, "px": 14.84}
 {"d": "2026-12-11", "t": "2026-12-11T12:09+00:00", "s": "SI=F", "n": "Silver", "g": "commodity", "h": "orta", "sig": "long", "p": 0.5202, "px": 44.5}
 {"d": "2026-12-11", "t": "2026-12-11T14:59+00:00", "s": "CRWD", "n": "CrowdStrike", "g": "stock", "h": "uzun", "sig": "long", "p": 0.658, "px": 234.95}
-{"d": "2026-12-11", "t": "2026-12-11T14:59+00:00", "s": "HG=F", "n": "Copper", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5336, "px": 5.45}
+{"d": "2026-12-11", "t": "2026-12-11T14:59+00:00", "s": "HG=F", "n": "Copper", "g": "commodity", "h": "kisa", "sig": "long", "p": 0.5336, "px": 5.45, "exit": 5.33, "te": "2026-12-16T21:28+00:00", "ret": -2.2, "hit": false}
 {"d": "2026-12-11", "t": "2026-12-11T14:59+00:00", "s": "PANW", "n": "Palo Alto Networks", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6615, "px": 442.36}
 {"d": "2026-12-11", "t": "2026-12-11T14:59+00:00", "s": "TSLA", "n": "Tesla", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6635, "px": 346.33}
 {"d": "2026-12-11", "t": "2026-12-11T16:46+00:00", "s": "SOL-USD", "n": "Solana", "g": "crypto", "h": "uzun", "sig": "short", "p": 0.316, "px": 56.48}
@@ -2092,3 +2092,11 @@
 {"d": "2026-12-16", "t": "2026-12-16T12:00+00:00", "s": "TRALT.IS", "n": "Türk Altın İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.5344, "px": 33.38}
 {"d": "2026-12-16", "t": "2026-12-16T12:00+00:00", "s": "TRMET.IS", "n": "TR Anadolu Metal Madencilik İşletmeleri", "g": "stock", "h": "orta", "sig": "long", "p": 0.542, "px": 98.75}
 {"d": "2026-12-16", "t": "2026-12-16T12:00+00:00", "s": "UNI7083-USD", "n": "Uniswap", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5193, "px": 3.79}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "AMZN", "n": "Amazon", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6622, "px": 250.29}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "GRSEL.IS", "n": "Gür-SEL Turizm Taşımacılık Ve Servis Ticaret", "g": "stock", "h": "orta", "sig": "short", "p": 0.4742, "px": 202.6}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "GWIND.IS", "n": "Galata Wınd Enerji", "g": "stock", "h": "orta", "sig": "long", "p": 0.5298, "px": 17.7}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "PANW", "n": "Palo Alto Networks", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6669, "px": 455.27}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "SOKM.IS", "n": "ŞOK Marketler Ticaret", "g": "stock", "h": "orta", "sig": "long", "p": 0.5293, "px": 36.86}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "TSLA", "n": "Tesla", "g": "stock", "h": "uzun", "sig": "long", "p": 0.6667, "px": 363.56}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "TTRAK.IS", "n": "Türk Traktör Ve Ziraat Makineleri", "g": "stock", "h": "uzun", "sig": "long", "p": 0.5739, "px": 320.0}
+{"d": "2026-12-16", "t": "2026-12-16T21:28+00:00", "s": "^GSPC", "n": "S&P 500", "g": "index", "h": "uzun", "sig": "long", "p": 0.66, "px": 6974.08}
