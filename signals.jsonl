@@ -2274,3 +2274,6 @@
 {"d": "2026-12-17", "t": "2026-12-17T08:58+00:00", "s": "TRX-USD", "n": "TRON", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4554, "px": 0.27942973}
 {"d": "2026-12-17", "t": "2026-12-17T08:58+00:00", "s": "TUPRS.IS", "n": "Tüpraş", "g": "stock", "h": "orta", "sig": "long", "p": 0.5349, "px": 335.75}
 {"d": "2026-12-17", "t": "2026-12-17T08:58+00:00", "s": "ULKER.IS", "n": "Ülker Bisküvi", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4829, "px": 58.5}
+{"d": "2026-12-17", "t": "2026-12-17T09:54+00:00", "s": "AKSEN.IS", "n": "Aksa Enerji Üretim", "g": "stock", "h": "orta", "sig": "long", "p": 0.5304, "px": 62.65}
+{"d": "2026-12-17", "t": "2026-12-17T09:54+00:00", "s": "ANHYT.IS", "n": "Anadolu Hayat Emeklilik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5283, "px": 80.35}
+{"d": "2026-12-17", "t": "2026-12-17T09:54+00:00", "s": "GLYHO.IS", "n": "Global Yatırım Holding", "g": "stock", "h": "orta", "sig": "short", "p": 0.4775, "px": 13.98}
