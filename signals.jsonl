@@ -2297,3 +2297,5 @@
 {"d": "2026-12-17", "t": "2026-12-17T20:53+00:00", "s": "ADA-USD", "n": "Cardano", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.447, "px": 0.13015001}
 {"d": "2026-12-17", "t": "2026-12-17T20:53+00:00", "s": "FIL-USD", "n": "Filecoin", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.442, "px": 0.44620001}
 {"d": "2026-12-17", "t": "2026-12-17T20:53+00:00", "s": "UNI7083-USD", "n": "Uniswap", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4407, "px": 4.14}
+{"d": "2026-12-17", "t": "2026-12-17T21:17+00:00", "s": "CWENE.IS", "n": "CW Enerji Mühendislik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5285, "px": 15.0}
+{"d": "2026-12-17", "t": "2026-12-17T21:17+00:00", "s": "RGYAS.IS", "n": "Rönesans Gayrimenkul Yatırım", "g": "stock", "h": "orta", "sig": "long", "p": 0.5282, "px": 151.8}
