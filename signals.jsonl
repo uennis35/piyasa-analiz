@@ -2499,3 +2499,4 @@
 {"d": "2026-12-18", "t": "2026-12-18T18:58+00:00", "s": "OTKAR.IS", "n": "Otokar Otomotiv Ve Savunma", "g": "stock", "h": "orta", "sig": "long", "p": 0.5292, "px": 311.5}
 {"d": "2026-12-18", "t": "2026-12-18T18:58+00:00", "s": "TUKAS.IS", "n": "Tukaş Gıda", "g": "stock", "h": "orta", "sig": "long", "p": 0.5419, "px": 1.81}
 {"d": "2026-12-18", "t": "2026-12-18T18:58+00:00", "s": "VESTL.IS", "n": "Vestel Elektronik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5385, "px": 12.4}
+{"d": "2026-12-18", "t": "2026-12-18T19:21+00:00", "s": "XRP-USD", "n": "XRP", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4493, "px": 0.77029997}
