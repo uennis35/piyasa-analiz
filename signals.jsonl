@@ -2665,3 +2665,14 @@
 {"d": "2026-12-19", "t": "2026-12-19T07:59+00:00", "s": "ATOM-USD", "n": "Cosmos", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4427, "px": 0.9921}
 {"d": "2026-12-19", "t": "2026-12-19T07:59+00:00", "s": "NEAR-USD", "n": "NEAR", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4404, "px": 2.44}
 {"d": "2026-12-19", "t": "2026-12-19T07:59+00:00", "s": "SOL-USD", "n": "Solana", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4489, "px": 60.17}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "ANHYT.IS", "n": "Anadolu Hayat Emeklilik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5307, "px": 81.05}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "CWENE.IS", "n": "CW Enerji Mühendislik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5338, "px": 14.37}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "EREGL.IS", "n": "Ereğli Demir Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5312, "px": 30.18}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "GWIND.IS", "n": "Galata Wınd Enerji", "g": "stock", "h": "orta", "sig": "long", "p": 0.5314, "px": 17.54}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "HEKTS.IS", "n": "Hektaş Ticaret", "g": "stock", "h": "orta", "sig": "long", "p": 0.5301, "px": 1.47}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "KRDMD.IS", "n": "Kardemir Karabük Demir Çelik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5375, "px": 35.04}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "OTKAR.IS", "n": "Otokar Otomotiv Ve Savunma", "g": "stock", "h": "orta", "sig": "long", "p": 0.5294, "px": 311.5}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "THYAO.IS", "n": "Türk Hava Yolları", "g": "stock", "h": "orta", "sig": "long", "p": 0.5355, "px": 337.75}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "TUKAS.IS", "n": "Tukaş Gıda", "g": "stock", "h": "orta", "sig": "long", "p": 0.542, "px": 1.81}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "TUPRS.IS", "n": "Tüpraş", "g": "stock", "h": "orta", "sig": "long", "p": 0.5558, "px": 347.5}
+{"d": "2026-12-19", "t": "2026-12-19T08:42+00:00", "s": "VESTL.IS", "n": "Vestel Elektronik", "g": "stock", "h": "orta", "sig": "long", "p": 0.5386, "px": 12.4}
