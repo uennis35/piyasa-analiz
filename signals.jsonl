@@ -2956,3 +2956,5 @@
 {"d": "2026-12-23", "t": "2026-12-23T23:00+00:00", "s": "LTC-USD", "n": "Litecoin", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4632, "px": 42.03}
 {"d": "2026-12-23", "t": "2026-12-23T23:00+00:00", "s": "SOL-USD", "n": "Solana", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4619, "px": 58.86}
 {"d": "2026-12-23", "t": "2026-12-23T23:00+00:00", "s": "UNI7083-USD", "n": "Uniswap", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.47, "px": 4.33}
+{"d": "2026-12-23", "t": "2026-12-23T23:35+00:00", "s": "FENER.IS", "n": "Fenerbahçe Futbol", "g": "stock", "h": "uzun", "sig": "short", "p": 0.4188, "px": 1.71}
+{"d": "2026-12-23", "t": "2026-12-23T23:35+00:00", "s": "FIL-USD", "n": "Filecoin", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4623, "px": 0.4447}
