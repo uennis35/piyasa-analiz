@@ -3219,3 +3219,6 @@
 {"d": "2026-12-30", "t": "2026-12-30T18:09+00:00", "s": "HBAR-USD", "n": "Hedera", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5339, "px": 0.04436}
 {"d": "2026-12-30", "t": "2026-12-30T18:09+00:00", "s": "HG=F", "n": "Copper", "g": "commodity", "h": "kisa", "sig": "short", "p": 0.4967, "px": 5.48}
 {"d": "2026-12-30", "t": "2026-12-30T18:09+00:00", "s": "TRX-USD", "n": "TRON", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.468, "px": 0.28586322}
+{"d": "2026-12-30", "t": "2026-12-30T21:28+00:00", "s": "AVAX-USD", "n": "Avalanche", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5343, "px": 5.5}
+{"d": "2026-12-30", "t": "2026-12-30T21:28+00:00", "s": "ETC-USD", "n": "Ethereum Classic", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5303, "px": 4.6}
+{"d": "2026-12-30", "t": "2026-12-30T21:28+00:00", "s": "LINK-USD", "n": "Chainlink", "g": "crypto", "h": "kisa", "sig": "long", "p": 0.5357, "px": 7.38}
