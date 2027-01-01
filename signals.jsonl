@@ -3293,3 +3293,9 @@
 {"d": "2027-01-01", "t": "2027-01-01T08:24+00:00", "s": "ETC-USD", "n": "Ethereum Classic", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4648, "px": 4.68}
 {"d": "2027-01-01", "t": "2027-01-01T08:24+00:00", "s": "ICP-USD", "n": "Internet Computer", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.462, "px": 1.42}
 {"d": "2027-01-01", "t": "2027-01-01T08:24+00:00", "s": "SOL-USD", "n": "Solana", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4672, "px": 60.1}
+{"d": "2027-01-01", "t": "2027-01-01T11:55+00:00", "s": "AVAX-USD", "n": "Avalanche", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4252, "px": 5.61}
+{"d": "2027-01-01", "t": "2027-01-01T11:55+00:00", "s": "HBAR-USD", "n": "Hedera", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4556, "px": 0.04387}
+{"d": "2027-01-01", "t": "2027-01-01T11:55+00:00", "s": "LINK-USD", "n": "Chainlink", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.43, "px": 7.53}
+{"d": "2027-01-01", "t": "2027-01-01T11:55+00:00", "s": "LTC-USD", "n": "Litecoin", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4472, "px": 39.89}
+{"d": "2027-01-01", "t": "2027-01-01T11:55+00:00", "s": "XLM-USD", "n": "Stellar", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4462, "px": 0.107325}
+{"d": "2027-01-01", "t": "2027-01-01T11:55+00:00", "s": "XRP-USD", "n": "XRP", "g": "crypto", "h": "kisa", "sig": "short", "p": 0.4242, "px": 0.74879998}
